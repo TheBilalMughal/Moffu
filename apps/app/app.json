@@ -25,7 +25,9 @@
       },
       "package": "com.moffu.app",
       "versionCode": 1,
-      "permissions": ["android.permission.CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -40,7 +42,10 @@
         {
           "cameraPermission": "Moffu needs camera access to scan QR codes and earn points."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true
