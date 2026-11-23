@@ -10,7 +10,8 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
 - Auth screens: signup (name/email/phone/password/confirm + Google OAuth), login (email/password + Google OAuth). Gen-Z copy throughout.
 - Tab screens: Discover (directory), Nearby, Scan (QR camera), Rewards (points + history), Profile.
 - Placeholder assets (`assets/*.png`), `.env` with real anon key.
-- Remaining: pnpm install, test on device/simulator, points config admin UI, featured listings admin UI.
+- Fixed: `expo-router/internal/routing` resolution error — added `expo-router@57.0.31` to root devDependencies so pnpm hoists it for `@expo/cli`. Module resolves OK.
+- Remaining: test on device/simulator, points config admin UI, featured listings admin UI.
 
 ## Completed
 
