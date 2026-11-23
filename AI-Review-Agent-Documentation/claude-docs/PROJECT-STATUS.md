@@ -3,6 +3,10 @@
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
+## Consumer App — Phase 1 (Admin foundations) — IN PROGRESS
+- Admin "App" section: rail group + sidebar nav + `AppUsersPage` added. Route: `/app/users`. Queries `consumer_users` table (migration pending).
+- Remaining: `consumer_users` DB migration + RLS, points config admin UI, featured add-on admin UI, plan entitlement flags.
+
 ## Completed
 
 ### Phase 1 — Foundation

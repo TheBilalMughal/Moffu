@@ -36,6 +36,7 @@ import { ReportsPage } from '@/features/analytics/ReportsPage';
 import { IntegrationsHealthPage } from '@/features/platform/IntegrationsHealthPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 import { PageVisibilityPage } from '@/features/settings/PageVisibilityPage';
+import { AppUsersPage } from '@/features/app/AppUsersPage';
 
 export function App() {
   const initialize = useAdminAuthStore((s) => s.initialize);
@@ -104,6 +105,8 @@ export function App() {
             <Route path="sync"     element={<Navigate to="/settings/api/sync"   replace />} />
             <Route path="email"    element={<Navigate to="/settings/notifications/email" replace />} />
           </Route>
+          {/* App section */}
+          <Route path="app/users" element={<AppUsersPage />} />
           {/* Legacy redirects */}
           <Route path="team" element={<Navigate to="/users" replace />} />
           <Route path="team/:id" element={<Navigate to="/users" replace />} />
