@@ -3,9 +3,14 @@
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
-## Consumer App — Phase 1 (Admin foundations) — IN PROGRESS
-- Admin "App" section: rail group + sidebar nav + `AppUsersPage` added. Route: `/app/users`. Queries `consumer_users` table (migration pending).
-- Remaining: `consumer_users` DB migration + RLS, points config admin UI, featured add-on admin UI, plan entitlement flags.
+## Consumer App — Phase 2 (Expo scaffold) — IN PROGRESS
+- DB migration applied: `consumer_users`, `points_config`, `points_transactions`, `qr_scans`, `redemptions`, `featured_listings` with RLS + triggers (referral code, auto-create on signup).
+- Admin "App" section: rail group + sidebar nav + `AppUsersPage`. Route: `/app/users`.
+- `apps/app/` Expo SDK 57 scaffold: NativeWind v4, Expo Router 5, Supabase JS with AsyncStorage.
+- Auth screens: signup (name/email/phone/password/confirm + Google OAuth), login (email/password + Google OAuth). Gen-Z copy throughout.
+- Tab screens: Discover (directory), Nearby, Scan (QR camera), Rewards (points + history), Profile.
+- Placeholder assets (`assets/*.png`), `.env` with real anon key.
+- Remaining: pnpm install, test on device/simulator, points config admin UI, featured listings admin UI.
 
 ## Completed
 
