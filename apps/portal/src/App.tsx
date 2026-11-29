@@ -101,7 +101,8 @@ export function App() {
           <Route path="/marketing"     element={<PortalPageGate pageKey="marketing"><FeatureGatePage feature="feature_marketing"><MarketingPage /></FeatureGatePage></PortalPageGate>} />
           <Route path="/marketing/new" element={<PortalPageGate pageKey="marketing"><FeatureGatePage feature="feature_marketing"><NewPostPage /></FeatureGatePage></PortalPageGate>} />
           <Route path="/digest"   element={<PortalPageGate pageKey="monthly_digest"><DigestPage /></PortalPageGate>} />
-          <Route path="/loyalty" element={<PortalPageGate pageKey="loyalty"><LoyaltyPage /></PortalPageGate>} />
+          <Route path="/loyalty" element={<Navigate to="/loyalty/qrcode" replace />} />
+          <Route path="/loyalty/qrcode" element={<PortalPageGate pageKey="loyalty"><LoyaltyPage /></PortalPageGate>} />
           <Route path="/loyalty/redemptions" element={<PortalPageGate pageKey="loyalty"><RedemptionsPage /></PortalPageGate>} />
         </Route>
 

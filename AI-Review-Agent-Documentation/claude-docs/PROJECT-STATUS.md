@@ -28,7 +28,10 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
 
 ## Consumer App — Phase 3 (partial) — IN PROGRESS
 - APP-011 DONE: Business portal `/loyalty` page — `qrcode.react` QRCodeSVG at 220px (level H), hidden QRCodeCanvas for PNG download, print via new window, copy QR value button, 4-step how-it-works guide. QR value encodes `moffu_org_{org_id}` matching the scan.tsx `extractOrgId` parser. Sidebar Loyalty group added to `RAIL_GROUPS`. Route `/loyalty` added to App.tsx with `PortalPageGate pageKey="loyalty"`.
-- APP-012 Redemption flow: PENDING.
+- APP-012 Redemption flow: DONE.
+  - Edge Function `app-redeem-points`: verifies JWT, loads consumer tier + points_config discount, blocks re-use (pending redemption same business today), creates redemption record, deducts all points (points_transactions action_type='redemption'), resets tier to bronze, returns `{ code, discount_pct, points_used }`.
+  - Consumer app `scan.tsx`: Earn / Redeem toggle at top of camera view — same QR scan, different API + success message. Redeem mode shows discount code in alert for cashier to verify.
+  - Portal `RedemptionsPage.tsx` at `/loyalty/redemptions`: lists redemptions for the org (filter: pending/verified/all), Verify button sets `staff_verified_at`. Added to Loyalty nav group in DashboardLayout, route in App.tsx.
 
 ## Completed
 

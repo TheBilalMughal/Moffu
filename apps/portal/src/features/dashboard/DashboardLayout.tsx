@@ -901,7 +901,7 @@ const RAIL_GROUPS: RailGroup[] = [
     label: 'Loyalty',
     items: [
       {
-        to: '/loyalty',
+        to: '/loyalty/qrcode',
         label: 'QR Code',
         icon: (
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
