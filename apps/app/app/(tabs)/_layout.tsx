@@ -14,7 +14,7 @@ const H_MARGIN = 14;
 const CARD_W   = SCREEN_W - H_MARGIN * 2;
 const TAB_W    = CARD_W / 5;
 const IND_W    = TAB_W - 6;
-const IND_H    = 58;
+const IND_H    = 62;
 
 const ICONS: Record<string, React.ComponentProps<typeof Feather>['name']> = {
   index:   'compass',
