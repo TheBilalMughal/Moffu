@@ -1,8 +1,11 @@
 import { View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { useColorScheme } from 'nativewind';
 import { signOut } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { useThemeToggle } from '@/lib/theme';
 import { useState, useEffect } from 'react';
 
 type Profile = {
@@ -13,10 +16,24 @@ type Profile = {
   referral_code: string | null;
 };
 
+const MENU_ITEMS = [
+  { label: 'edit profile',          icon: 'edit-2'         as const },
+  { label: 'notification settings', icon: 'bell'           as const },
+  { label: 'privacy policy',        icon: 'lock'           as const },
+  { label: 'help & support',        icon: 'message-circle' as const },
+];
+
 export default function ProfilePage() {
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const insets    = useSafeAreaInsets();
+  const router    = useRouter();
+  const { colorScheme } = useColorScheme();
+  const isDark    = colorScheme !== 'light';
+  const { toggle } = useThemeToggle();
   const [profile, setProfile] = useState<Profile | null>(null);
+
+  const menuIconColor   = isDark ? 'rgba(255,255,255,0.5)' : '#6B7280';
+  const chevronColor    = isDark ? 'rgba(255,255,255,0.3)' : '#D1D5DB';
+  const themeIconColor  = isDark ? '#9CA3AF' : '#6B7280';
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -31,7 +48,7 @@ export default function ProfilePage() {
   }, []);
 
   async function handleSignOut() {
-    Alert.alert('sign out?', 'you can always come back 👋', [
+    Alert.alert('sign out?', 'you can always come back', [
       { text: 'cancel', style: 'cancel' },
       {
         text: 'sign out',
@@ -45,15 +62,25 @@ export default function ProfilePage() {
   }
 
   const displayName = profile?.display_name ?? null;
-  const initials = displayName
+  const initials    = displayName
     ? displayName.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
     : '?';
 
   return (
-    <View className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
-      <View className="px-5 pt-4 pb-3">
-        <Text className="text-white/50 text-sm">your account</Text>
-        <Text className="text-white text-2xl font-bold">profile ⊚</Text>
+    <View className="flex-1 bg-surface dark:bg-[#111111]" style={{ paddingTop: insets.top }}>
+      {/* Header with theme toggle */}
+      <View className="px-5 pt-4 pb-3 flex-row items-end justify-between">
+        <View>
+          <Text className="text-[#6B7280] dark:text-white/50 text-sm">your account</Text>
+          <Text className="text-[#111827] dark:text-white text-2xl font-bold">profile</Text>
+        </View>
+        <TouchableOpacity
+          onPress={toggle}
+          className="bg-surface-raised dark:bg-[#222222] border border-surface-border dark:border-[#2A2A2A] rounded-xl w-10 h-10 items-center justify-center mb-0.5"
+          activeOpacity={0.7}
+        >
+          <Feather name={isDark ? 'sun' : 'moon'} size={18} color={themeIconColor} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -62,8 +89,8 @@ export default function ProfilePage() {
           <View className="w-24 h-24 rounded-2xl bg-brand-500 items-center justify-center mb-3">
             <Text className="text-white text-3xl font-bold">{initials}</Text>
           </View>
-          <Text className="text-white text-xl font-bold">{displayName ?? '...'}</Text>
-          <Text className="text-white/40 text-sm">{profile?.email ?? '...'}</Text>
+          <Text className="text-[#111827] dark:text-white text-xl font-bold">{displayName ?? '...'}</Text>
+          <Text className="text-[#9CA3AF] dark:text-white/40 text-sm">{profile?.email ?? '...'}</Text>
         </View>
 
         {/* Stats row */}
@@ -72,9 +99,9 @@ export default function ProfilePage() {
             { label: 'points', value: profile?.total_points ?? 0 },
             { label: 'tier',   value: profile?.tier ?? '...' },
           ].map((stat) => (
-            <View key={stat.label} className="flex-1 bg-surface-card border border-surface-border rounded-2xl p-4 items-center">
-              <Text className="text-white text-2xl font-bold">{stat.value}</Text>
-              <Text className="text-white/40 text-xs uppercase tracking-wider">{stat.label}</Text>
+            <View key={stat.label} className="flex-1 bg-surface-card dark:bg-[#1A1A1A] border border-surface-border dark:border-[#2A2A2A] rounded-2xl p-4 items-center">
+              <Text className="text-[#111827] dark:text-white text-2xl font-bold">{stat.value}</Text>
+              <Text className="text-[#9CA3AF] dark:text-white/40 text-xs uppercase tracking-wider">{stat.label}</Text>
             </View>
           ))}
         </View>
@@ -82,28 +109,23 @@ export default function ProfilePage() {
         {/* Referral code */}
         {profile?.referral_code && (
           <View className="mx-5 mb-5 bg-brand-500/10 border border-brand-500/30 rounded-2xl p-4">
-            <Text className="text-white/60 text-xs uppercase tracking-wider mb-1">your referral code</Text>
-            <Text className="text-white text-xl font-bold tracking-widest">{profile.referral_code}</Text>
-            <Text className="text-white/40 text-xs mt-1">share it and earn 25 pts per signup</Text>
+            <Text className="text-[#6B7280] dark:text-white/60 text-xs uppercase tracking-wider mb-1">your referral code</Text>
+            <Text className="text-[#111827] dark:text-white text-xl font-bold tracking-widest">{profile.referral_code}</Text>
+            <Text className="text-[#9CA3AF] dark:text-white/40 text-xs mt-1">share it and earn 25 pts per signup</Text>
           </View>
         )}
 
         {/* Menu items */}
         <View className="px-5 gap-2 mb-5">
-          {[
-            { label: 'edit profile',          emoji: '✏️' },
-            { label: 'notification settings', emoji: '🔔' },
-            { label: 'privacy policy',        emoji: '🔒' },
-            { label: 'help & support',        emoji: '💬' },
-          ].map((item) => (
+          {MENU_ITEMS.map((item) => (
             <TouchableOpacity
               key={item.label}
-              className="bg-surface-card border border-surface-border rounded-xl px-4 py-3.5 flex-row items-center gap-3"
+              className="bg-surface-card dark:bg-[#1A1A1A] border border-surface-border dark:border-[#2A2A2A] rounded-xl px-4 py-3.5 flex-row items-center gap-3"
               activeOpacity={0.8}
             >
-              <Text className="text-xl">{item.emoji}</Text>
-              <Text className="text-white flex-1">{item.label}</Text>
-              <Text className="text-white/30">›</Text>
+              <Feather name={item.icon} size={16} color={menuIconColor} />
+              <Text className="text-[#111827] dark:text-white flex-1">{item.label}</Text>
+              <Feather name="chevron-right" size={16} color={chevronColor} />
             </TouchableOpacity>
           ))}
         </View>
@@ -112,12 +134,12 @@ export default function ProfilePage() {
         <View className="px-5 pb-10">
           <TouchableOpacity
             onPress={handleSignOut}
-            className="bg-surface-card border border-surface-border rounded-xl px-4 py-3.5 flex-row items-center gap-3"
+            className="bg-surface-card dark:bg-[#1A1A1A] border border-surface-border dark:border-[#2A2A2A] rounded-xl px-4 py-3.5 flex-row items-center gap-3"
             activeOpacity={0.8}
           >
-            <Text className="text-xl">🚪</Text>
-            <Text className="text-red-400 flex-1 font-medium">sign out</Text>
-            <Text className="text-white/30">›</Text>
+            <Feather name="log-out" size={16} color="#EF4444" />
+            <Text className="text-red-500 dark:text-red-400 flex-1 font-medium">sign out</Text>
+            <Feather name="chevron-right" size={16} color={chevronColor} />
           </TouchableOpacity>
         </View>
       </ScrollView>

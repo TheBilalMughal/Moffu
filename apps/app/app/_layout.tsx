@@ -3,12 +3,17 @@ import { useEffect, useState } from 'react';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { supabase } from '@/lib/supabase';
+import { useThemeInit } from '@/lib/theme';
+import { useColorScheme } from 'nativewind';
 import type { Session } from '@supabase/supabase-js';
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const router   = useRouter();
   const segments = useSegments();
+  const { colorScheme } = useColorScheme();
+
+  useThemeInit();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -17,17 +22,17 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (session === undefined) return; // still loading
+    if (session === undefined) return;
     const inAuth = segments[0] === '(auth)';
     if (!session && !inAuth) router.replace('/(auth)/login');
     if (session  &&  inAuth) router.replace('/(tabs)');
   }, [session, segments]);
 
-  if (session === undefined) return null; // splash stays visible
+  if (session === undefined) return null;
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       <Slot />
     </>
   );

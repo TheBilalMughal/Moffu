@@ -7,14 +7,19 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
 - DB migration applied: `consumer_users`, `points_config`, `points_transactions`, `qr_scans`, `redemptions`, `featured_listings` with RLS + triggers (referral code, auto-create on signup).
 - Admin "App" section: rail group + sidebar nav + `AppUsersPage` (route `/app/users`), `PointsConfigPage` (route `/app/points-config`), `FeaturedListingsPage` (route `/app/featured`).
 - `apps/app/` Expo SDK 57 scaffold: NativeWind v4, Expo Router 5, Supabase JS with AsyncStorage.
-- Auth screens: signup (name/email/phone/password/confirm + Google OAuth), login (email/password + Google OAuth). Gen-Z copy throughout.
+- Auth screens: signup (name/email/phone/password/confirm + Google OAuth), login (email/password + Google OAuth). Feather eye/eye-off icon on password fields.
 - Tab screens all wired to real data:
   - Discover: real orgs from `organizations` table + featured badge from `featured_listings` (sorted: featured first).
   - Rewards: real `consumer_users.total_points` + tier + `points_transactions` history.
-  - Profile: fixed column bugs (`display_name`, `total_points`; query by `.eq('id', user.id)`).
+  - Profile: fixed column bugs (`display_name`, `total_points`; query by `.eq('id', user.id)`). Theme toggle (sun/moon) in header.
   - Scan: calls `app-award-points` Edge Function on QR scan; rate-limited 1/business/day; shows awarded points + tier in alert.
   - Nearby: placeholder (Phase 3).
 - Edge Function `app-award-points`: verifies JWT, checks `points_config`, rate-limits, inserts `qr_scans` + `points_transactions`, updates `consumer_users.total_points` + tier.
+- Edge Function `app-create-consumer-user`: creates auth user + upserts consumer_users row with referral code; fixed app_type metadata so trigger fires correctly.
+- RLS: added `consumer_users_platform_admin_read` policy so platform members can SELECT all consumer_users rows in admin portal.
+- Icons: replaced all Unicode/emoji icons in app with `@expo/vector-icons` Feather icons (tab bar: compass/map-pin/maximize/gift/user; pages: search, map, home, edit-2, bell, lock, message-circle, log-out, eye/eye-off, etc.).
+- Dark/light mode: `darkMode: 'class'` in tailwind.config.js; `lib/theme.ts` with `useThemeInit` + `useThemeToggle` hooks (AsyncStorage persistence); surface colors now light-first with `dark:` overrides throughout all tab pages.
+- AppUsersPage: advanced filters (sort by points/last_scan/joined, activity filter All/Active/Inactive, Active stat card, purple highlight on non-default filters).
 - Fixed: `expo-router/internal/routing` resolution, `nativewind/babel` Babel crash, curly apostrophe crash, pnpm hoisting (publicHoistPattern).
 - Remaining: device/simulator testing, Nearby tab (location), redemption flow (Phase 3).
 

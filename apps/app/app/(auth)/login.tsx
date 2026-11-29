@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView, Platform, ActivityIndicator, Alert, ScrollView,
 } from 'react-native';
 import { Link } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { signInWithEmail, signInWithGoogle } from '@/lib/auth';
 
 function GoogleIcon() {
@@ -113,7 +114,7 @@ export default function LoginPage() {
               onPress={() => setShowPass(s => !s)}
               className="absolute right-4 top-3.5"
             >
-              <Text className="text-white/40 text-sm">{showPass ? 'hide' : 'show'}</Text>
+              <Feather name={showPass ? 'eye-off' : 'eye'} size={18} color="rgba(255,255,255,0.4)" />
             </TouchableOpacity>
           </View>
         </View>

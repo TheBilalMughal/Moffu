@@ -2,6 +2,7 @@
 module.exports = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   presets: [require('nativewind/preset')],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
@@ -18,10 +19,10 @@ module.exports = {
           900: '#2C1A6B',
         },
         surface: {
-          DEFAULT: '#111111',
-          card:    '#1A1A1A',
-          raised:  '#222222',
-          border:  '#2A2A2A',
+          DEFAULT: '#F9FAFB',
+          card:    '#FFFFFF',
+          raised:  '#F3F4F6',
+          border:  '#E5E7EB',
         },
       },
       fontFamily: {
