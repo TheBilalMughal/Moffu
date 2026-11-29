@@ -8,10 +8,25 @@ import { supabase } from '@/lib/supabase';
 const SUPABASE_URL      = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
-async function awardPoints(orgId: string): Promise<{ awarded?: number; total_points?: number; tier?: string; error?: string; already_scanned?: boolean }> {
+async function awardPoints(orgId: string) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return { error: 'Not signed in' };
   const res = await fetch(`${SUPABASE_URL}/functions/v1/app-award-points`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`,
+      'apikey': SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify({ org_id: orgId }),
+  });
+  return res.json();
+}
+
+async function redeemPoints(orgId: string) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return { error: 'Not signed in' };
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/app-redeem-points`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -50,19 +65,19 @@ function ScanLine() {
 
   return (
     <Animated.View
-      style={[
-        styles.scanLine,
-        { transform: [{ translateY }] },
-      ]}
+      style={[styles.scanLine, { transform: [{ translateY }] }]}
     />
   );
 }
+
+type Mode = 'earn' | 'redeem';
 
 export default function ScanPage() {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned,    setScanned]        = useState(false);
   const [processing, setProcessing]     = useState(false);
+  const [mode,       setMode]           = useState<Mode>('earn');
 
   if (!permission) {
     return <View className="flex-1 bg-surface dark:bg-[#111111]" />;
@@ -103,6 +118,38 @@ export default function ScanPage() {
       return;
     }
 
+    if (mode === 'redeem') {
+      const result = await redeemPoints(orgId);
+      setProcessing(false);
+
+      if (result.no_points) {
+        Alert.alert('No Points', 'You have no points to redeem yet. Scan QR codes to earn points first.', [
+          { text: 'Ok', onPress: () => setScanned(false) },
+        ]);
+        return;
+      }
+      if (result.already_pending) {
+        Alert.alert('Already Pending', 'You already have a pending redemption at this business today.', [
+          { text: 'Ok', onPress: () => setScanned(false) },
+        ]);
+        return;
+      }
+      if (result.error) {
+        Alert.alert('Something Went Wrong', result.error, [
+          { text: 'Try Again', onPress: () => setScanned(false) },
+        ]);
+        return;
+      }
+
+      Alert.alert(
+        `${result.discount_pct}% Discount!`,
+        `Show this code to the cashier:\n\n${result.code}\n\n${result.points_used} pts redeemed at ${result.business_name}`,
+        [{ text: 'Done', onPress: () => setScanned(false) }],
+      );
+      return;
+    }
+
+    // Earn mode
     const result = await awardPoints(orgId);
     setProcessing(false);
 
@@ -112,7 +159,6 @@ export default function ScanPage() {
       ]);
       return;
     }
-
     if (result.error) {
       Alert.alert('Something Went Wrong', result.error, [
         { text: 'Try Again', onPress: () => setScanned(false) },
@@ -127,6 +173,8 @@ export default function ScanPage() {
     );
   }
 
+  const isRedeem = mode === 'redeem';
+
   return (
     <View style={StyleSheet.absoluteFill}>
       <CameraView
@@ -134,43 +182,78 @@ export default function ScanPage() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
       >
-        {/* Semi-transparent overlay — 4 dark regions around viewfinder */}
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           {/* Header */}
-          <View style={{ paddingTop: insets.top + 16, paddingHorizontal: 20, backgroundColor: 'rgba(0,0,0,0.55)' }}>
-            <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>Scan to Earn Points</Text>
+          <View style={{ paddingTop: insets.top + 16, paddingHorizontal: 20, backgroundColor: 'rgba(0,0,0,0.55)', paddingBottom: 0 }}>
+            <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
+              {isRedeem ? 'Use Your Discount' : 'Scan to Earn Points'}
+            </Text>
             <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', marginBottom: 16 }}>Scan</Text>
           </View>
+        </View>
 
-          {/* Middle row: left dark | viewfinder | right dark */}
-          <View style={{ flex: 1, flexDirection: 'row' }}>
+        {/* Mode toggle — interactive, so NOT inside pointerEvents="none" */}
+        <View
+          style={{
+            position: 'absolute',
+            top: insets.top + 70,
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+          }}
+          pointerEvents="box-none"
+        >
+          <View style={styles.toggleContainer}>
+            <TouchableOpacity
+              onPress={() => setMode('earn')}
+              style={[styles.toggleBtn, !isRedeem && styles.toggleActive]}
+            >
+              <Text style={[styles.toggleText, !isRedeem && styles.toggleTextActive]}>Earn Points</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setMode('redeem')}
+              style={[styles.toggleBtn, isRedeem && styles.toggleActive]}
+            >
+              <Text style={[styles.toggleText, isRedeem && styles.toggleTextActive]}>Redeem Discount</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Dark overlay + viewfinder */}
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          {/* Middle row */}
+          <View style={{ flex: 1, flexDirection: 'row', marginTop: insets.top + 120 }}>
             <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
             <View style={{ width: VIEWFINDER_SIZE, height: VIEWFINDER_SIZE }}>
-              {/* Corner brackets */}
               {[
                 { top: 0,    left: 0,  borderTopWidth: 3,    borderLeftWidth: 3  },
                 { top: 0,    right: 0, borderTopWidth: 3,    borderRightWidth: 3 },
                 { bottom: 0, left: 0,  borderBottomWidth: 3, borderLeftWidth: 3  },
                 { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3 },
               ].map((s, i) => (
-                <View key={i} style={[{ position: 'absolute', width: 28, height: 28, borderColor: '#6C55E8' }, s]} />
+                <View key={i} style={[{ position: 'absolute', width: 28, height: 28, borderColor: isRedeem ? '#10b981' : '#6C55E8' }, s]} />
               ))}
-              {/* Animated scan line */}
               <ScanLine />
             </View>
             <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
           </View>
 
           {/* Footer */}
-          <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', paddingBottom: insets.bottom + 32, paddingTop: 24, alignItems: 'center', paddingHorizontal: 24 }}>
+          <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', paddingBottom: insets.bottom + 32, paddingTop: 24, alignItems: 'center', paddingHorizontal: 24, flex: 1, justifyContent: 'flex-start' }}>
             {processing ? (
               <>
-                <ActivityIndicator color="#6C55E8" />
-                <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginTop: 8 }}>Awarding Points...</Text>
+                <ActivityIndicator color={isRedeem ? '#10b981' : '#6C55E8'} />
+                <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginTop: 8 }}>
+                  {isRedeem ? 'Redeeming Discount...' : 'Awarding Points...'}
+                </Text>
               </>
             ) : (
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, textAlign: 'center' }}>
-                {scanned ? 'Processing...' : 'Point your camera at a QR code'}
+                {scanned
+                  ? 'Processing...'
+                  : isRedeem
+                  ? 'Scan a business QR code to use your discount'
+                  : 'Point your camera at a QR code'}
               </Text>
             )}
           </View>
@@ -193,5 +276,28 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.9,
     shadowRadius: 6,
     elevation: 4,
+  },
+  toggleContainer: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
+  },
+  toggleBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  toggleActive: {
+    backgroundColor: '#6C55E8',
+  },
+  toggleText: {
+    color: 'rgba(255,255,255,0.6)',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  toggleTextActive: {
+    color: '#fff',
   },
 });
