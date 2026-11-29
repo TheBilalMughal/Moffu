@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
-import { RewardedAd, RewardedAdEventType } from 'react-native-google-mobile-ads';
+import { SafeRewardedAd, getRewardedAdEventType } from '@/lib/ads-safe';
 import { AD_UNIT_IDS } from '@/lib/ads';
 
 const SUPABASE_URL      = process.env.EXPO_PUBLIC_SUPABASE_URL!;
@@ -83,10 +83,12 @@ export default function RewardsPage() {
   const [adLoaded,   setAdLoaded]     = useState(false);
   const [adWatching, setAdWatching]   = useState(false);
 
-  const rewardedRef = useRef<ReturnType<typeof RewardedAd.createForAdRequest> | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rewardedRef = useRef<any>(null);
 
   const loadRewardedAd = useCallback(() => {
-    const ad = RewardedAd.createForAdRequest(AD_UNIT_IDS.rewarded, {
+    const RewardedAdEventType = getRewardedAdEventType();
+    const ad = SafeRewardedAd.createForAdRequest(AD_UNIT_IDS.rewarded, {
       requestNonPersonalizedAdsOnly: true,
     });
     const unsubLoaded = ad.addAdEventListener(RewardedAdEventType.LOADED, () => {

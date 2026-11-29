@@ -4,8 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
-import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
+import { getNativeBannerAd, getNativeBannerAdSize } from '@/lib/ads-safe';
 import { AD_UNIT_IDS } from '@/lib/ads';
+
+const BannerAd = getNativeBannerAd();
+const BannerAdSize = getNativeBannerAdSize();
 
 const CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops'];
 
@@ -133,7 +136,7 @@ export default function DiscoverPage() {
             )}
 
             {/* Banner ad slot — natural break between Featured and All */}
-            {!search && (
+            {!search && BannerAd && (
               <View className="items-center my-1">
                 <BannerAd
                   unitId={AD_UNIT_IDS.banner}
