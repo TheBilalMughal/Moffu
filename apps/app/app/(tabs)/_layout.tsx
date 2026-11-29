@@ -10,9 +10,10 @@ import { useColorScheme } from 'nativewind';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
 const { width: SCREEN_W } = Dimensions.get('window');
-const H_MARGIN = 14;
-const CARD_W   = SCREEN_W - H_MARGIN * 2;
-const TAB_W    = CARD_W / 5;
+const H_MARGIN   = 14;
+const H_PAD      = 10;
+const CARD_W     = SCREEN_W - H_MARGIN * 2;
+const TAB_W      = (CARD_W - H_PAD * 2) / 5;
 const IND_W    = TAB_W - 6;
 const IND_H    = 60;
 
@@ -181,6 +182,7 @@ const styles = StyleSheet.create({
     borderRadius: 60,
     paddingTop: 6,
     paddingBottom: 6,
+    paddingHorizontal: 10,
     alignItems: 'center',
     overflow: 'visible',
     ...Platform.select({
