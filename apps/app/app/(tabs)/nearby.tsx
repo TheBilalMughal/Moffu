@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { Marker, Region } from 'react-native-maps';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
+import * as Location from 'expo-location';
 import { supabase } from '@/lib/supabase';
 
 interface Business {
@@ -25,9 +26,30 @@ export default function NearbyPage() {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
   const mapRef = useRef<MapView>(null);
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [selected, setSelected]     = useState<Business | null>(null);
-  const [loading, setLoading]       = useState(true);
+  const [businesses, setBusinesses]         = useState<Business[]>([]);
+  const [selected, setSelected]             = useState<Business | null>(null);
+  const [loading, setLoading]               = useState(true);
+  const [userLocation, setUserLocation]     = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationDenied, setLocationDenied] = useState(false);
+
+  // Request location permission and get current position on mount
+  useEffect(() => {
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setLocationDenied(true);
+        return;
+      }
+      try {
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+        setUserLocation(coords);
+        mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.08, longitudeDelta: 0.08 }, 600);
+      } catch {
+        // GPS unavailable — stay on default region
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     supabase
@@ -51,6 +73,14 @@ export default function NearbyPage() {
       longitudeDelta: 0.01,
     }, 400);
     setSelected(biz);
+  }
+
+  function recenter() {
+    if (userLocation) {
+      mapRef.current?.animateToRegion({ ...userLocation, latitudeDelta: 0.08, longitudeDelta: 0.08 }, 400);
+    } else {
+      mapRef.current?.animateToRegion(KARACHI_REGION, 400);
+    }
   }
 
   return (
@@ -92,6 +122,14 @@ export default function NearbyPage() {
         </View>
       </View>
 
+      {/* Location denied banner */}
+      {locationDenied && (
+        <View style={[styles.deniedBanner, { top: insets.top + 70, backgroundColor: isDark ? '#2A1A1A' : '#FFF3F3' }]}>
+          <Feather name="alert-circle" size={14} color="#EF4444" />
+          <Text style={styles.deniedText}>Location access denied. Enable it in Settings to see your position.</Text>
+        </View>
+      )}
+
       {/* Loading indicator */}
       {loading && (
         <View style={styles.loadingOverlay}>
@@ -123,10 +161,10 @@ export default function NearbyPage() {
         </View>
       )}
 
-      {/* Re-center button */}
+      {/* Re-center button — flies to user GPS if available, falls back to Karachi */}
       <TouchableOpacity
         style={[styles.recenterBtn, { bottom: insets.bottom + (selected ? 110 : 24), backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}
-        onPress={() => mapRef.current?.animateToRegion(KARACHI_REGION, 400)}
+        onPress={recenter}
         activeOpacity={0.8}
       >
         <Feather name="navigation" size={18} color="#6C55E8" />
@@ -172,6 +210,27 @@ const styles = StyleSheet.create({
     elevation: 4,
     borderWidth: 2,
     borderColor: '#6C55E8',
+  },
+  deniedBanner: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  deniedText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#EF4444',
   },
   loadingOverlay: {
     position: 'absolute',

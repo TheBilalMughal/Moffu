@@ -18,7 +18,8 @@
       "bundleIdentifier": "com.moffu.app",
       "buildNumber": "1",
       "infoPlist": {
-        "NSCameraUsageDescription": "Moffu needs camera access to scan QR codes and earn points."
+        "NSCameraUsageDescription": "Moffu needs camera access to scan QR codes and earn points.",
+        "NSLocationWhenInUseUsageDescription": "Moffu uses your location to show nearby businesses on the map."
       }
     },
     "android": {
@@ -29,7 +30,9 @@
       "package": "com.moffu.app",
       "versionCode": 1,
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {
@@ -42,7 +45,13 @@
       "expo-secure-store",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Moffu uses your location to show nearby businesses on the map."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

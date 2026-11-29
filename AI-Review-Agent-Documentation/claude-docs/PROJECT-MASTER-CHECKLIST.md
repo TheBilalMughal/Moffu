@@ -241,7 +241,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | APP-007 | Discover tab | IMPLEMENTED | - | Real orgs from `organizations`; featured badge from `featured_listings`; sorted featured first |
 | APP-008 | Rewards tab | IMPLEMENTED | - | Real `consumer_users.total_points` + tier + `points_transactions` history; tier progress bar |
 | APP-009 | Scan tab + app-award-points Edge Function | IMPLEMENTED | - | QR scan → `app-award-points`; rate-limited 1/business/day; animated scan line |
-| APP-010 | Nearby tab | PENDING | - | Placeholder only; needs react-native-maps + location permission |
+| APP-010 | Nearby tab | IMPLEMENTED | 2026-11-29 | Full-screen MapView + expo-location GPS; org lat/lng migration applied; re-center to user position; denied banner |
 | APP-011 | Business portal QR generation | PENDING | - | Phase 3 |
 | APP-012 | Redemption flow (consumer + business portal) | PENDING | - | Phase 3 |
 | APP-013 | AdMob integration | PENDING | - | Phase 4 |

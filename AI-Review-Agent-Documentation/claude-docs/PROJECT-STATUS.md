@@ -13,7 +13,7 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
   - Rewards: real `consumer_users.total_points` + tier + `points_transactions` history.
   - Profile: flat design + avatar upload (expo-image-picker → Supabase `avatars` bucket → `consumer_users.avatar_url`).
   - Scan: calls `app-award-points` Edge Function on QR scan; rate-limited 1/business/day; shows awarded points + tier in alert.
-  - Nearby: placeholder (Phase 3).
+  - Nearby: full-screen MapView + real GPS via `expo-location` (see below).
 - Edge Function `app-award-points`: verifies JWT, checks `points_config`, rate-limits, inserts `qr_scans` + `points_transactions`, updates `consumer_users.total_points` + tier.
 - Edge Function `app-create-consumer-user`: creates auth user + upserts consumer_users row with referral code; fixed app_type metadata so trigger fires correctly.
 - RLS: added `consumer_users_platform_admin_read` policy so platform members can SELECT all consumer_users rows in admin portal. Added `avatars` bucket with INSERT/UPDATE/SELECT policies on `storage.objects` and UPDATE policy on `consumer_users` for avatar uploads.
@@ -23,7 +23,8 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
 - Fixed: `expo-router/internal/routing` resolution, `nativewind/babel` Babel crash, curly apostrophe crash, pnpm hoisting (publicHoistPattern).
 - Navbar: floating WhatsApp-style pill (`_layout.tsx`) — `borderRadius: 60`, spring-animated sliding indicator, per-tab icon bounce, scan bubble (purple, elevated), `onLayout`-measured vertical centering of indicator. Avatar shown in profile tab (32px ring, 1.5px purple border when active).
 - Profile page (`profile.tsx`): flat design (no border cards, separator lines only), 96px circular avatar with camera badge, `expo-image-picker` + `expo-file-system/legacy` base64 upload, tier badge, points/tier stats row, referral code display, menu items, sign out.
-- Remaining: device/simulator testing, Nearby tab (location), redemption flow (Phase 3).
+- Nearby tab (`nearby.tsx`): full-screen MapView, real GPS via `expo-location` (`requestForegroundPermissionsAsync` + `getCurrentPositionAsync`), map animates to user position on load, re-center button targets actual GPS coords (falls back to Karachi default), graceful location-denied banner, purple pin markers, bottom sheet on pin tap, `expo-location ~18.1.5` added to package.json, iOS `NSLocationWhenInUseUsageDescription` + Android `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` permissions + expo-location plugin added to app.json. DB migration `20261129000001_org_coordinates.sql` applied: `latitude`/`longitude` columns added to `organizations`, backfilled from `google_locations` via org owner, trigger `tr_sync_org_coordinates` auto-syncs on location update.
+- Remaining: device/simulator testing, redemption flow (Phase 3).
 
 ## Completed
 
