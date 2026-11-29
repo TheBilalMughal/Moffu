@@ -184,13 +184,23 @@ export default function NearbyPage() {
         </View>
       )}
 
-      {/* Re-center button — flies to user GPS if available, falls back to Karachi */}
+      {/* My Location button */}
       <TouchableOpacity
-        style={[styles.recenterBtn, { bottom: insets.bottom + (selected ? 110 : 24), backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}
+        style={[
+          styles.myLocationBtn,
+          {
+            bottom: insets.bottom + (selected ? 110 : 24),
+            backgroundColor: userLocation ? '#6C55E8' : (isDark ? '#1A1A1A' : '#FFFFFF'),
+          },
+        ]}
         onPress={recenter}
         activeOpacity={0.8}
       >
-        <Feather name="navigation" size={18} color="#6C55E8" />
+        <Feather
+          name="crosshair"
+          size={20}
+          color={userLocation ? '#FFFFFF' : '#6C55E8'}
+        />
       </TouchableOpacity>
     </View>
   );
@@ -304,18 +314,18 @@ const styles = StyleSheet.create({
   closeBtn: {
     padding: 6,
   },
-  recenterBtn: {
+  myLocationBtn: {
     position: 'absolute',
     right: 16,
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowColor: '#6C55E8',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
   },
 });
