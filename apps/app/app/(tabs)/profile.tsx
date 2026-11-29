@@ -94,7 +94,7 @@ export default function ProfilePage() {
       const path   = `avatars/${user.id}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from('avatars')
-        .upload(path, bytes, { upsert: true, contentType: `image/${ext}` });
+        .upload(path, bytes, { upsert: true, contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}` });
       if (upErr) throw upErr;
 
       const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path);
