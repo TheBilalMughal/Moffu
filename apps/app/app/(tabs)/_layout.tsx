@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   /* Floating card — all 4 corners rounded, strong shadow */
   card: {
     flexDirection: 'row',
-    borderRadius: 42,
+    borderRadius: 50,
     paddingTop: 6,
     paddingBottom: 6,
     alignItems: 'center',
