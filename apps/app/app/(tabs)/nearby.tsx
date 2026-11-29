@@ -184,12 +184,12 @@ export default function NearbyPage() {
         </View>
       )}
 
-      {/* My Location button */}
+      {/* My Location button — floats above the navbar pill */}
       <TouchableOpacity
         style={[
           styles.myLocationBtn,
           {
-            bottom: insets.bottom + (selected ? 110 : 24),
+            bottom: insets.bottom + 100 + (selected ? 110 : 0),
             backgroundColor: userLocation ? '#6C55E8' : (isDark ? '#1A1A1A' : '#FFFFFF'),
           },
         ]}
