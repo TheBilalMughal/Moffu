@@ -199,7 +199,7 @@ export function PointsConfigPage() {
         </div>
       </div>
 
-      <div className="p-6 space-y-5 max-w-2xl">
+      <div className="p-6 space-y-5">
         {/* Earning actions */}
         <SectionCard title="Earning Actions">
           <ActionRow

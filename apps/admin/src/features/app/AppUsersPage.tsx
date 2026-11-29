@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { useAdminAuthStore } from '@/features/auth/auth.store';
 
 interface AppUser {
   id: string;
@@ -50,13 +51,101 @@ function Avatar({ name, url, size = 8 }: { name: string; url: string | null; siz
   );
 }
 
+function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function save() {
+    if (!displayName.trim()) { setErr('Display name is required.'); return; }
+    if (!email.trim()) { setErr('Email is required.'); return; }
+    if (password.length < 6) { setErr('Password must be at least 6 characters.'); return; }
+    setSaving(true); setErr('');
+    const { error } = await supabase.functions.invoke('app-create-consumer-user', {
+      body: { display_name: displayName.trim(), email: email.trim(), password },
+    });
+    setSaving(false);
+    if (error) { setErr(error.message || 'Failed to create user.'); return; }
+    onCreated();
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md">
+        <div className="px-5 py-4 border-b border-[#F3F4F6] flex items-center justify-between">
+          <h2 className="text-base font-semibold text-[#111827]">Create App User</h2>
+          <button onClick={onClose} className="text-[#9CA3AF] hover:text-[#374151] transition-colors">
+            <svg className="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+            </svg>
+          </button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1.5">Display Name</label>
+            <input
+              value={displayName}
+              onChange={e => setDisplayName(e.target.value)}
+              placeholder="e.g. Ali Hassan"
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827]
+                         focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1.5">Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="user@example.com"
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827]
+                         focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1.5">Password</label>
+            <input
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="Min. 6 characters"
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827]
+                         focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8]"
+            />
+          </div>
+          {err && <p className="text-xs text-[#EF4444]">{err}</p>}
+        </div>
+        <div className="px-5 py-4 border-t border-[#F3F4F6] flex justify-end gap-3">
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[#374151] hover:bg-[#F9FAFB] transition-colors">
+            Cancel
+          </button>
+          <button
+            onClick={save}
+            disabled={saving}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-50"
+            style={{ backgroundColor: '#6C55E8' }}
+          >
+            {saving ? 'Creating...' : 'Create user'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AppUsersPage() {
+  const { platformRole } = useAdminAuthStore();
+  const canCreate = ['owner', 'super_admin', 'admin'].includes(platformRole ?? '');
+
   const [users, setUsers] = useState<AppUser[]>([]);
   const [filtered, setFiltered] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [tierFilter, setTierFilter] = useState<string>('all');
   const [tierOpen, setTierOpen] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
   const tierRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -119,9 +208,23 @@ export function AppUsersPage() {
       <div className="max-w-full px-6 py-6">
 
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-xl font-semibold text-[#111827]">App Users</h1>
-          <p className="text-sm text-[#6B7280] mt-0.5">Consumer app users who signed in with Google</p>
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-semibold text-[#111827]">App Users</h1>
+            <p className="text-sm text-[#6B7280] mt-0.5">Consumer app users and their loyalty points</p>
+          </div>
+          {canCreate && (
+            <button
+              onClick={() => setShowCreate(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white flex-shrink-0 transition-colors"
+              style={{ backgroundColor: '#6C55E8' }}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Create user
+            </button>
+          )}
         </div>
 
         {/* Stat cards */}
@@ -269,6 +372,13 @@ export function AppUsersPage() {
           </p>
         )}
       </div>
+
+      {showCreate && (
+        <CreateUserModal
+          onClose={() => setShowCreate(false)}
+          onCreated={() => { setShowCreate(false); load(); }}
+        />
+      )}
     </div>
   );
 }
