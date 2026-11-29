@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   Dimensions, Animated, Platform,
@@ -47,7 +47,8 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   // Hides indicator when scan tab is active
   const indOpacity = useRef(new Animated.Value(state.index === 2 ? 0 : 1)).current;
   const iconScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
-  const prevSlot   = useRef(initSlot);
+  const prevSlot    = useRef(initSlot);
+  const [cardH, setCardH] = useState(0);
 
   useEffect(() => {
     if (state.index === 2) {
@@ -95,14 +96,18 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
       pointerEvents="box-none"
       style={[styles.outer, { bottom: insets.bottom + 10 }]}
     >
-      <View style={[styles.card, { backgroundColor: barBg }]}>
+      <View
+        style={[styles.card, { backgroundColor: barBg }]}
+        onLayout={(e) => setCardH(e.nativeEvent.layout.height)}
+      >
 
-        {/* Sliding indicator */}
+        {/* Sliding indicator — top computed from measured card height */}
         <Animated.View
           pointerEvents="none"
           style={[
             styles.indicator,
             {
+              top: cardH > 0 ? (cardH - IND_H) / 2 : 0,
               backgroundColor: indBg,
               left: TAB_W / 2 - IND_W / 2,
               opacity: indOpacity,
@@ -191,11 +196,9 @@ const styles = StyleSheet.create({
     }),
   },
 
-  /* Sliding indicator — top:'50%' + marginTop centers it in the card */
+  /* Sliding indicator — top set dynamically from measured cardH */
   indicator: {
     position: 'absolute',
-    top: '50%',
-    marginTop: -IND_H / 2,
     width: IND_W,
     height: IND_H,
     borderRadius: 26,
