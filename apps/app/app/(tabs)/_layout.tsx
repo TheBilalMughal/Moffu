@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   /* Floating card — all 4 corners rounded, strong shadow */
   card: {
     flexDirection: 'row',
-    borderRadius: 32,
+    borderRadius: 42,
     paddingTop: 8,
     paddingBottom: 10,
     alignItems: 'flex-start',
@@ -181,12 +181,12 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: {
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.18,
-        shadowRadius: 24,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.26,
+        shadowRadius: 32,
       },
       android: {
-        elevation: 24,
+        elevation: 32,
       },
     }),
   },
