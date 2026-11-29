@@ -191,10 +191,11 @@ const styles = StyleSheet.create({
     }),
   },
 
-  /* Sliding indicator */
+  /* Sliding indicator — top:'50%' + marginTop centers it in the card */
   indicator: {
     position: 'absolute',
-    top: 8,
+    top: '50%',
+    marginTop: -IND_H / 2,
     width: IND_W,
     height: IND_H,
     borderRadius: 26,
