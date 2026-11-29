@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import { signOut } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { useThemeToggle } from '@/lib/theme';
@@ -74,7 +75,7 @@ export default function ProfilePage() {
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: [ImagePicker.MediaType.Images],
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
@@ -88,12 +89,12 @@ export default function ProfilePage() {
 
     setUploadingAvatar(true);
     try {
-      const response  = await fetch(uri);
-      const blob      = await response.blob();
-      const path      = `avatars/${user.id}.${ext}`;
+      const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+      const bytes  = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+      const path   = `avatars/${user.id}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from('avatars')
-        .upload(path, blob, { upsert: true, contentType: `image/${ext}` });
+        .upload(path, bytes, { upsert: true, contentType: `image/${ext}` });
       if (upErr) throw upErr;
 
       const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path);
