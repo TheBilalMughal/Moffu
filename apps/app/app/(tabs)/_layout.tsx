@@ -110,7 +110,7 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             {
               top: cardH > 0 ? (cardH - IND_H) / 2 : 0,
               backgroundColor: indBg,
-              left: TAB_W / 2 - IND_W / 2,
+              left: H_PAD + TAB_W / 2 - IND_W / 2,
               opacity: indOpacity,
               transform: [{ translateX: indTranslateX }, { scaleX: indScaleX }],
             },
