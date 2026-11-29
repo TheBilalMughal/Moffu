@@ -2,11 +2,12 @@ import { Tabs } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  Dimensions, Animated, Platform,
+  Dimensions, Animated, Platform, Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
+import { supabase } from '@/lib/supabase';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -49,7 +50,20 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const indOpacity = useRef(new Animated.Value(state.index === 2 ? 0 : 1)).current;
   const iconScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
   const prevSlot    = useRef(initSlot);
-  const [cardH, setCardH] = useState(0);
+  const [cardH, setCardH]       = useState(0);
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      supabase
+        .from('consumer_users')
+        .select('avatar_url')
+        .eq('id', user.id)
+        .single()
+        .then(({ data }) => { if (data?.avatar_url) setAvatarUri(data.avatar_url); });
+    });
+  }, []);
 
   useEffect(() => {
     if (state.index === 2) {
@@ -139,6 +153,25 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             );
           }
 
+          /* ── Profile tab with avatar ── */
+          if (route.name === 'profile' && avatarUri) {
+            return (
+              <TouchableOpacity key={route.key} onPress={onPress} style={styles.tab} activeOpacity={0.75}>
+                <View style={styles.iconZone}>
+                  <Animated.View style={{ transform: [{ scale: iconScales[idx] }] }}>
+                    <View style={[
+                      styles.avatarRing,
+                      isFocused && { borderColor: active },
+                    ]}>
+                      <Image source={{ uri: avatarUri }} style={styles.avatarImg} />
+                    </View>
+                  </Animated.View>
+                </View>
+                <Text style={[styles.label, { color }]}>{LABELS[route.name]}</Text>
+              </TouchableOpacity>
+            );
+          }
+
           /* ── Normal tab ── */
           return (
             <TouchableOpacity key={route.key} onPress={onPress} style={styles.tab} activeOpacity={0.75}>
@@ -222,6 +255,23 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '500',
     letterSpacing: 0.1,
+  },
+
+  /* Profile avatar in tab — ring wraps image, border shows outside */
+  avatarRing: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 1,
+  },
+  avatarImg: {
+    width: 21,
+    height: 21,
+    borderRadius: 10.5,
   },
 
   /* Scan bubble */
