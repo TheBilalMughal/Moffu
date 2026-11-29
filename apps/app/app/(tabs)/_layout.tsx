@@ -174,9 +174,9 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     borderRadius: 42,
-    paddingTop: 8,
+    paddingTop: 10,
     paddingBottom: 10,
-    alignItems: 'flex-start',
+    alignItems: 'center',
     overflow: 'visible',
     ...Platform.select({
       ios: {
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   /* Sliding indicator */
   indicator: {
     position: 'absolute',
-    top: 6,
+    top: 8,
     width: IND_W,
     height: IND_H,
     borderRadius: 26,
@@ -204,9 +204,8 @@ const styles = StyleSheet.create({
   tab: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
-    paddingTop: 2,
-    paddingBottom: 2,
   },
   iconZone: {
     height: 32,
@@ -227,7 +226,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#6C55E8',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -4,
+    marginTop: 0,
     ...Platform.select({
       ios: {
         shadowColor: '#6C55E8',
