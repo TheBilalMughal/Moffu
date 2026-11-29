@@ -4,3 +4,8 @@ packages:
 
 allowBuilds:
   esbuild: true
+
+# Hoist all packages to root node_modules so Metro bundler (Expo) can
+# resolve them. Metro does not follow pnpm's virtual store symlinks on Windows.
+publicHoistPattern:
+  - "*"
