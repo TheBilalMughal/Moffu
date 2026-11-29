@@ -1,11 +1,11 @@
 import { Tabs } from 'expo-router';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
-const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
+const ICON_MAP: Record<string, React.ComponentProps<typeof Feather>['name']> = {
   index:   'compass',
   nearby:  'map-pin',
   rewards: 'gift',
@@ -15,7 +15,7 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
 function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
-  const isDark = colorScheme !== 'light';
+  const isDark = colorScheme === 'dark';
 
   const bg       = isDark ? '#1A1A1A' : '#FFFFFF';
   const border   = isDark ? '#2A2A2A' : '#E5E7EB';
@@ -44,7 +44,8 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         }
 
         const { options } = descriptors[route.key];
-        const label = (options.tabBarLabel as string) ?? route.name;
+        const rawLabel = (options.tabBarLabel as string) ?? route.name;
+        const label = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
         const color = isFocused ? active : inactive;
         const icon  = ICON_MAP[route.name] ?? 'circle';
 

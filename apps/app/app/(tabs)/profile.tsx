@@ -1,7 +1,7 @@
 import { View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
+import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { signOut } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -17,10 +17,10 @@ type Profile = {
 };
 
 const MENU_ITEMS = [
-  { label: 'edit profile',          icon: 'edit-2'         as const },
-  { label: 'notification settings', icon: 'bell'           as const },
-  { label: 'privacy policy',        icon: 'lock'           as const },
-  { label: 'help & support',        icon: 'message-circle' as const },
+  { label: 'Edit Profile',          icon: 'edit-2'         as const },
+  { label: 'Notification Settings', icon: 'bell'           as const },
+  { label: 'Privacy Policy',        icon: 'lock'           as const },
+  { label: 'Help & Support',        icon: 'message-circle' as const },
 ];
 
 export default function ProfilePage() {
@@ -48,10 +48,10 @@ export default function ProfilePage() {
   }, []);
 
   async function handleSignOut() {
-    Alert.alert('sign out?', 'you can always come back', [
-      { text: 'cancel', style: 'cancel' },
+    Alert.alert('Sign Out?', 'You can always come back.', [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'sign out',
+        text: 'Sign Out',
         style: 'destructive',
         onPress: async () => {
           await signOut();
@@ -71,8 +71,8 @@ export default function ProfilePage() {
       {/* Header with theme toggle */}
       <View className="px-5 pt-4 pb-3 flex-row items-end justify-between">
         <View>
-          <Text className="text-[#6B7280] dark:text-white/50 text-sm">your account</Text>
-          <Text className="text-[#111827] dark:text-white text-2xl font-bold">profile</Text>
+          <Text className="text-[#6B7280] dark:text-white/50 text-sm">Your Account</Text>
+          <Text className="text-[#111827] dark:text-white text-2xl font-bold">Profile</Text>
         </View>
         <TouchableOpacity
           onPress={toggle}
@@ -109,7 +109,7 @@ export default function ProfilePage() {
         {/* Referral code */}
         {profile?.referral_code && (
           <View className="mx-5 mb-5 bg-brand-500/10 border border-brand-500/30 rounded-2xl p-4">
-            <Text className="text-[#6B7280] dark:text-white/60 text-xs uppercase tracking-wider mb-1">your referral code</Text>
+            <Text className="text-[#6B7280] dark:text-white/60 text-xs uppercase tracking-wider mb-1">Your Referral Code</Text>
             <Text className="text-[#111827] dark:text-white text-xl font-bold tracking-widest">{profile.referral_code}</Text>
             <Text className="text-[#9CA3AF] dark:text-white/40 text-xs mt-1">share it and earn 25 pts per signup</Text>
           </View>
@@ -138,7 +138,7 @@ export default function ProfilePage() {
             activeOpacity={0.8}
           >
             <Feather name="log-out" size={16} color="#EF4444" />
-            <Text className="text-red-500 dark:text-red-400 flex-1 font-medium">sign out</Text>
+            <Text className="text-red-500 dark:text-red-400 flex-1 font-medium">Sign Out</Text>
             <Feather name="chevron-right" size={16} color={chevronColor} />
           </TouchableOpacity>
         </View>

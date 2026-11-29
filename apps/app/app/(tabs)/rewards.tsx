@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
 
@@ -47,9 +47,9 @@ function actionLabel(type: string): string {
 }
 
 const QUICK_ACTIONS = [
-  { label: 'scan QR',      icon: 'maximize' as const, pts: '+10' },
-  { label: 'write review', icon: 'edit-3'   as const, pts: '+50' },
-  { label: 'refer friend', icon: 'users'    as const, pts: '+25' },
+  { label: 'Scan QR',      icon: 'maximize' as const, pts: '+10' },
+  { label: 'Write Review', icon: 'edit-3'   as const, pts: '+50' },
+  { label: 'Refer Friend', icon: 'users'    as const, pts: '+25' },
 ];
 
 export default function RewardsPage() {
@@ -89,8 +89,8 @@ export default function RewardsPage() {
   return (
     <View className="flex-1 bg-surface dark:bg-[#111111]" style={{ paddingTop: insets.top }}>
       <View className="px-5 pt-4 pb-3">
-        <Text className="text-[#6B7280] dark:text-white/50 text-sm">your stack</Text>
-        <Text className="text-[#111827] dark:text-white text-2xl font-bold">rewards</Text>
+        <Text className="text-[#6B7280] dark:text-white/50 text-sm">Your Stack</Text>
+        <Text className="text-[#111827] dark:text-white text-2xl font-bold">Rewards</Text>
       </View>
 
       {loading ? (
@@ -103,7 +103,7 @@ export default function RewardsPage() {
           <View className="mx-5 mb-5 bg-surface-card dark:bg-[#1A1A1A] border border-surface-border dark:border-[#2A2A2A] rounded-2xl p-5">
             <View className="flex-row items-center justify-between mb-4">
               <View>
-                <Text className="text-[#6B7280] dark:text-white/50 text-xs uppercase tracking-wider">total points</Text>
+                <Text className="text-[#6B7280] dark:text-white/50 text-xs uppercase tracking-wider">Total Points</Text>
                 <Text className="text-[#111827] dark:text-white text-5xl font-bold">{totalPoints}</Text>
               </View>
               <View className="w-16 h-16 rounded-2xl items-center justify-center" style={{ backgroundColor: cfg.bg }}>
@@ -131,7 +131,7 @@ export default function RewardsPage() {
 
           {/* Quick actions */}
           <View className="px-5 mb-5">
-            <Text className="text-[#111827] dark:text-white font-bold text-lg mb-3">earn more</Text>
+            <Text className="text-[#111827] dark:text-white font-bold text-lg mb-3">Earn More</Text>
             <View className="flex-row gap-3">
               {QUICK_ACTIONS.map((action) => (
                 <TouchableOpacity
@@ -151,10 +151,10 @@ export default function RewardsPage() {
 
           {/* Transaction history */}
           <View className="px-5 pb-6">
-            <Text className="text-[#111827] dark:text-white font-bold text-lg mb-3">history</Text>
+            <Text className="text-[#111827] dark:text-white font-bold text-lg mb-3">History</Text>
             {transactions.length === 0 ? (
               <View className="bg-surface-card dark:bg-[#1A1A1A] border border-surface-border dark:border-[#2A2A2A] rounded-xl px-4 py-6 items-center">
-                <Text className="text-[#9CA3AF] dark:text-white/40 text-sm">no activity yet. scan a QR to start!</Text>
+                <Text className="text-[#9CA3AF] dark:text-white/40 text-sm">No activity yet. Scan a QR to start!</Text>
               </View>
             ) : (
               <View className="gap-2">

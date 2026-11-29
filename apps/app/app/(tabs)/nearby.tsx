@@ -1,64 +1,239 @@
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import MapView, { Marker, Region } from 'react-native-maps';
+import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
+import { supabase } from '@/lib/supabase';
 
-const NEARBY = [
-  { id: '1', name: 'The Burger Lab',     distance: '0.2 km', category: 'Food', open: true  },
-  { id: '2', name: 'Brewed Awakening',   distance: '0.5 km', category: 'Cafe', open: true  },
-  { id: '3', name: 'Kolachi Restaurant', distance: '0.8 km', category: 'Food', open: false },
-  { id: '4', name: 'Gloria Jeans',       distance: '1.1 km', category: 'Cafe', open: true  },
-  { id: '5', name: 'The Burger Lab DHA', distance: '1.4 km', category: 'Food', open: true  },
-];
+interface Business {
+  id: string;
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+const KARACHI_REGION: Region = {
+  latitude: 24.8607,
+  longitude: 67.0011,
+  latitudeDelta: 0.08,
+  longitudeDelta: 0.08,
+};
 
 export default function NearbyPage() {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
-  const isDark = colorScheme !== 'light';
-  const iconColor = isDark ? 'rgba(255,255,255,0.4)' : '#9CA3AF';
-  const mapIconColor = isDark ? 'rgba(255,255,255,0.2)' : '#D1D5DB';
+  const isDark = colorScheme === 'dark';
+  const mapRef = useRef<MapView>(null);
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [selected, setSelected]     = useState<Business | null>(null);
+  const [loading, setLoading]       = useState(true);
+
+  useEffect(() => {
+    supabase
+      .from('organizations')
+      .select('id, name, latitude, longitude')
+      .eq('status', 'active')
+      .not('latitude', 'is', null)
+      .limit(100)
+      .then(({ data }) => {
+        setBusinesses((data ?? []) as Business[]);
+        setLoading(false);
+      });
+  }, []);
+
+  function flyTo(biz: Business) {
+    if (!biz.latitude || !biz.longitude) return;
+    mapRef.current?.animateToRegion({
+      latitude: biz.latitude,
+      longitude: biz.longitude,
+      latitudeDelta: 0.01,
+      longitudeDelta: 0.01,
+    }, 400);
+    setSelected(biz);
+  }
 
   return (
-    <View className="flex-1 bg-surface dark:bg-[#111111]" style={{ paddingTop: insets.top }}>
-      <View className="px-5 pt-4 pb-3">
-        <Text className="text-[#6B7280] dark:text-white/50 text-sm">businesses near you</Text>
-        <Text className="text-[#111827] dark:text-white text-2xl font-bold">nearby</Text>
-      </View>
-
-      {/* Map placeholder */}
-      <View className="mx-5 mb-4 h-40 bg-surface-raised dark:bg-[#222222] border border-surface-border dark:border-[#2A2A2A] rounded-2xl items-center justify-center gap-2">
-        <Feather name="map" size={36} color={mapIconColor} />
-        <Text className="text-[#9CA3AF] dark:text-white/40 text-sm">map coming soon</Text>
-      </View>
-
-      <View className="px-5 mb-2">
-        <Text className="text-[#6B7280] dark:text-white/50 text-sm">{NEARBY.length} spots within 2 km</Text>
-      </View>
-
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View className="px-5 gap-3 pb-6">
-          {NEARBY.map((biz) => (
-            <TouchableOpacity
+    <View style={StyleSheet.absoluteFill}>
+      <MapView
+        ref={mapRef}
+        style={StyleSheet.absoluteFill}
+        initialRegion={KARACHI_REGION}
+        userInterfaceStyle={isDark ? 'dark' : 'light'}
+        showsUserLocation
+        showsMyLocationButton={false}
+      >
+        {businesses
+          .filter(b => b.latitude && b.longitude)
+          .map(biz => (
+            <Marker
               key={biz.id}
-              className="bg-surface-card dark:bg-[#1A1A1A] border border-surface-border dark:border-[#2A2A2A] rounded-2xl p-4 flex-row items-center gap-3"
-              activeOpacity={0.8}
+              coordinate={{ latitude: biz.latitude!, longitude: biz.longitude! }}
+              onPress={() => flyTo(biz)}
             >
-              <View className="w-12 h-12 rounded-xl bg-surface-raised dark:bg-[#222222] items-center justify-center">
-                <Feather name="home" size={20} color={iconColor} />
+              <View style={[styles.markerOuter, { backgroundColor: selected?.id === biz.id ? '#6C55E8' : '#FFFFFF' }]}>
+                <Feather
+                  name="map-pin"
+                  size={14}
+                  color={selected?.id === biz.id ? '#FFFFFF' : '#6C55E8'}
+                />
               </View>
-              <View className="flex-1">
-                <Text className="text-[#111827] dark:text-white font-semibold text-base">{biz.name}</Text>
-                <Text className="text-[#9CA3AF] dark:text-white/40 text-xs">{biz.category} · {biz.distance}</Text>
-              </View>
-              <View className={`rounded-lg px-2 py-1 ${biz.open ? 'bg-green-500/20' : 'bg-red-500/20'}`}>
-                <Text className={`text-xs font-bold ${biz.open ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                  {biz.open ? 'open' : 'closed'}
-                </Text>
-              </View>
-            </TouchableOpacity>
+            </Marker>
           ))}
+      </MapView>
+
+      {/* Top header pill */}
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <View style={[styles.headerCard, { backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}>
+          <Feather name="map" size={16} color="#6C55E8" />
+          <Text style={[styles.headerText, { color: isDark ? '#FFFFFF' : '#111827' }]}>
+            Nearby Businesses
+          </Text>
         </View>
-      </ScrollView>
+      </View>
+
+      {/* Loading indicator */}
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator color="#6C55E8" />
+        </View>
+      )}
+
+      {/* Selected business card */}
+      {selected && (
+        <View style={[styles.bottomCard, { paddingBottom: insets.bottom + 16, backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}>
+          <View style={styles.bottomCardInner}>
+            <View style={styles.bizAvatar}>
+              <Text style={styles.bizInitials}>
+                {selected.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}
+              </Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.bizName, { color: isDark ? '#FFFFFF' : '#111827' }]}>{selected.name}</Text>
+              <Text style={{ color: isDark ? 'rgba(255,255,255,0.4)' : '#9CA3AF', fontSize: 12 }}>Tap to view details</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={() => setSelected(null)}
+              activeOpacity={0.7}
+            >
+              <Feather name="x" size={16} color={isDark ? 'rgba(255,255,255,0.4)' : '#9CA3AF'} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Re-center button */}
+      <TouchableOpacity
+        style={[styles.recenterBtn, { bottom: insets.bottom + (selected ? 110 : 24), backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}
+        onPress={() => mapRef.current?.animateToRegion(KARACHI_REGION, 400)}
+        activeOpacity={0.8}
+      >
+        <Feather name="navigation" size={18} color="#6C55E8" />
+      </TouchableOpacity>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+  },
+  headerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  headerText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  markerOuter: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#6C55E8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
+    borderWidth: 2,
+    borderColor: '#6C55E8',
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomCard: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 8,
+    paddingTop: 16,
+    paddingHorizontal: 20,
+  },
+  bottomCardInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  bizAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#6C55E820',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bizInitials: {
+    color: '#6C55E8',
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+  bizName: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  closeBtn: {
+    padding: 6,
+  },
+  recenterBtn: {
+    position: 'absolute',
+    right: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+});
