@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { signOut } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { useThemeToggle } from '@/lib/theme';
