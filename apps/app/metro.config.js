@@ -19,4 +19,8 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, 'node_modules/.pnpm/node_modules'),
 ];
 
+// Required for pnpm junctions/symlinks on Windows and for package exports
+config.resolver.unstable_enableSymlinks = true;
+config.resolver.unstable_enablePackageExports = true;
+
 module.exports = withNativeWind(config, { input: './global.css' });
