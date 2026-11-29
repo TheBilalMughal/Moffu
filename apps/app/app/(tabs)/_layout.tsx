@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: IND_W,
     height: IND_H,
-    borderRadius: 26,
+    borderRadius: 31,
   },
 
   /* Tab slot */
