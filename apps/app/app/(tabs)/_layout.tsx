@@ -10,11 +10,11 @@ import { useColorScheme } from 'nativewind';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
 const { width: SCREEN_W } = Dimensions.get('window');
-const TAB_W = SCREEN_W / 5;
-
-// Indicator covers the full tab slot (icon + label zone) minus a small side gap
-const IND_W   = TAB_W - 10;
-const IND_H   = 54;
+const H_MARGIN = 14;          // gap from screen edges
+const CARD_W   = SCREEN_W - H_MARGIN * 2;
+const TAB_W    = CARD_W / 5;  // 5 slots inside the card
+const IND_W    = TAB_W - 6;   // indicator width per slot
+const IND_H    = 52;
 
 const ICONS: Record<string, React.ComponentProps<typeof Feather>['name']> = {
   index:   'compass',
@@ -36,132 +36,114 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
-  const barBg    = isDark ? '#1C1C1E' : '#FFFFFF';
-  const indBg    = isDark ? 'rgba(108,85,232,0.17)' : 'rgba(108,85,232,0.10)';
-  const active   = '#6C55E8';
+  const barBg  = isDark ? '#1C1C1E' : '#FFFFFF';
+  const indBg  = isDark ? 'rgba(108,85,232,0.18)' : 'rgba(108,85,232,0.11)';
+  const active  = '#6C55E8';
   const inactive = isDark ? 'rgba(255,255,255,0.38)' : '#9CA3AF';
 
-  // Slot index for the sliding indicator (skip scan=2, stay on last non-scan)
-  const initSlot   = state.index === 2 ? 0 : state.index;
-  const indSlot    = useRef(new Animated.Value(initSlot)).current;
-  const indScaleX  = useRef(new Animated.Value(1)).current;
-
-  // Per-icon scale (pop bounce on tap)
+  const initSlot  = state.index === 2 ? 0 : state.index;
+  const indSlot   = useRef(new Animated.Value(initSlot)).current;
+  const indScaleX = useRef(new Animated.Value(1)).current;
   const iconScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
-
-  const prevSlotRef = useRef(initSlot);
+  const prevSlot  = useRef(initSlot);
 
   useEffect(() => {
-    const nextSlot = state.index === 2 ? prevSlotRef.current : state.index;
+    const nextSlot = state.index === 2 ? prevSlot.current : state.index;
 
     if (state.index !== 2) {
-      // Slide indicator
       Animated.spring(indSlot, {
         toValue: nextSlot,
-        damping: 20,
-        stiffness: 200,
-        mass: 0.9,
+        damping: 22,
+        stiffness: 210,
+        mass: 0.85,
         useNativeDriver: true,
       }).start();
 
-      // Stretch in the direction of travel → snap back
       Animated.sequence([
-        Animated.timing(indScaleX, { toValue: 1.14, duration: 90, useNativeDriver: true }),
+        Animated.timing(indScaleX, { toValue: 1.16, duration: 85, useNativeDriver: true }),
         Animated.spring(indScaleX, { toValue: 1, damping: 10, stiffness: 240, useNativeDriver: true }),
       ]).start();
 
-      prevSlotRef.current = nextSlot;
+      prevSlot.current = nextSlot;
     }
 
-    // Icon bounce on the pressed tab
+    // Icon pop
     Animated.sequence([
-      Animated.timing(iconScales[state.index], { toValue: 0.74, duration: 70, useNativeDriver: true }),
+      Animated.timing(iconScales[state.index], { toValue: 0.72, duration: 65, useNativeDriver: true }),
       Animated.spring(iconScales[state.index], { toValue: 1, damping: 7, stiffness: 300, useNativeDriver: true }),
     ]).start();
   }, [state.index]);
 
-  // Translate X: slot 0 center → slot N center
-  // Indicator left = TAB_W/2 - IND_W/2 (slot 0); offset = TAB_W * N
+  // translateX offset: slot 0 → 0, slot N → TAB_W * N
   const indTranslateX = indSlot.interpolate({
     inputRange: [0, 1, 2, 3, 4],
     outputRange: [0, TAB_W, TAB_W * 2, TAB_W * 3, TAB_W * 4],
   });
 
   return (
-    <View
-      style={[
-        styles.wrapper,
-        {
-          paddingBottom: insets.bottom,
-          backgroundColor: barBg,
-          shadowColor: isDark ? '#000' : '#000',
-        },
-      ]}
-    >
-      {/* Sliding indicator */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.indicator,
-          {
-            backgroundColor: indBg,
-            left: TAB_W / 2 - IND_W / 2,
-            transform: [{ translateX: indTranslateX }, { scaleX: indScaleX }],
-          },
-        ]}
-      />
+    /*
+     * Outer wrapper — transparent, full-width.
+     * React Navigation measures this for bottom inset.
+     * paddingBottom pushes the card above the home indicator + adds floating gap.
+     */
+    <View style={[styles.outer, { paddingBottom: insets.bottom + 10 }]}>
 
-      {state.routes.map((route, idx) => {
-        const isFocused = state.index === idx;
-        const isScan    = route.name === 'scan';
+      {/* Floating card */}
+      <View style={[styles.card, { backgroundColor: barBg }]}>
 
-        const onPress = () => {
-          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name);
-        };
+        {/* Sliding indicator */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.indicator,
+            {
+              backgroundColor: indBg,
+              left: TAB_W / 2 - IND_W / 2,
+              transform: [{ translateX: indTranslateX }, { scaleX: indScaleX }],
+            },
+          ]}
+        />
 
-        /* ── Scan FAB ── */
-        if (isScan) {
+        {state.routes.map((route, idx) => {
+          const isFocused = state.index === idx;
+          const isScan    = route.name === 'scan';
+          const color     = isFocused ? active : inactive;
+
+          const onPress = () => {
+            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name);
+          };
+
+          /* ── Scan ── */
+          if (isScan) {
+            return (
+              <TouchableOpacity key={route.key} onPress={onPress} style={styles.tab} activeOpacity={0.85}>
+                <Animated.View
+                  style={[styles.scanBubble, { transform: [{ scale: iconScales[idx] }] }]}
+                >
+                  <Feather name="maximize" size={20} color="#fff" />
+                </Animated.View>
+                <Text style={[styles.label, { color }]}>{LABELS[route.name]}</Text>
+              </TouchableOpacity>
+            );
+          }
+
+          /* ── Normal tab ── */
+          const icon  = ICONS[route.name] ?? 'circle';
+          const label = LABELS[route.name] ?? route.name;
+
           return (
-            <TouchableOpacity
-              key={route.key}
-              onPress={onPress}
-              style={styles.scanSlot}
-              activeOpacity={0.88}
-            >
-              <Animated.View
-                style={[styles.scanCircle, { transform: [{ scale: iconScales[idx] }] }]}
-              >
-                <Feather name="maximize" size={20} color="#fff" />
-              </Animated.View>
-              <Text style={[styles.label, { color: isFocused ? active : inactive, marginTop: 4 }]}>
-                {LABELS[route.name]}
-              </Text>
+            <TouchableOpacity key={route.key} onPress={onPress} style={styles.tab} activeOpacity={0.75}>
+              <View style={styles.iconZone}>
+                <Animated.View style={{ transform: [{ scale: iconScales[idx] }] }}>
+                  <Feather name={icon} size={22} color={color} />
+                </Animated.View>
+              </View>
+              <Text style={[styles.label, { color }]}>{label}</Text>
             </TouchableOpacity>
           );
-        }
-
-        /* ── Regular tab ── */
-        const icon  = ICONS[route.name] ?? 'circle';
-        const label = LABELS[route.name] ?? route.name;
-        const color = isFocused ? active : inactive;
-
-        return (
-          <TouchableOpacity
-            key={route.key}
-            onPress={onPress}
-            style={styles.tab}
-            activeOpacity={0.75}
-          >
-            <View style={styles.iconZone}>
-              <Animated.View style={{ transform: [{ scale: iconScales[idx] }] }}>
-                <Feather name={icon} size={22} color={color} />
-              </Animated.View>
-            </View>
-            <Text style={[styles.label, { color }]}>{label}</Text>
-          </TouchableOpacity>
-        );
-      })}
+        })}
+      </View>
     </View>
   );
 }
@@ -179,37 +161,50 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  /* Floating card bar */
-  wrapper: {
-    flexDirection: 'row',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingTop: 8,
-    alignItems: 'flex-start',
-    // Shadow
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.10,
-    shadowRadius: 16,
-    elevation: 20,
-    position: 'relative',
-    overflow: 'visible',
+  /* Transparent outer — full width, provides total height to React Nav */
+  outer: {
+    paddingHorizontal: H_MARGIN,
+    paddingTop: 6,
+    backgroundColor: 'transparent',
   },
 
-  /* Sliding pill behind active tab */
+  /* Floating card — all 4 corners rounded, shadow */
+  card: {
+    flexDirection: 'row',
+    borderRadius: 26,
+    paddingTop: 8,
+    paddingBottom: 10,
+    alignItems: 'flex-start',
+    overflow: 'visible',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.13,
+        shadowRadius: 20,
+      },
+      android: {
+        elevation: 18,
+      },
+    }),
+  },
+
+  /* Sliding indicator inside card */
   indicator: {
     position: 'absolute',
     top: 6,
     width: IND_W,
     height: IND_H,
-    borderRadius: 14,
+    borderRadius: 16,
   },
 
-  /* Regular tab */
+  /* Each tab slot */
   tab: {
     flex: 1,
     alignItems: 'center',
-    paddingTop: 4,
-    paddingBottom: 6,
+    gap: 2,
+    paddingTop: 2,
+    paddingBottom: 2,
   },
   iconZone: {
     height: 32,
@@ -219,28 +214,28 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 10,
     fontWeight: '500',
-    marginTop: 2,
     letterSpacing: 0.1,
   },
 
-  /* Scan slot */
-  scanSlot: {
-    flex: 1,
-    alignItems: 'center',
-    marginTop: -18,
-    paddingBottom: 6,
-  },
-  scanCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+  /* Scan bubble — purple circle within the card */
+  scanBubble: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: '#6C55E8',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#6C55E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.40,
-    shadowRadius: 10,
-    elevation: 10,
+    marginTop: -4,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#6C55E8',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.45,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 10,
+      },
+    }),
   },
 });
