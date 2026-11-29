@@ -259,9 +259,9 @@ const styles = StyleSheet.create({
 
   /* Profile avatar in tab — ring wraps image, border shows outside */
   avatarRing: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1.5,
     borderColor: 'transparent',
     alignItems: 'center',
@@ -269,9 +269,9 @@ const styles = StyleSheet.create({
     padding: 1,
   },
   avatarImg: {
-    width: 21,
-    height: 21,
-    borderRadius: 10.5,
+    width: 27,
+    height: 27,
+    borderRadius: 13.5,
   },
 
   /* Scan bubble */
