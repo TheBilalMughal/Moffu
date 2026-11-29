@@ -32,6 +32,7 @@ import { MarketingPage } from '@/features/marketing/MarketingPage';
 import { NewPostPage } from '@/features/marketing/NewPostPage';
 import { ComplaintsPage } from '@/features/dashboard/pages/ComplaintsPage';
 import { DigestPage } from '@/features/digest/DigestPage';
+import { LoyaltyPage } from '@/features/loyalty/LoyaltyPage';
 import { PortalPageGate, PortalPageVisibilityProvider } from '@/components/PortalPageVisibility';
 
 
@@ -98,7 +99,8 @@ export function App() {
           <Route path="/feedback/new"  element={<PortalPageGate pageKey="feedback"><FeatureGatePage feature="feature_feedback"><NewFeedbackRequestPage /></FeatureGatePage></PortalPageGate>} />
           <Route path="/marketing"     element={<PortalPageGate pageKey="marketing"><FeatureGatePage feature="feature_marketing"><MarketingPage /></FeatureGatePage></PortalPageGate>} />
           <Route path="/marketing/new" element={<PortalPageGate pageKey="marketing"><FeatureGatePage feature="feature_marketing"><NewPostPage /></FeatureGatePage></PortalPageGate>} />
-          <Route path="/digest" element={<PortalPageGate pageKey="monthly_digest"><DigestPage /></PortalPageGate>} />
+          <Route path="/digest"   element={<PortalPageGate pageKey="monthly_digest"><DigestPage /></PortalPageGate>} />
+          <Route path="/loyalty" element={<PortalPageGate pageKey="loyalty"><LoyaltyPage /></PortalPageGate>} />
         </Route>
 
         {/* Invite acceptance — no auth required to view */}

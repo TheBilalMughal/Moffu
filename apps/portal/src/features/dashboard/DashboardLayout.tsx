@@ -892,6 +892,27 @@ const RAIL_GROUPS: RailGroup[] = [
     ],
   },
   {
+    id: 'loyalty',
+    icon: (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v1m0 14v1M4 12H3m18 0h-1M6.343 6.343l-.707-.707m12.728 12.728l-.707-.707M6.343 17.657l-.707.707M17.657 6.343l-.707.707M12 8a4 4 0 110 8 4 4 0 010-8z" />
+      </svg>
+    ),
+    label: 'Loyalty',
+    items: [
+      {
+        to: '/loyalty',
+        label: 'QR Code',
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v1m0 14v1M4 12H3m18 0h-1M6.343 6.343l-.707-.707m12.728 12.728l-.707-.707M6.343 17.657l-.707.707M17.657 6.343l-.707.707M12 8a4 4 0 110 8 4 4 0 010-8z" />
+          </svg>
+        ),
+        featureKey: null,
+      },
+    ],
+  },
+  {
     id: 'team',
     icon: <TeamIcon />,
     label: 'Team',

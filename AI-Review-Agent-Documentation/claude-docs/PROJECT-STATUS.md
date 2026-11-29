@@ -26,6 +26,10 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
 - Nearby tab (`nearby.tsx`): full-screen MapView, real GPS via `expo-location` (`requestForegroundPermissionsAsync` + `getCurrentPositionAsync`), map animates to user position on load, re-center button targets actual GPS coords (falls back to Karachi default), graceful location-denied banner, purple pin markers, bottom sheet on pin tap, `expo-location ~18.1.5` added to package.json, iOS `NSLocationWhenInUseUsageDescription` + Android `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` permissions + expo-location plugin added to app.json. DB migration `20261129000001_org_coordinates.sql` applied: `latitude`/`longitude` columns added to `organizations`, backfilled from `google_locations` via org owner, trigger `tr_sync_org_coordinates` auto-syncs on location update.
 - Remaining: device/simulator testing, redemption flow (Phase 3).
 
+## Consumer App — Phase 3 (partial) — IN PROGRESS
+- APP-011 DONE: Business portal `/loyalty` page — `qrcode.react` QRCodeSVG at 220px (level H), hidden QRCodeCanvas for PNG download, print via new window, copy QR value button, 4-step how-it-works guide. QR value encodes `moffu_org_{org_id}` matching the scan.tsx `extractOrgId` parser. Sidebar Loyalty group added to `RAIL_GROUPS`. Route `/loyalty` added to App.tsx with `PortalPageGate pageKey="loyalty"`.
+- APP-012 Redemption flow: PENDING.
+
 ## Completed
 
 ### Phase 1 — Foundation
