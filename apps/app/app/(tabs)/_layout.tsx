@@ -1,15 +1,20 @@
 import { Tabs } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Animated } from 'react-native';
+import {
+  View, Text, TouchableOpacity, StyleSheet,
+  Dimensions, Animated, Platform,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
 const { width: SCREEN_W } = Dimensions.get('window');
-const TAB_W   = SCREEN_W / 5;
-const PILL_W  = 64;
-const PILL_H  = 32;
+const TAB_W = SCREEN_W / 5;
+
+// Indicator covers the full tab slot (icon + label zone) minus a small side gap
+const IND_W   = TAB_W - 10;
+const IND_H   = 54;
 
 const ICONS: Record<string, React.ComponentProps<typeof Feather>['name']> = {
   index:   'compass',
@@ -31,73 +36,77 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
-  const bg       = isDark ? '#1A1A1A' : '#FFFFFF';
-  const border   = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
-  const inactive = isDark ? 'rgba(255,255,255,0.4)' : '#9CA3AF';
+  const barBg    = isDark ? '#1C1C1E' : '#FFFFFF';
+  const indBg    = isDark ? 'rgba(108,85,232,0.17)' : 'rgba(108,85,232,0.10)';
   const active   = '#6C55E8';
-  const pillBg   = isDark ? 'rgba(108,85,232,0.20)' : 'rgba(108,85,232,0.13)';
+  const inactive = isDark ? 'rgba(255,255,255,0.38)' : '#9CA3AF';
 
-  // Initial slot: if scan is active use 0, else use state.index
-  const initSlot  = state.index === 2 ? 0 : state.index;
-  const pillSlot  = useRef(new Animated.Value(initSlot)).current;
-  const pillScaleX = useRef(new Animated.Value(1)).current;
+  // Slot index for the sliding indicator (skip scan=2, stay on last non-scan)
+  const initSlot   = state.index === 2 ? 0 : state.index;
+  const indSlot    = useRef(new Animated.Value(initSlot)).current;
+  const indScaleX  = useRef(new Animated.Value(1)).current;
 
-  // Per-tab icon scale (bounces on press)
-  const iconScales = useRef(
-    state.routes.map(() => new Animated.Value(1))
-  ).current;
+  // Per-icon scale (pop bounce on tap)
+  const iconScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
 
-  const prevIndex = useRef(state.index);
+  const prevSlotRef = useRef(initSlot);
 
   useEffect(() => {
-    const nextSlot = state.index === 2 ? prevIndex.current : state.index;
+    const nextSlot = state.index === 2 ? prevSlotRef.current : state.index;
+
     if (state.index !== 2) {
-      // Slide pill to new slot
-      Animated.spring(pillSlot, {
+      // Slide indicator
+      Animated.spring(indSlot, {
         toValue: nextSlot,
+        damping: 20,
+        stiffness: 200,
+        mass: 0.9,
         useNativeDriver: true,
-        damping: 16,
-        stiffness: 180,
-        mass: 0.85,
       }).start();
 
-      // Stretch in direction of motion then snap back
-      const stretch = nextSlot > (prevIndex.current === 2 ? 0 : prevIndex.current) ? 1.18 : 1.18;
+      // Stretch in the direction of travel → snap back
       Animated.sequence([
-        Animated.timing(pillScaleX, { toValue: stretch, duration: 100, useNativeDriver: true }),
-        Animated.spring(pillScaleX, { toValue: 1, damping: 10, stiffness: 220, useNativeDriver: true }),
+        Animated.timing(indScaleX, { toValue: 1.14, duration: 90, useNativeDriver: true }),
+        Animated.spring(indScaleX, { toValue: 1, damping: 10, stiffness: 240, useNativeDriver: true }),
       ]).start();
+
+      prevSlotRef.current = nextSlot;
     }
 
-    // Bounce the newly active icon
-    if (state.index !== 2) {
-      Animated.sequence([
-        Animated.timing(iconScales[state.index], { toValue: 0.78, duration: 80, useNativeDriver: true }),
-        Animated.spring(iconScales[state.index], { toValue: 1, damping: 8, stiffness: 300, useNativeDriver: true }),
-      ]).start();
-    }
-
-    prevIndex.current = state.index;
+    // Icon bounce on the pressed tab
+    Animated.sequence([
+      Animated.timing(iconScales[state.index], { toValue: 0.74, duration: 70, useNativeDriver: true }),
+      Animated.spring(iconScales[state.index], { toValue: 1, damping: 7, stiffness: 300, useNativeDriver: true }),
+    ]).start();
   }, [state.index]);
 
-  // translateX: pill base is left = TAB_W/2 - PILL_W/2 (slot 0 center)
-  // For slot N: shift right by TAB_W * N
-  const pillTranslateX = pillSlot.interpolate({
+  // Translate X: slot 0 center → slot N center
+  // Indicator left = TAB_W/2 - IND_W/2 (slot 0); offset = TAB_W * N
+  const indTranslateX = indSlot.interpolate({
     inputRange: [0, 1, 2, 3, 4],
     outputRange: [0, TAB_W, TAB_W * 2, TAB_W * 3, TAB_W * 4],
   });
 
   return (
-    <View style={[styles.bar, { backgroundColor: bg, borderTopColor: border, paddingBottom: insets.bottom + 6 }]}>
-      {/* Sliding pill indicator */}
+    <View
+      style={[
+        styles.wrapper,
+        {
+          paddingBottom: insets.bottom,
+          backgroundColor: barBg,
+          shadowColor: isDark ? '#000' : '#000',
+        },
+      ]}
+    >
+      {/* Sliding indicator */}
       <Animated.View
         pointerEvents="none"
         style={[
-          styles.pill,
+          styles.indicator,
           {
-            backgroundColor: pillBg,
-            left: TAB_W / 2 - PILL_W / 2,
-            transform: [{ translateX: pillTranslateX }, { scaleX: pillScaleX }],
+            backgroundColor: indBg,
+            left: TAB_W / 2 - IND_W / 2,
+            transform: [{ translateX: indTranslateX }, { scaleX: indScaleX }],
           },
         ]}
       />
@@ -111,26 +120,42 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name);
         };
 
+        /* ── Scan FAB ── */
         if (isScan) {
           return (
-            <TouchableOpacity key={route.key} onPress={onPress} style={styles.scanSlot} activeOpacity={0.88}>
-              <Animated.View style={[styles.scanCircle, { transform: [{ scale: iconScales[idx] }] }]}>
-                <Feather name="maximize" size={21} color="#ffffff" />
+            <TouchableOpacity
+              key={route.key}
+              onPress={onPress}
+              style={styles.scanSlot}
+              activeOpacity={0.88}
+            >
+              <Animated.View
+                style={[styles.scanCircle, { transform: [{ scale: iconScales[idx] }] }]}
+              >
+                <Feather name="maximize" size={20} color="#fff" />
               </Animated.View>
-              <Text style={[styles.scanLabel, { color: isFocused ? active : inactive }]}>Scan</Text>
+              <Text style={[styles.label, { color: isFocused ? active : inactive, marginTop: 4 }]}>
+                {LABELS[route.name]}
+              </Text>
             </TouchableOpacity>
           );
         }
 
+        /* ── Regular tab ── */
         const icon  = ICONS[route.name] ?? 'circle';
         const label = LABELS[route.name] ?? route.name;
         const color = isFocused ? active : inactive;
 
         return (
-          <TouchableOpacity key={route.key} onPress={onPress} style={styles.tab} activeOpacity={0.75}>
+          <TouchableOpacity
+            key={route.key}
+            onPress={onPress}
+            style={styles.tab}
+            activeOpacity={0.75}
+          >
             <View style={styles.iconZone}>
               <Animated.View style={{ transform: [{ scale: iconScales[idx] }] }}>
-                <Feather name={icon} size={21} color={color} />
+                <Feather name={icon} size={22} color={color} />
               </Animated.View>
             </View>
             <Text style={[styles.label, { color }]}>{label}</Text>
@@ -154,63 +179,68 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  /* Floating card bar */
+  wrapper: {
     flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     paddingTop: 8,
     alignItems: 'flex-start',
+    // Shadow
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.10,
+    shadowRadius: 16,
+    elevation: 20,
     position: 'relative',
+    overflow: 'visible',
   },
-  // Sliding pill behind active icon
-  pill: {
+
+  /* Sliding pill behind active tab */
+  indicator: {
     position: 'absolute',
     top: 6,
-    width: PILL_W,
-    height: PILL_H,
-    borderRadius: 16,
+    width: IND_W,
+    height: IND_H,
+    borderRadius: 14,
   },
-  // Regular tab: icon + label
+
+  /* Regular tab */
   tab: {
     flex: 1,
     alignItems: 'center',
-    gap: 3,
-    paddingTop: 2,
+    paddingTop: 4,
+    paddingBottom: 6,
   },
   iconZone: {
-    width: PILL_W,
-    height: PILL_H,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
     fontSize: 10,
     fontWeight: '500',
+    marginTop: 2,
     letterSpacing: 0.1,
   },
-  // Scan FAB slot
+
+  /* Scan slot */
   scanSlot: {
     flex: 1,
     alignItems: 'center',
-    gap: 3,
-    marginTop: -20,
-    paddingTop: 2,
+    marginTop: -18,
+    paddingBottom: 6,
   },
   scanCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: '#6C55E8',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#6C55E8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.40,
     shadowRadius: 10,
-    elevation: 8,
-  },
-  scanLabel: {
-    fontSize: 10,
-    fontWeight: '500',
-    letterSpacing: 0.1,
+    elevation: 10,
   },
 });
