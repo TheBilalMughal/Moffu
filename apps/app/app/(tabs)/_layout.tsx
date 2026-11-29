@@ -14,7 +14,7 @@ const H_MARGIN = 14;
 const CARD_W   = SCREEN_W - H_MARGIN * 2;
 const TAB_W    = CARD_W / 5;
 const IND_W    = TAB_W - 6;
-const IND_H    = 54;
+const IND_H    = 60;
 
 const ICONS: Record<string, React.ComponentProps<typeof Feather>['name']> = {
   index:   'compass',
@@ -143,7 +143,7 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             <TouchableOpacity key={route.key} onPress={onPress} style={styles.tab} activeOpacity={0.75}>
               <View style={styles.iconZone}>
                 <Animated.View style={{ transform: [{ scale: iconScales[idx] }] }}>
-                  <Feather name={ICONS[route.name] ?? 'circle'} size={20} color={color} />
+                  <Feather name={ICONS[route.name] ?? 'circle'} size={22} color={color} />
                 </Animated.View>
               </View>
               <Text style={[styles.label, { color }]}>{LABELS[route.name] ?? route.name}</Text>
