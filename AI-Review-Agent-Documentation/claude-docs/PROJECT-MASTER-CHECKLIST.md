@@ -232,6 +232,20 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | UI-007 | Motion/reduced motion | IMPLEMENTED | - | prefers-reduced-motion CSS in all apps; purposeful transition-duration-150 on Button |
 | UI-008 | Visual regression | PENDING | - | - |
 | UI-009 | Responsive/accessibility | PENDING | - | aria-invalid, aria-disabled, sr-only used; full QA pending |
+| APP-001 | Consumer app scaffold (Expo SDK 57, NativeWind v4, Expo Router 5, Supabase) | IMPLEMENTED | - | `apps/app/` monorepo workspace; pnpm publicHoistPattern; Metro resolution fixed |
+| APP-002 | Consumer auth screens (signup/login + Google OAuth) | IMPLEMENTED | - | `apps/app/app/(auth)/signup.tsx`, `login.tsx`; `lib/auth.ts`; Feather eye/eye-off |
+| APP-003 | Consumer DB tables + RLS (consumer_users, points_config, etc.) | IMPLEMENTED | - | Migration applied to `kgttncfkzdrgswfkkdji`; consumer_users, points_transactions, qr_scans, redemptions, featured_listings |
+| APP-004 | Floating WhatsApp-style navbar | IMPLEMENTED | - | `apps/app/app/(tabs)/_layout.tsx`; borderRadius 60, spring indicator, scan bubble, onLayout centering |
+| APP-005 | Profile page — flat design + avatar upload | IMPLEMENTED | - | `apps/app/app/(tabs)/profile.tsx`; expo-image-picker; Supabase avatars bucket; RLS policies applied |
+| APP-006 | Avatar in navbar profile tab | IMPLEMENTED | - | `_layout.tsx`; 32px ring, 1.5px purple border when active; falls back to Feather user icon |
+| APP-007 | Discover tab | IMPLEMENTED | - | Real orgs from `organizations`; featured badge from `featured_listings`; sorted featured first |
+| APP-008 | Rewards tab | IMPLEMENTED | - | Real `consumer_users.total_points` + tier + `points_transactions` history; tier progress bar |
+| APP-009 | Scan tab + app-award-points Edge Function | IMPLEMENTED | - | QR scan → `app-award-points`; rate-limited 1/business/day; animated scan line |
+| APP-010 | Nearby tab | PENDING | - | Placeholder only; needs react-native-maps + location permission |
+| APP-011 | Business portal QR generation | PENDING | - | Phase 3 |
+| APP-012 | Redemption flow (consumer + business portal) | PENDING | - | Phase 3 |
+| APP-013 | AdMob integration | PENDING | - | Phase 4 |
+| APP-014 | Store publish (Play Store + App Store) | PENDING | - | Phase 5 |
 | BACKUP-001 | Retention policy matrix | PENDING | - | TBD: retention periods not decided |
 | BACKUP-002 | Provider-derived cache cleanup | PENDING | - | - |
 | BACKUP-003 | DB backup verification | PENDING | - | REQUIRES EXTERNAL SETUP: Supabase backup/PITR config |

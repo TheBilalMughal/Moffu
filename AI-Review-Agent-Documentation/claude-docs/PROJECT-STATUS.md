@@ -11,16 +11,18 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
 - Tab screens all wired to real data:
   - Discover: real orgs from `organizations` table + featured badge from `featured_listings` (sorted: featured first).
   - Rewards: real `consumer_users.total_points` + tier + `points_transactions` history.
-  - Profile: fixed column bugs (`display_name`, `total_points`; query by `.eq('id', user.id)`). Theme toggle (sun/moon) in header.
+  - Profile: flat design + avatar upload (expo-image-picker → Supabase `avatars` bucket → `consumer_users.avatar_url`).
   - Scan: calls `app-award-points` Edge Function on QR scan; rate-limited 1/business/day; shows awarded points + tier in alert.
   - Nearby: placeholder (Phase 3).
 - Edge Function `app-award-points`: verifies JWT, checks `points_config`, rate-limits, inserts `qr_scans` + `points_transactions`, updates `consumer_users.total_points` + tier.
 - Edge Function `app-create-consumer-user`: creates auth user + upserts consumer_users row with referral code; fixed app_type metadata so trigger fires correctly.
-- RLS: added `consumer_users_platform_admin_read` policy so platform members can SELECT all consumer_users rows in admin portal.
-- Icons: replaced all Unicode/emoji icons in app with `@expo/vector-icons` Feather icons (tab bar: compass/map-pin/maximize/gift/user; pages: search, map, home, edit-2, bell, lock, message-circle, log-out, eye/eye-off, etc.).
-- Dark/light mode: `darkMode: 'class'` in tailwind.config.js; `lib/theme.ts` with `useThemeInit` + `useThemeToggle` hooks (AsyncStorage persistence); surface colors now light-first with `dark:` overrides throughout all tab pages.
+- RLS: added `consumer_users_platform_admin_read` policy so platform members can SELECT all consumer_users rows in admin portal. Added `avatars` bucket with INSERT/UPDATE/SELECT policies on `storage.objects` and UPDATE policy on `consumer_users` for avatar uploads.
+- Icons: replaced all Unicode/emoji icons in app with `@expo/vector-icons` Feather icons (tab bar: compass/map-pin/maximize/gift/user; pages: search, map, home, edit-2, bell, lock, message-circle, log-out, eye/eye-off, camera, etc.).
+- Dark/light mode: `darkMode: 'class'` in tailwind.config.js; `lib/theme.ts` with `useThemeInit` + `useThemeToggle` hooks (AsyncStorage persistence); light theme default; sun/moon toggle in profile header.
 - AppUsersPage: advanced filters (sort by points/last_scan/joined, activity filter All/Active/Inactive, Active stat card, purple highlight on non-default filters).
 - Fixed: `expo-router/internal/routing` resolution, `nativewind/babel` Babel crash, curly apostrophe crash, pnpm hoisting (publicHoistPattern).
+- Navbar: floating WhatsApp-style pill (`_layout.tsx`) — `borderRadius: 60`, spring-animated sliding indicator, per-tab icon bounce, scan bubble (purple, elevated), `onLayout`-measured vertical centering of indicator. Avatar shown in profile tab (32px ring, 1.5px purple border when active).
+- Profile page (`profile.tsx`): flat design (no border cards, separator lines only), 96px circular avatar with camera badge, `expo-image-picker` + `expo-file-system/legacy` base64 upload, tier badge, points/tier stats row, referral code display, menu items, sign out.
 - Remaining: device/simulator testing, Nearby tab (location), redemption flow (Phase 3).
 
 ## Completed
