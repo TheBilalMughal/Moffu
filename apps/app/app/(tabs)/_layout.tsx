@@ -179,8 +179,8 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     borderRadius: 42,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingTop: 6,
+    paddingBottom: 6,
     alignItems: 'center',
     overflow: 'visible',
     ...Platform.select({
