@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
+import { RewardedAd, RewardedAdEventType } from 'react-native-google-mobile-ads';
+import { AD_UNIT_IDS } from '@/lib/ads';
+
+const SUPABASE_URL      = process.env.EXPO_PUBLIC_SUPABASE_URL!;
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
 const TIER_CONFIG = {
   bronze:   { color: '#CD7F32', bg: '#CD7F3220', next: 'silver',   needed: 500  },
@@ -42,8 +47,23 @@ function actionLabel(type: string): string {
     case 'review_photo':    return 'Review with photo';
     case 'referral':        return 'Referred a friend';
     case 'redemption':      return 'Redeemed reward';
+    case 'ad_reward':       return 'Watched an ad';
     default:                return type.replace(/_/g, ' ');
   }
+}
+
+async function claimAdReward(): Promise<{ awarded?: number; total_points?: number; tier?: string; error?: string; already_claimed?: boolean }> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return { error: 'Not signed in' };
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/app-reward-ad`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`,
+      'apikey': SUPABASE_ANON_KEY,
+    },
+  });
+  return res.json();
 }
 
 const QUICK_ACTIONS = [
@@ -60,6 +80,47 @@ export default function RewardsPage() {
   const [tier, setTier]               = useState<Tier>('bronze');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading]         = useState(true);
+  const [adLoaded,   setAdLoaded]     = useState(false);
+  const [adWatching, setAdWatching]   = useState(false);
+
+  const rewardedRef = useRef<ReturnType<typeof RewardedAd.createForAdRequest> | null>(null);
+
+  const loadRewardedAd = useCallback(() => {
+    const ad = RewardedAd.createForAdRequest(AD_UNIT_IDS.rewarded, {
+      requestNonPersonalizedAdsOnly: true,
+    });
+    const unsubLoaded = ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+      setAdLoaded(true);
+    });
+    const unsubEarned = ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+      // User finished watching — call backend to award points
+      claimAdReward().then((result) => {
+        setAdWatching(false);
+        if (result.already_claimed) {
+          Alert.alert('Already Claimed', 'You have already earned your ad bonus today.');
+          return;
+        }
+        if (result.error) {
+          Alert.alert('Error', result.error);
+          return;
+        }
+        setPoints(result.total_points ?? 0);
+        setTier((result.tier as Tier) ?? 'bronze');
+        Alert.alert(`+${result.awarded} Points!`, 'Thanks for watching. Points added to your balance.');
+        // Reload ad for next time
+        setAdLoaded(false);
+        loadRewardedAd();
+      });
+    });
+    ad.load();
+    rewardedRef.current = ad;
+    return () => { unsubLoaded(); unsubEarned(); };
+  }, []);
+
+  useEffect(() => {
+    const cleanup = loadRewardedAd();
+    return cleanup;
+  }, [loadRewardedAd]);
 
   useEffect(() => {
     async function load() {
@@ -80,6 +141,15 @@ export default function RewardsPage() {
     }
     load();
   }, []);
+
+  function handleWatchAd() {
+    if (!adLoaded || !rewardedRef.current) {
+      Alert.alert('Ad Not Ready', 'The ad is still loading. Please try again in a moment.');
+      return;
+    }
+    setAdWatching(true);
+    rewardedRef.current.show();
+  }
 
   const cfg         = TIER_CONFIG[tier] ?? TIER_CONFIG.bronze;
   const totalPoints = points ?? 0;
@@ -146,6 +216,24 @@ export default function RewardsPage() {
                   <Text className="text-brand-500 dark:text-brand-400 text-xs font-bold">{action.pts} pts</Text>
                 </TouchableOpacity>
               ))}
+
+              {/* Watch Ad card */}
+              <TouchableOpacity
+                onPress={handleWatchAd}
+                disabled={adWatching}
+                className="flex-1 bg-surface-card dark:bg-[#1A1A1A] border border-surface-border dark:border-[#2A2A2A] rounded-2xl p-3 items-center"
+                activeOpacity={0.8}
+              >
+                <View className="mb-2 w-9 h-9 rounded-xl bg-surface-raised dark:bg-[#222222] items-center justify-center">
+                  {adWatching ? (
+                    <ActivityIndicator size="small" color="#6C55E8" />
+                  ) : (
+                    <Feather name="play-circle" size={16} color={adLoaded ? '#6C55E8' : actionIconColor} />
+                  )}
+                </View>
+                <Text className="text-[#374151] dark:text-white/80 text-xs text-center">Watch Ad</Text>
+                <Text className="text-brand-500 dark:text-brand-400 text-xs font-bold">+5 pts</Text>
+              </TouchableOpacity>
             </View>
           </View>
 

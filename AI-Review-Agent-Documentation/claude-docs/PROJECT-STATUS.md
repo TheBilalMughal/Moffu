@@ -28,6 +28,14 @@ PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent +
 
 ## Consumer App — Phase 3 (partial) — IN PROGRESS
 - APP-011 DONE: Business portal `/loyalty` page — `qrcode.react` QRCodeSVG at 220px (level H), hidden QRCodeCanvas for PNG download, print via new window, copy QR value button, 4-step how-it-works guide. QR value encodes `moffu_org_{org_id}` matching the scan.tsx `extractOrgId` parser. Sidebar Loyalty group added to `RAIL_GROUPS`. Route `/loyalty` added to App.tsx with `PortalPageGate pageKey="loyalty"`.
+- APP-013 AdMob integration: DONE.
+  - `react-native-google-mobile-ads 14.0.1` installed; root `.npmrc` hoisting already covers `react-native*`; package hoisted to root `node_modules/`.
+  - `app.json` plugin configured with test App IDs (Android + iOS); `userTrackingUsageDescription` for iOS ATT.
+  - `lib/ads.ts`: ad unit IDs — test IDs default, overridable via `EXPO_PUBLIC_ADMOB_BANNER_ID` / `EXPO_PUBLIC_ADMOB_REWARDED_ID` env vars.
+  - `_layout.tsx`: `MobileAds().initialize()` called once on mount.
+  - `index.tsx` (Discover): `BannerAd` (BANNER size) placed between Featured and All Businesses sections.
+  - `rewards.tsx`: "Watch Ad" card in Earn More row; `RewardedAd.createForAdRequest` loads on mount; on `EARNED_REWARD` calls `app-reward-ad` EF.
+  - Edge Function `app-reward-ad`: awards 5 pts, inserts `points_transactions` with `action_type='ad_reward'`, rate-limited 1x/day.
 - APP-012 Redemption flow: DONE.
   - Edge Function `app-redeem-points`: verifies JWT, loads consumer tier + points_config discount, blocks re-use (pending redemption same business today), creates redemption record, deducts all points (points_transactions action_type='redemption'), resets tier to bronze, returns `{ code, discount_pct, points_used }`.
   - Consumer app `scan.tsx`: Earn / Redeem toggle at top of camera view — same QR scan, different API + success message. Redeem mode shows discount code in alert for cashier to verify.

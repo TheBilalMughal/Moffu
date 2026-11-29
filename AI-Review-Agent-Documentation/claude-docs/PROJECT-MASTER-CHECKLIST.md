@@ -244,7 +244,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | APP-010 | Nearby tab | IMPLEMENTED | 2026-11-29 | Full-screen MapView + expo-location GPS; org lat/lng migration applied; re-center to user position; denied banner |
 | APP-011 | Business portal QR generation | IMPLEMENTED | 2026-11-29 | /loyalty page in portal: QRCodeSVG display, PNG download, print, copy; sidebar Loyalty group; route wired |
 | APP-012 | Redemption flow (consumer + business portal) | IMPLEMENTED | app-redeem-points EF + scan.tsx mode toggle + portal RedemptionsPage | Phase 3 |
-| APP-013 | AdMob integration | PENDING | - | Phase 4 |
+| APP-013 | AdMob integration | IMPLEMENTED | react-native-google-mobile-ads 14.0.1; BannerAd on Discover; RewardedAd+app-reward-ad EF on Rewards; test IDs; prod via env vars | Phase 4 |
 | APP-014 | Store publish (Play Store + App Store) | PENDING | - | Phase 5 |
 | BACKUP-001 | Retention policy matrix | PENDING | - | TBD: retention periods not decided |
 | BACKUP-002 | Provider-derived cache cleanup | PENDING | - | - |

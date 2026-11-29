@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
+import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
+import { AD_UNIT_IDS } from '@/lib/ads';
 
 const CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops'];
 
@@ -127,9 +129,20 @@ export default function DiscoverPage() {
               <>
                 <Text className="text-[#111827] dark:text-white font-bold text-lg mb-1">Featured</Text>
                 {featured.map(biz => <BusinessCard key={biz.id} biz={biz} />)}
-                <View className="h-px bg-surface-border dark:bg-[#2A2A2A] my-2" />
               </>
             )}
+
+            {/* Banner ad slot — natural break between Featured and All */}
+            {!search && (
+              <View className="items-center my-1">
+                <BannerAd
+                  unitId={AD_UNIT_IDS.banner}
+                  size={BannerAdSize.BANNER}
+                  requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+                />
+              </View>
+            )}
+
             {!search && (
               <Text className="text-[#111827] dark:text-white font-bold text-lg mb-1">All Businesses</Text>
             )}

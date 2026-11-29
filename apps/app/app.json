@@ -51,6 +51,14 @@
         {
           "locationWhenInUsePermission": "Moffu uses your location to show nearby businesses on the map."
         }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+          "userTrackingUsageDescription": "This identifier will be used to show you relevant ads."
+        }
       ]
     ],
     "experiments": {

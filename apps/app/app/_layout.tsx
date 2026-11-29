@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useThemeInit } from '@/lib/theme';
 import { useColorScheme } from 'nativewind';
 import type { Session } from '@supabase/supabase-js';
+import MobileAds from 'react-native-google-mobile-ads';
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -14,6 +15,10 @@ export default function RootLayout() {
   const { colorScheme } = useColorScheme();
 
   useThemeInit();
+
+  useEffect(() => {
+    MobileAds().initialize().catch(() => {});
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
