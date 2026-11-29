@@ -3,15 +3,20 @@
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
-## Consumer App — Phase 2 (Expo scaffold) — IN PROGRESS
+## Consumer App — Phase 2 (Expo scaffold) — COMPLETE ✅
 - DB migration applied: `consumer_users`, `points_config`, `points_transactions`, `qr_scans`, `redemptions`, `featured_listings` with RLS + triggers (referral code, auto-create on signup).
-- Admin "App" section: rail group + sidebar nav + `AppUsersPage`. Route: `/app/users`.
+- Admin "App" section: rail group + sidebar nav + `AppUsersPage` (route `/app/users`), `PointsConfigPage` (route `/app/points-config`), `FeaturedListingsPage` (route `/app/featured`).
 - `apps/app/` Expo SDK 57 scaffold: NativeWind v4, Expo Router 5, Supabase JS with AsyncStorage.
 - Auth screens: signup (name/email/phone/password/confirm + Google OAuth), login (email/password + Google OAuth). Gen-Z copy throughout.
-- Tab screens: Discover (directory), Nearby, Scan (QR camera), Rewards (points + history), Profile.
-- Placeholder assets (`assets/*.png`), `.env` with real anon key.
-- Fixed: `expo-router/internal/routing` resolution error — added `expo-router@57.0.31` to root devDependencies so pnpm hoists it for `@expo/cli`. Module resolves OK.
-- Remaining: test on device/simulator, points config admin UI, featured listings admin UI.
+- Tab screens all wired to real data:
+  - Discover: real orgs from `organizations` table + featured badge from `featured_listings` (sorted: featured first).
+  - Rewards: real `consumer_users.total_points` + tier + `points_transactions` history.
+  - Profile: fixed column bugs (`display_name`, `total_points`; query by `.eq('id', user.id)`).
+  - Scan: calls `app-award-points` Edge Function on QR scan; rate-limited 1/business/day; shows awarded points + tier in alert.
+  - Nearby: placeholder (Phase 3).
+- Edge Function `app-award-points`: verifies JWT, checks `points_config`, rate-limits, inserts `qr_scans` + `points_transactions`, updates `consumer_users.total_points` + tier.
+- Fixed: `expo-router/internal/routing` resolution, `nativewind/babel` Babel crash, curly apostrophe crash, pnpm hoisting (publicHoistPattern).
+- Remaining: device/simulator testing, Nearby tab (location), redemption flow (Phase 3).
 
 ## Completed
 

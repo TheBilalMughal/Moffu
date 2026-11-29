@@ -37,6 +37,8 @@ import { IntegrationsHealthPage } from '@/features/platform/IntegrationsHealthPa
 import { ProfilePage } from '@/features/profile/ProfilePage';
 import { PageVisibilityPage } from '@/features/settings/PageVisibilityPage';
 import { AppUsersPage } from '@/features/app/AppUsersPage';
+import { PointsConfigPage } from '@/features/app/PointsConfigPage';
+import { FeaturedListingsPage } from '@/features/app/FeaturedListingsPage';
 
 export function App() {
   const initialize = useAdminAuthStore((s) => s.initialize);
@@ -107,6 +109,8 @@ export function App() {
           </Route>
           {/* App section */}
           <Route path="app/users" element={<AppUsersPage />} />
+          <Route path="app/points-config" element={<PointsConfigPage />} />
+          <Route path="app/featured" element={<FeaturedListingsPage />} />
           {/* Legacy redirects */}
           <Route path="team" element={<Navigate to="/users" replace />} />
           <Route path="team/:id" element={<Navigate to="/users" replace />} />

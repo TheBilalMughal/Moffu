@@ -227,7 +227,7 @@ export function AppUsersPage() {
               ) : (
                 filtered.map(u => {
                   const tier = u.tier ?? tierOf(u.total_points);
-                  const ts = TIER_STYLE[tier] ?? TIER_STYLE.bronze;
+                  const ts = TIER_STYLE[tier] ?? TIER_STYLE['bronze']!;
                   return (
                     <tr key={u.id} className="hover:bg-[#FAFAF7] transition-colors">
                       <td className="px-4 py-3">

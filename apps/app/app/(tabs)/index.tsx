@@ -1,15 +1,16 @@
-import { View, Text, ScrollView, TextInput, TouchableOpacity, FlatList } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { supabase } from '@/lib/supabase';
 
 const CATEGORIES = ['🍕 food', '☕ cafes', '🏨 hotels', '💆 spa', '🎭 fun', '🛍️ shops'];
 
-const PLACEHOLDER_BUSINESSES = [
-  { id: '1', name: 'The Burger Lab', category: 'Food', rating: 4.8, reviews: 312, featured: true },
-  { id: '2', name: 'Brewed Awakening', category: 'Cafe', rating: 4.6, reviews: 189, featured: false },
-  { id: '3', name: 'Pearl Continental', category: 'Hotel', rating: 4.5, reviews: 892, featured: true },
-  { id: '4', name: 'Kolachi Restaurant', category: 'Food', rating: 4.3, reviews: 541, featured: false },
-  { id: '5', name: 'Gloria Jeans', category: 'Cafe', rating: 4.1, reviews: 267, featured: false },
-];
+interface Business {
+  id: string;
+  name: string;
+  logo_url: string | null;
+  featured: boolean;
+}
 
 function RatingStars({ rating }: { rating: number }) {
   return (
@@ -19,8 +20,85 @@ function RatingStars({ rating }: { rating: number }) {
   );
 }
 
+function BusinessCard({ biz }: { biz: Business }) {
+  const initials = biz.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  return (
+    <TouchableOpacity
+      className="bg-surface-card border border-surface-border rounded-2xl p-4"
+      activeOpacity={0.8}
+    >
+      {biz.featured && (
+        <View className="bg-brand-500 rounded-lg px-2.5 py-0.5 self-start mb-2">
+          <Text className="text-white text-xs font-bold">✨ featured</Text>
+        </View>
+      )}
+
+      <View className="flex-row items-center gap-3 mb-2">
+        <View className="w-12 h-12 rounded-xl bg-surface-raised items-center justify-center">
+          <Text className="text-white font-bold text-sm">{initials}</Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-white font-semibold text-base">{biz.name}</Text>
+        </View>
+        <View className="bg-brand-500/20 rounded-lg px-2 py-1">
+          <Text className="text-brand-300 text-xs font-bold">+10 pts</Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 export default function DiscoverPage() {
   const insets = useSafeAreaInsets();
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      setLoading(true);
+
+      // Load all active orgs and check which ones have an active featured listing
+      const [orgsRes, featuredRes] = await Promise.all([
+        supabase
+          .from('organizations')
+          .select('id, name, logo_url')
+          .eq('status', 'active')
+          .order('name')
+          .limit(50),
+        supabase
+          .from('featured_listings')
+          .select('business_id')
+          .eq('status', 'active'),
+      ]);
+
+      const featuredIds = new Set((featuredRes.data ?? []).map((f: any) => f.business_id));
+      const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
+        id: o.id,
+        name: o.name,
+        logo_url: o.logo_url,
+        featured: featuredIds.has(o.id),
+      }));
+
+      // Sort: featured first, then alphabetical
+      orgs.sort((a, b) => {
+        if (a.featured && !b.featured) return -1;
+        if (!a.featured && b.featured) return 1;
+        return a.name.localeCompare(b.name);
+      });
+
+      setBusinesses(orgs);
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  const filtered = search.trim()
+    ? businesses.filter(b => b.name.toLowerCase().includes(search.toLowerCase()))
+    : businesses;
+
+  const featured = filtered.filter(b => b.featured);
+  const all = filtered;
 
   return (
     <View className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
@@ -36,6 +114,8 @@ export default function DiscoverPage() {
           <View className="bg-surface-raised border border-surface-border rounded-xl flex-row items-center px-4 py-3 gap-3">
             <Text className="text-white/40 text-base">🔍</Text>
             <TextInput
+              value={search}
+              onChangeText={setSearch}
               placeholder="restaurants, cafes, hotels..."
               placeholderTextColor="#ffffff30"
               className="flex-1 text-white text-base"
@@ -52,50 +132,38 @@ export default function DiscoverPage() {
           ))}
         </ScrollView>
 
-        {/* Featured */}
-        <View className="px-5 mb-2 flex-row items-center justify-between">
-          <Text className="text-white font-bold text-lg">featured ✨</Text>
-          <TouchableOpacity><Text className="text-brand-400 text-sm">see all</Text></TouchableOpacity>
-        </View>
+        {loading ? (
+          <View className="py-16 items-center">
+            <ActivityIndicator color="#6C55E8" />
+          </View>
+        ) : all.length === 0 ? (
+          <View className="py-16 items-center px-6">
+            <Text className="text-white/40 text-base text-center">
+              {search ? 'no businesses found for that search.' : 'no businesses yet. check back soon!'}
+            </Text>
+          </View>
+        ) : (
+          <View className="px-5 gap-3 pb-6">
+            {/* Featured section */}
+            {featured.length > 0 && !search && (
+              <>
+                <View className="flex-row items-center justify-between mb-1">
+                  <Text className="text-white font-bold text-lg">featured ✨</Text>
+                </View>
+                {featured.map(biz => <BusinessCard key={biz.id} biz={biz} />)}
+                <View className="h-px bg-surface-border my-2" />
+              </>
+            )}
 
-        {/* Business list */}
-        <View className="px-5 gap-3 pb-6">
-          {PLACEHOLDER_BUSINESSES.map((biz) => (
-            <TouchableOpacity
-              key={biz.id}
-              className="bg-surface-card border border-surface-border rounded-2xl p-4"
-              activeOpacity={0.8}
-            >
-              {/* Featured badge */}
-              {biz.featured && (
-                <View className="bg-brand-500 rounded-lg px-2.5 py-0.5 self-start mb-2">
-                  <Text className="text-white text-xs font-bold">✨ featured</Text>
-                </View>
-              )}
-
-              {/* Business avatar placeholder */}
-              <View className="flex-row items-center gap-3 mb-2">
-                <View className="w-12 h-12 rounded-xl bg-surface-raised items-center justify-center">
-                  <Text className="text-2xl">🏢</Text>
-                </View>
-                <View className="flex-1">
-                  <Text className="text-white font-semibold text-base">{biz.name}</Text>
-                  <Text className="text-white/40 text-xs">{biz.category}</Text>
-                </View>
-                <View className="bg-brand-500/20 rounded-lg px-2 py-1">
-                  <Text className="text-brand-300 text-xs font-bold">+10 pts</Text>
-                </View>
-              </View>
-
-              {/* Rating */}
-              <View className="flex-row items-center gap-2">
-                <RatingStars rating={biz.rating} />
-                <Text className="text-white font-semibold text-sm">{biz.rating}</Text>
-                <Text className="text-white/40 text-xs">({biz.reviews} reviews)</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
+            {/* All businesses */}
+            {!search && (
+              <Text className="text-white font-bold text-lg mb-1">all businesses 🏢</Text>
+            )}
+            {all.filter(b => search || !b.featured).map(biz => (
+              <BusinessCard key={biz.id} biz={biz} />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
