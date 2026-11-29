@@ -28,7 +28,7 @@ export default function LoginPage() {
     setLoading(true);
     const { error } = await signInWithEmail(email, pass);
     setLoading(false);
-    if (error) Alert.alert('nah that ain't right 👀', error.message);
+    if (error) Alert.alert("wrong email or password 🔐", error.message);
   }
 
   async function handleGoogle() {

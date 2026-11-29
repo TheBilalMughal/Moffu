@@ -162,7 +162,7 @@ export default function SignupPage() {
             <TextInput
               value={pass}
               onChangeText={setPass}
-              placeholder="min 8 chars — make it hard"
+              placeholder="min 8 chars, make it spicy"
               placeholderTextColor="#ffffff30"
               secureTextEntry={!showPass}
               returnKeyType="next"
