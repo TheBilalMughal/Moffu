@@ -54,10 +54,15 @@ Deno.serve(async (req) => {
   }
 
   // Create the auth user (email_confirm: true skips the confirmation email)
+  // app_type: 'consumer' is required for the trg_handle_new_consumer_user trigger to fire
   const { data: created, error: createErr } = await serviceClient.auth.admin.createUser({
     email: email.trim(),
     password,
-    user_metadata: { full_name: display_name.trim() },
+    user_metadata: {
+      full_name: display_name.trim(),
+      display_name: display_name.trim(),
+      app_type: 'consumer',
+    },
     email_confirm: true,
   });
 
@@ -65,14 +70,23 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: createErr.message }), { status: 400, headers: CORS });
   }
 
-  // Upsert consumer_users to ensure display_name is set (trigger may not capture it)
-  await serviceClient.from('consumer_users').upsert({
+  // Generate a unique referral code for this user
+  const referralCode = 'MF' + crypto.randomUUID().replace(/-/g, '').substring(0, 8).toUpperCase();
+
+  // Upsert consumer_users — trigger may have already inserted the row (with referral_code=''),
+  // so we update it with the correct display_name and a proper referral code
+  const { error: upsertErr } = await serviceClient.from('consumer_users').upsert({
     id: created.user.id,
     email: email.trim(),
     display_name: display_name.trim(),
     total_points: 0,
     tier: 'bronze',
+    referral_code: referralCode,
   }, { onConflict: 'id' });
+
+  if (upsertErr) {
+    console.error('consumer_users upsert error:', upsertErr.message);
+  }
 
   return new Response(
     JSON.stringify({ success: true, user_id: created.user.id }),

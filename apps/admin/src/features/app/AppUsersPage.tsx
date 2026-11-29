@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuthStore } from '@/features/auth/auth.store';
 
@@ -166,21 +166,51 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
   );
 }
 
+type SortCol = 'joined' | 'points' | 'last_scan';
+type SortDir = 'asc' | 'desc';
+type ActivityFilter = 'all' | 'active' | 'inactive';
+
+function SortIcon({ col, sortBy, sortDir }: { col: SortCol; sortBy: SortCol; sortDir: SortDir }) {
+  if (sortBy !== col) {
+    return (
+      <svg className="w-3 h-3 text-[#D1D5DB] ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4" />
+      </svg>
+    );
+  }
+  return sortDir === 'asc' ? (
+    <svg className="w-3 h-3 text-[#6C55E8] ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+    </svg>
+  ) : (
+    <svg className="w-3 h-3 text-[#6C55E8] ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+    </svg>
+  );
+}
+
 export function AppUsersPage() {
   const { platformRole } = useAdminAuthStore();
   const canCreate = ['owner', 'super_admin', 'admin'].includes(platformRole ?? '');
 
   const [users, setUsers] = useState<AppUser[]>([]);
-  const [filtered, setFiltered] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [tierFilter, setTierFilter] = useState<string>('all');
   const [tierOpen, setTierOpen] = useState(false);
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all');
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<SortCol>('joined');
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [showCreate, setShowCreate] = useState(false);
   const tierRef = useRef<HTMLDivElement>(null);
+  const activityRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const fn = (e: MouseEvent) => { if (tierRef.current && !tierRef.current.contains(e.target as Node)) setTierOpen(false); };
+    const fn = (e: MouseEvent) => {
+      if (tierRef.current && !tierRef.current.contains(e.target as Node)) setTierOpen(false);
+      if (activityRef.current && !activityRef.current.contains(e.target as Node)) setActivityOpen(false);
+    };
     document.addEventListener('mousedown', fn);
     return () => document.removeEventListener('mousedown', fn);
   }, []);
@@ -203,7 +233,16 @@ export function AppUsersPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
+  function toggleSort(col: SortCol) {
+    if (sortBy === col) {
+      setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortBy(col);
+      setSortDir('desc');
+    }
+  }
+
+  const filtered = useMemo(() => {
     let list = users;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -215,15 +254,33 @@ export function AppUsersPage() {
     if (tierFilter !== 'all') {
       list = list.filter(u => (u.tier ?? tierOf(u.total_points)) === tierFilter);
     }
-    setFiltered(list);
-  }, [users, search, tierFilter]);
+    if (activityFilter === 'active') {
+      list = list.filter(u => u.last_scan_at !== null);
+    } else if (activityFilter === 'inactive') {
+      list = list.filter(u => u.last_scan_at === null);
+    }
+    return [...list].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'points') {
+        cmp = a.total_points - b.total_points;
+      } else if (sortBy === 'last_scan') {
+        const aT = a.last_scan_at ? new Date(a.last_scan_at).getTime() : 0;
+        const bT = b.last_scan_at ? new Date(b.last_scan_at).getTime() : 0;
+        cmp = aT - bT;
+      } else {
+        cmp = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [users, search, tierFilter, activityFilter, sortBy, sortDir]);
 
   const stats = {
-    total: users.length,
+    total:    users.length,
     bronze:   users.filter(u => (u.tier ?? tierOf(u.total_points)) === 'bronze').length,
     silver:   users.filter(u => (u.tier ?? tierOf(u.total_points)) === 'silver').length,
     gold:     users.filter(u => (u.tier ?? tierOf(u.total_points)) === 'gold').length,
     platinum: users.filter(u => (u.tier ?? tierOf(u.total_points)) === 'platinum').length,
+    active:   users.filter(u => u.last_scan_at !== null).length,
   };
 
   const tierOptions = [
@@ -232,6 +289,12 @@ export function AppUsersPage() {
     { value: 'silver',   label: 'Silver' },
     { value: 'gold',     label: 'Gold' },
     { value: 'platinum', label: 'Platinum' },
+  ];
+
+  const activityOptions: { value: ActivityFilter; label: string }[] = [
+    { value: 'all',      label: 'All activity' },
+    { value: 'active',   label: 'Active (scanned)' },
+    { value: 'inactive', label: 'Never scanned' },
   ];
 
   return (
@@ -259,13 +322,14 @@ export function AppUsersPage() {
         </div>
 
         {/* Stat cards */}
-        <div className="grid grid-cols-5 gap-3 mb-6">
+        <div className="grid grid-cols-6 gap-3 mb-6">
           {[
-            { label: 'Total Users', value: stats.total, color: 'text-[#111827]' },
-            { label: 'Bronze',   value: stats.bronze,   color: 'text-[#5F5E5A]' },
-            { label: 'Silver',   value: stats.silver,   color: 'text-[#185FA5]' },
-            { label: 'Gold',     value: stats.gold,     color: 'text-[#854F0B]' },
-            { label: 'Platinum', value: stats.platinum, color: 'text-[#3C3489]' },
+            { label: 'Total Users', value: stats.total,    color: 'text-[#111827]' },
+            { label: 'Active',      value: stats.active,   color: 'text-[#059669]' },
+            { label: 'Bronze',      value: stats.bronze,   color: 'text-[#5F5E5A]' },
+            { label: 'Silver',      value: stats.silver,   color: 'text-[#185FA5]' },
+            { label: 'Gold',        value: stats.gold,     color: 'text-[#854F0B]' },
+            { label: 'Platinum',    value: stats.platinum, color: 'text-[#3C3489]' },
           ].map(s => (
             <div key={s.label} className="bg-white rounded-xl border border-[#E5E7EB] px-4 py-3">
               <p className="text-xs text-[#9CA3AF] mb-1">{s.label}</p>
@@ -289,14 +353,43 @@ export function AppUsersPage() {
             />
           </div>
 
+          {/* Activity filter */}
+          <div ref={activityRef} className="relative">
+            <button
+              onClick={() => setActivityOpen(o => !o)}
+              className={`flex items-center gap-2 px-3 py-2 text-sm bg-white border rounded-xl transition-colors whitespace-nowrap ${activityFilter !== 'all' ? 'border-[#6C55E8] text-[#6C55E8]' : 'border-[#E5E7EB] text-[#374151] hover:border-[#6C55E8]'}`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              {activityOptions.find(a => a.value === activityFilter)?.label}
+              <svg className="w-3 h-3 text-[#9CA3AF]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            {activityOpen && (
+              <div className="absolute right-0 top-full mt-1.5 w-44 bg-white rounded-xl shadow-lg border border-[#E5E7EB] z-50">
+                {activityOptions.map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => { setActivityFilter(opt.value); setActivityOpen(false); }}
+                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-[#FAFAF7] ${activityFilter === opt.value ? 'text-[#6C55E8] font-medium bg-[#F3F0FF]' : 'text-[#374151]'}`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Tier filter */}
           <div ref={tierRef} className="relative">
             <button
               onClick={() => setTierOpen(o => !o)}
-              className="flex items-center gap-2 px-3 py-2 text-sm bg-white border border-[#E5E7EB] rounded-xl text-[#374151] hover:border-[#6C55E8] transition-colors whitespace-nowrap"
+              className={`flex items-center gap-2 px-3 py-2 text-sm bg-white border rounded-xl transition-colors whitespace-nowrap ${tierFilter !== 'all' ? 'border-[#6C55E8] text-[#6C55E8]' : 'border-[#E5E7EB] text-[#374151] hover:border-[#6C55E8]'}`}
             >
-              <svg className="w-3.5 h-3.5 text-[#9CA3AF]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
               </svg>
               {tierOptions.find(t => t.value === tierFilter)?.label}
               <svg className="w-3 h-3 text-[#9CA3AF]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -304,7 +397,7 @@ export function AppUsersPage() {
               </svg>
             </button>
             {tierOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-40 bg-white rounded-xl shadow-lg border border-[#E5E7EB] z-50 overflow-hidden">
+              <div className="absolute right-0 top-full mt-1.5 w-40 bg-white rounded-xl shadow-lg border border-[#E5E7EB] z-50">
                 {tierOptions.map(opt => (
                   <button
                     key={opt.value}
@@ -326,9 +419,21 @@ export function AppUsersPage() {
               <tr className="border-b border-[#F3F4F6]">
                 <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">User</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">Tier</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">Points</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">Last Scan</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">Joined</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">
+                  <button onClick={() => toggleSort('points')} className="flex items-center hover:text-[#6C55E8] transition-colors uppercase tracking-wide">
+                    Points <SortIcon col="points" sortBy={sortBy} sortDir={sortDir} />
+                  </button>
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">
+                  <button onClick={() => toggleSort('last_scan')} className="flex items-center hover:text-[#6C55E8] transition-colors uppercase tracking-wide">
+                    Last Scan <SortIcon col="last_scan" sortBy={sortBy} sortDir={sortDir} />
+                  </button>
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">
+                  <button onClick={() => toggleSort('joined')} className="flex items-center hover:text-[#6C55E8] transition-colors uppercase tracking-wide">
+                    Joined <SortIcon col="joined" sortBy={sortBy} sortDir={sortDir} />
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F9FAFB]">
@@ -397,9 +502,11 @@ export function AppUsersPage() {
           </table>
         </div>
 
-        {!loading && filtered.length > 0 && (
+        {!loading && (
           <p className="text-xs text-[#9CA3AF] mt-3 text-right">
-            Showing {filtered.length} of {users.length} users
+            {filtered.length === users.length
+              ? `${users.length} user${users.length !== 1 ? 's' : ''}`
+              : `${filtered.length} of ${users.length} users`}
           </p>
         )}
       </div>
