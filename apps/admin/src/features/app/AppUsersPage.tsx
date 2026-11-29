@@ -68,7 +68,16 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
       body: { display_name: displayName.trim(), email: email.trim(), password },
     });
     setSaving(false);
-    if (error) { setErr(error.message || 'Failed to create user.'); return; }
+    if (error) {
+      let msg = 'Failed to create user.';
+      try {
+        // supabase.functions.invoke wraps non-2xx in a generic error; extract the real message
+        const body = await (error as any).context?.json?.();
+        if (body?.error) msg = body.error;
+      } catch {}
+      setErr(msg);
+      return;
+    }
     onCreated();
   }
 
