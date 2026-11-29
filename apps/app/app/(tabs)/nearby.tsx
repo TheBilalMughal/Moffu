@@ -31,6 +31,9 @@ export default function NearbyPage() {
   const [loading, setLoading]               = useState(true);
   const [userLocation, setUserLocation]     = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
+  const [mapReady, setMapReady]             = useState(false);
+  // Store pending coords if map wasn't ready when location resolved
+  const pendingCoordsRef = useRef<{ latitude: number; longitude: number } | null>(null);
 
   // Request location permission and get current position on mount
   useEffect(() => {
@@ -44,12 +47,31 @@ export default function NearbyPage() {
         const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
         setUserLocation(coords);
-        mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.08, longitudeDelta: 0.08 }, 600);
+        pendingCoordsRef.current = coords;
+        // If map already ready, fly immediately; otherwise onMapReady will pick it up
+        if (mapReady) {
+          mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.08, longitudeDelta: 0.08 }, 800);
+          pendingCoordsRef.current = null;
+        }
       } catch {
         // GPS unavailable — stay on default region
       }
     })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function handleMapReady() {
+    setMapReady(true);
+    // Fly to user location if it was already resolved before map finished loading
+    if (pendingCoordsRef.current) {
+      const coords = pendingCoordsRef.current;
+      pendingCoordsRef.current = null;
+      // Small delay so the map tile render completes before animation starts
+      setTimeout(() => {
+        mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.08, longitudeDelta: 0.08 }, 800);
+      }, 300);
+    }
+  }
 
   useEffect(() => {
     supabase
@@ -92,6 +114,7 @@ export default function NearbyPage() {
         userInterfaceStyle={isDark ? 'dark' : 'light'}
         showsUserLocation
         showsMyLocationButton={false}
+        onMapReady={handleMapReady}
       >
         {businesses
           .filter(b => b.latitude && b.longitude)
