@@ -466,7 +466,8 @@ export function TeamPage() {
 
           {/* â"€â"€ Members tab â"€â"€ */}
           {tab === 'members' && (
-            <div className="bg-white border border-[#E5E7EB]">
+            <div className="overflow-x-auto bg-white border border-[#E5E7EB]">
+              <div className="min-w-[640px]">
               {/* Table header */}
               <div className="grid grid-cols-[2fr_2fr_1fr_1fr_80px] gap-4 px-5 py-2.5 border-b border-[#E5E7EB] bg-[#F9FAFB]">
                 <span className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">Member</span>
@@ -536,12 +537,14 @@ export function TeamPage() {
                   })}
                 </div>
               )}
+              </div>{/* /min-w-[640px] */}
             </div>
           )}
 
           {/* â"€â"€ Invitations tab â"€â"€ */}
           {tab === 'invitations' && (
-            <div className="bg-white border border-[#E5E7EB]">
+            <div className="overflow-x-auto bg-white border border-[#E5E7EB]">
+              <div className="min-w-[520px]">
               {/* Table header */}
               <div className="grid grid-cols-[3fr_1fr_1fr_80px] gap-4 px-5 py-2.5 border-b border-[#E5E7EB] bg-[#F9FAFB]">
                 <span className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">Email</span>
@@ -584,6 +587,7 @@ export function TeamPage() {
                   ))}
                 </div>
               )}
+              </div>{/* /min-w-[520px] */}
             </div>
           )}
         </>

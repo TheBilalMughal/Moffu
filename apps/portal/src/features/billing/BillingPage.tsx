@@ -194,7 +194,8 @@ function PlanComparisonModal({ plans, sub, billingInterval, currentPlan, onDowng
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="overflow-x-auto">
+        <div className="p-6 min-w-[560px]">
           {/* Price row */}
           <div className="grid grid-cols-5 gap-3 mb-6">
             <div />
@@ -291,6 +292,7 @@ function PlanComparisonModal({ plans, sub, billingInterval, currentPlan, onDowng
             })}
           </div>
         </div>
+        </div>{/* /overflow-x-auto */}
       </div>
     </div>
   );

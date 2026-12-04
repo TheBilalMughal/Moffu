@@ -257,7 +257,7 @@ export function GooglePostsPage() {
         </p>
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* ── Left: create form ─────────────────────────────────────────── */}
         <div className="space-y-6">
 

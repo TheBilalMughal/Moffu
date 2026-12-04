@@ -3,6 +3,12 @@
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
+## /better-layout pass — COMPLETE (2026-12-05)
+4 layout findings fixed across portal:
+- `TeamPage.tsx:469,544`: Members + Invitations table grids had no `overflow-x-auto` wrapper — content clipped on mobile. Added `overflow-x-auto` + `min-w-[640px/520px]` inner wrappers.
+- `GooglePostsPage.tsx:260`: `grid-cols-[1fr_340px]` → `grid-cols-[minmax(0,1fr)_340px]` to prevent 1fr track overflow.
+- `BillingPage.tsx:197`: Plan comparison `grid-cols-5` modal content wrapped in `overflow-x-auto` + `min-w-[560px]`.
+
 ## /better-writing pass — COMPLETE (2026-12-05)
 14 copy findings fixed across portal:
 - `LocationSelectionModal.tsx`: removed "Please" from validation error; replaced `'Something went wrong'` with `'Could not update locations. Try again.'`
