@@ -3,6 +3,17 @@
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
+## /better-accessibility pass — COMPLETE (2026-12-05)
+8 findings fixed across portal:
+- `SettingsPage.tsx:1250`: auto-sync toggle `focus:outline-none` → added `focus-visible:ring-2 focus-visible:ring-[#6C55E8]` (HIGH 2.4.7)
+- `BrandBrainPage.tsx:141,745,1027`: Radio component + option cards — `<div onClick>` → added `role=radio`, `aria-checked`, `tabIndex=0`, `onKeyDown` (HIGH 2.1.1 / 4.1.2)
+- `ReviewsPage.tsx:1923`: select-all checkbox `<div>` → added `role=checkbox`, `aria-label`, `aria-checked`, `onKeyDown` (HIGH 2.1.1 / 4.1.2)
+- `ReviewsPage.tsx:862`: expandable `<tr onClick>` → added `tabIndex=0`, `onKeyDown`, `focus-visible` outline (HIGH 2.1.1)
+- `DateRangePicker.tsx:161`: clear `<span onClick>` → `<button type="button" aria-label="Clear date range">` (MEDIUM 2.1.1)
+- `ReviewsPage.tsx:129`: filter clear `<span>` → `<button aria-label="Clear filter">` (MEDIUM 2.1.1)
+- `MarketingPage.tsx:65`: filter clear `<span>` → `<button aria-label="Clear filter">` (MEDIUM 2.1.1)
+- `BrandBrainPage.tsx:373-395`: business name/desc/signature labels got `htmlFor`+`id` pairs (MEDIUM 1.3.1)
+
 ## /better-layout pass — COMPLETE (2026-12-05)
 4 layout findings fixed across portal:
 - `TeamPage.tsx:469,544`: Members + Invitations table grids had no `overflow-x-auto` wrapper — content clipped on mobile. Added `overflow-x-auto` + `min-w-[640px/520px]` inner wrappers.
