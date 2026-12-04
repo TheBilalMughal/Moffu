@@ -58,7 +58,7 @@ export function NewFeedbackRequestPage() {
       } else if (dbErr?.message.includes('FEATURE_NOT_INCLUDED:feature_feedback')) {
         setError('Feedback is not included in your current plan. Upgrade to create feedback requests.');
       } else {
-        setError(dbErr?.message ?? 'Failed to create request. Please try again.');
+        setError(dbErr?.message ?? 'Could not create request. Try again.');
       }
       return;
     }

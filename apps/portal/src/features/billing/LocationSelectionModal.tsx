@@ -56,7 +56,7 @@ export function LocationSelectionModal({ newPlanName, locationLimit, onConfirm, 
 
   async function handleConfirm() {
     if (selected.size === 0 && locationLimit > 0) {
-      setError('Please select at least one location to keep active.');
+      setError('Select at least one location to keep active.');
       return;
     }
     setSaving(true);
@@ -71,7 +71,7 @@ export function LocationSelectionModal({ newPlanName, locationLimit, onConfirm, 
       if (err) throw new Error(err.message);
       await onConfirm(keepIds);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
+      setError(e instanceof Error ? e.message : 'Could not update locations. Try again.');
       setSaving(false);
     }
   }

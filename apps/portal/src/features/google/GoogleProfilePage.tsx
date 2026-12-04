@@ -250,16 +250,16 @@ function BusinessInfoEditor({locationId,initialDescription,initialWebsite,initia
   const [web,setWeb]=useState(initialWebsite??'');
   const [phone,setPhone]=useState(initialPhone??'');
   const [saving,setSaving]=useState(false);
-  const [msg,setMsg]=useState('');
+  const [msg,setMsg]=useState<{text:string;ok:boolean}|null>(null);
   async function save(){
-    setSaving(true);setMsg('');
+    setSaving(true);setMsg(null);
     const fields:Parameters<typeof googleService.updateProfile>[1]={};
     if(desc) fields.description=desc;
     if(web) fields.websiteUri=web;
     if(phone) fields.primaryPhone=phone;
     const r=await googleService.updateProfile(locationId,fields);
     setSaving(false);
-    setMsg(r.error??'Profile updated successfully.');
+    setMsg(r.error?{text:r.error,ok:false}:{text:'Profile updated.',ok:true});
   }
   return <div className="space-y-4">
     <div>
@@ -279,7 +279,7 @@ function BusinessInfoEditor({locationId,initialDescription,initialWebsite,initia
           className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm focus:border-[#6C55E8] focus:outline-none"/>
       </div>
     </div>
-    {msg && <p className={`text-xs ${msg.includes('successfully')?'text-emerald-600':'text-red-600'}`}>{msg}</p>}
+    {msg && <p className={`text-xs ${msg.ok?'text-emerald-600':'text-red-600'}`}>{msg.text}</p>}
     <button type="button" onClick={save} disabled={saving}
       className="rounded-lg bg-[#6C55E8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#5A42D1] disabled:opacity-50">
       {saving?'Saving…':'Save changes'}</button>

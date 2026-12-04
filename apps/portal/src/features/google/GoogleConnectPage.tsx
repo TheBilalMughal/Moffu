@@ -109,7 +109,7 @@ export function GoogleConnectPage() {
 
   async function handleConfirm() {
     if (selected.size === 0) {
-      setError('Please select at least one location.');
+      setError('Select at least one location.');
       return;
     }
     setSaving(true);

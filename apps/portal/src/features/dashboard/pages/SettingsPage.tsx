@@ -661,7 +661,7 @@ export function SettingsPage() {
     setDeleting(true);
     const { error } = await supabase.functions.invoke('delete-account');
     if (error) {
-      showToast('Could not delete account. Please contact support.', 'error');
+      showToast('Could not delete account. Contact support.', 'error');
       setDeleting(false);
       return;
     }
@@ -713,7 +713,7 @@ export function SettingsPage() {
   useEffect(() => {
     loadConnection();
     if (searchParams.get('google') === 'connected') {
-      showToast('Google Business Profile connected successfully.', 'success');
+      showToast('Google Business Profile connected.', 'success');
       setSearchParams({}, { replace: true });
     }
     // Load plan location limit
@@ -738,7 +738,7 @@ export function SettingsPage() {
       if (error || !auth_url) { showToast(error ?? 'Could not start Google connection.', 'error'); setConnectingGoogle(false); return; }
       window.location.href = auth_url;
     } catch {
-      showToast('Network error � could not reach server.', 'error');
+      showToast('Network error. Could not reach the server.', 'error');
       setConnectingGoogle(false);
     }
   }
@@ -770,7 +770,7 @@ export function SettingsPage() {
     setFetchingLocations(true);
     const { locations_fetched, error } = await googleService.fetchLocations();
     if (error) { showToast(error, 'error'); }
-    else { showToast(`${locations_fetched} location(s) fetched.`, 'success'); await loadConnection(); }
+    else { showToast(`${locations_fetched} location${locations_fetched !== 1 ? 's' : ''} fetched.`, 'success'); await loadConnection(); }
     setFetchingLocations(false);
   }
 
@@ -795,7 +795,7 @@ export function SettingsPage() {
     );
     if (error) { showToast(error, 'error'); }
     else {
-      showToast(`${biz.name} added successfully.`, 'success');
+      showToast(`${biz.name} added.`, 'success');
       setBizResults([]);
       setBizSearch('');
       await loadConnection();

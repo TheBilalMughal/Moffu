@@ -134,7 +134,7 @@ export function FeedbackInboxPage() {
       .select('id')
       .maybeSingle();
     if (error || !data) {
-      setActionError('Could not resolve this feedback. Please try again.');
+      setActionError('Could not resolve this feedback. Try again.');
       setResolving(null);
       return;
     }

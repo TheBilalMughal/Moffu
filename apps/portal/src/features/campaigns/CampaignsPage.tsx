@@ -123,7 +123,7 @@ function CreateCampaignModal({ orgId, orgName, onClose, onCreated }: CreateModal
     }
     const allowed = ['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'];
     if (!allowed.includes(file.type) && !file.name.match(/\.(csv|txt)$/i)) {
-      setCsvErr('Invalid file type. Please upload a .csv or .txt file.');
+      setCsvErr('Invalid file type. Upload a .csv or .txt file.');
       return;
     }
 

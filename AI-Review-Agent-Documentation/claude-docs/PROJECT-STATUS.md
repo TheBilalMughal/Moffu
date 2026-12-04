@@ -3,6 +3,17 @@
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
+## /better-writing pass — COMPLETE (2026-12-05)
+14 copy findings fixed across portal:
+- `LocationSelectionModal.tsx`: removed "Please" from validation error; replaced `'Something went wrong'` with `'Could not update locations. Try again.'`
+- `GoogleConnectPage.tsx`: removed "Please" from location-select error
+- `CampaignsPage.tsx`: removed "Please" from file-type error
+- `NewFeedbackRequestPage.tsx`: removed "Please try again" from catch-all error
+- `FeedbackInboxPage.tsx`: removed "Please try again" from resolve-error
+- `SettingsPage.tsx`: removed "Please" from delete-account error; removed "successfully" from GBP-connected and biz-added toasts; fixed emoji/mojibake in network error; fixed `location(s)` → proper plural
+- `OnboardingPage.tsx`: removed "successfully" from GBP-connected message
+- `GoogleProfilePage.tsx`: removed "successfully"; replaced brittle `msg.includes('successfully')` state detection with typed `{text,ok}` state
+
 ## Consumer App — Phase 2 (Expo scaffold) — COMPLETE ✅
 - DB migration applied: `consumer_users`, `points_config`, `points_transactions`, `qr_scans`, `redemptions`, `featured_listings` with RLS + triggers (referral code, auto-create on signup).
 - Admin "App" section: rail group + sidebar nav + `AppUsersPage` (route `/app/users`), `PointsConfigPage` (route `/app/points-config`), `FeaturedListingsPage` (route `/app/featured`).

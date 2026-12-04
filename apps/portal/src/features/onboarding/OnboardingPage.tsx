@@ -290,7 +290,7 @@ function Step3({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <p className="text-sm text-[#065F46] font-medium">Google Business Profile connected successfully</p>
+          <p className="text-sm text-[#065F46] font-medium">Google Business Profile connected.</p>
         </div>
 
         <PrimaryBtn onClick={onDone}>Continue</PrimaryBtn>
