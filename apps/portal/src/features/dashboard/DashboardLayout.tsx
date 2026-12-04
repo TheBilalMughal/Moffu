@@ -154,7 +154,7 @@ function SidebarProfile() {
         className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/60 transition-colors group"
       >
         {user?.user_metadata?.avatar_url ? (
-          <img src={user.user_metadata.avatar_url} alt="Avatar" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
+          <img src={user.user_metadata.avatar_url} alt="Avatar" className="w-8 h-8 rounded-full object-cover flex-shrink-0 outline outline-1 -outline-offset-1 outline-black/10" />
         ) : (
           <div className="w-8 h-8 rounded-full bg-[#111827] text-white flex items-center justify-center text-xs font-semibold flex-shrink-0">
             {initials}
@@ -313,7 +313,7 @@ function GlobalSearch() {
         >
           <style>{`@keyframes slideDown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}`}</style>
           {results.length > 0 ? (
-            <div className="max-h-72 overflow-y-auto divide-y divide-[#F9FAFB]">
+            <div className="max-h-72 overflow-y-auto overscroll-contain divide-y divide-[#F9FAFB]">
               {results.map(r => (
                 <button
                   key={r.id}
@@ -456,7 +456,7 @@ function NotificationsBell() {
             )}
           </div>
 
-          <div className="overflow-y-auto divide-y divide-[#F9FAFB]">
+          <div className="overflow-y-auto overscroll-contain divide-y divide-[#F9FAFB]">
             {/* Pending reviews row */}
             {pendingCount > 0 && (
               <button
@@ -655,7 +655,7 @@ function TopbarProfile() {
         title={displayName || email}
       >
         {user?.user_metadata?.avatar_url ? (
-          <img src={user.user_metadata.avatar_url} alt="Avatar" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
+          <img src={user.user_metadata.avatar_url} alt="Avatar" className="w-8 h-8 rounded-full object-cover flex-shrink-0 outline outline-1 -outline-offset-1 outline-black/10" />
         ) : (
           <div className="w-8 h-8 rounded-full bg-[#111827] text-white flex items-center justify-center text-xs font-semibold flex-shrink-0">
             {initials}
@@ -671,7 +671,7 @@ function TopbarProfile() {
           {/* Profile card */}
           <div className="px-4 py-4 bg-[#FAFAF7] border-b border-[#E5E7EB] flex items-center gap-3">
             {user?.user_metadata?.avatar_url ? (
-              <img src={user.user_metadata.avatar_url} alt="Avatar" className="w-11 h-11 rounded-full object-cover flex-shrink-0" />
+              <img src={user.user_metadata.avatar_url} alt="Avatar" className="w-11 h-11 rounded-full object-cover flex-shrink-0 outline outline-1 -outline-offset-1 outline-black/10" />
             ) : (
               <div className="w-11 h-11 rounded-full bg-[#111827] text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
                 {initials}
