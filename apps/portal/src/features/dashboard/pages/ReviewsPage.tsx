@@ -126,9 +126,9 @@ function FilterDropdown({ label, icon, options, value, onChange }: {
         <span className="flex-shrink-0">{icon}</span>
         <span className="text-xs">{active ? selectedLabel : label}</span>
         {active
-          ? <span onClick={e => { e.stopPropagation(); onChange(''); setOpen(false); }} className="ml-0.5 hover:text-red-500 transition-colors">
+          ? <button type="button" aria-label="Clear filter" onClick={e => { e.stopPropagation(); onChange(''); setOpen(false); }} className="ml-0.5 hover:text-red-500 transition-colors focus-visible:outline-none focus-visible:text-red-500">
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
-            </span>
+            </button>
           : <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
         }
       </button>
@@ -860,7 +860,9 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
       )}
 
       <tr onClick={onToggle}
-        className={`group cursor-pointer border-b border-[#F3F4F6] last:border-0 transition-colors ${focused ? 'ring-1 ring-inset ring-[#6C55E8]/30' : ''} ${expanded ? 'bg-[#F3F4F6]' : selected ? 'bg-[#EDE9FE] hover:bg-[#D8CCFF]' : uiStatus === 'replied' ? 'bg-[#F3F4F6] hover:bg-[#E5E7EB]' : uiStatus === 'draft_ready' ? 'bg-blue-50 hover:bg-blue-100' : 'hover:bg-[#F9FAFB]'}`}>
+        tabIndex={0}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
+        className={`group cursor-pointer border-b border-[#F3F4F6] last:border-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#6C55E8] ${focused ? 'ring-1 ring-inset ring-[#6C55E8]/30' : ''} ${expanded ? 'bg-[#F3F4F6]' : selected ? 'bg-[#EDE9FE] hover:bg-[#D8CCFF]' : uiStatus === 'replied' ? 'bg-[#F3F4F6] hover:bg-[#E5E7EB]' : uiStatus === 'draft_ready' ? 'bg-blue-50 hover:bg-blue-100' : 'hover:bg-[#F9FAFB]'}`}>
 
         {/* Checkbox — hidden for PUBLISHED reviews */}
         <td className="pl-4 pr-2 py-3 w-10" onClick={e => { e.stopPropagation(); if (uiStatus !== 'replied') onSelect(e); }}>
@@ -1920,8 +1922,14 @@ async function handleFlag(id: string) {
                 <thead>
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
-                      <div onClick={toggleSelectAll}
-                        className={`w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition-colors ${allPageSelected ? 'bg-[#111827] border-[#6C55E8]' : 'border-[#D1D5DB] hover:border-[#6C55E8]'}`}>
+                      <div
+                        role="checkbox"
+                        aria-checked={allPageSelected}
+                        aria-label="Select all reviews"
+                        tabIndex={0}
+                        onClick={toggleSelectAll}
+                        onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleSelectAll(); } }}
+                        className={`w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C55E8] ${allPageSelected ? 'bg-[#111827] border-[#6C55E8]' : 'border-[#D1D5DB] hover:border-[#6C55E8]'}`}>
                         {allPageSelected && <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7"/></svg>}
                       </div>
                     </th>

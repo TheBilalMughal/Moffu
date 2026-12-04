@@ -62,7 +62,7 @@ function FilterSelect({ value, onChange, placeholder, options }: {
       >
         {selected?.label ?? placeholder}
         {value
-          ? <span onClick={e => { e.stopPropagation(); onChange(''); }} className="hover:text-red-500 transition-colors"><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg></span>
+          ? <button type="button" aria-label="Clear filter" onClick={e => { e.stopPropagation(); onChange(''); }} className="hover:text-red-500 transition-colors focus-visible:outline-none focus-visible:text-red-500"><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg></button>
           : <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
         }
       </button>

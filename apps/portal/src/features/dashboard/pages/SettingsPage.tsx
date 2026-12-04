@@ -1247,7 +1247,7 @@ export function SettingsPage() {
                         const iv = autoInterval === 'custom' ? `${customHours}h` : autoInterval;
                         saveAutoSync(next, iv);
                       }}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none ${
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C55E8] focus-visible:ring-offset-1 ${
                         autoEnabled && !autoSyncLocked ? 'bg-[#111827]' : 'bg-[#E5E7EB]'
                       } ${autoSyncLocked ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
                     >

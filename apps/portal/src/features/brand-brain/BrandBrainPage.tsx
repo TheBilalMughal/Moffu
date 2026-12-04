@@ -138,8 +138,13 @@ function Toggle({ checked, onChange, size = 'md' }: { checked: boolean; onChange
 
 function Radio({ checked, onClick }: { checked: boolean; onClick: () => void }) {
   return (
-    <div onClick={onClick}
-      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 cursor-pointer transition-colors ${checked ? 'border-[#6C55E8]' : 'border-[#D1D5DB] hover:border-[#6C55E8]/50'}`}>
+    <div
+      role="radio"
+      aria-checked={checked}
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onClick(); } }}
+      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C55E8] ${checked ? 'border-[#6C55E8]' : 'border-[#D1D5DB] hover:border-[#6C55E8]/50'}`}>
       {checked && <div className="w-2 h-2 rounded-full bg-[#111827]"/>}
     </div>
   );
@@ -365,8 +370,8 @@ function Step1({ data, onChange, locations, locOverrides, onLocOverride }: {
           </div>
           <div className="px-5 py-5 bg-[#FAFAFA] space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#374151] mb-1.5">Business name <span className="text-red-400">*</span></label>
-              <input type="text" value={data.business_name} onChange={e => onChange({ business_name: e.target.value })}
+              <label htmlFor="bb-business-name" className="block text-xs font-semibold text-[#374151] mb-1.5">Business name <span className="text-red-400">*</span></label>
+              <input id="bb-business-name" type="text" value={data.business_name} onChange={e => onChange({ business_name: e.target.value })}
                 placeholder="e.g. The Blue Door Café" className={inputCls}/>
             </div>
             <div>
@@ -375,19 +380,19 @@ function Step1({ data, onChange, locations, locOverrides, onLocOverride }: {
                 options={BUSINESS_TYPES} placeholder="Select a type…"/>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+              <label htmlFor="bb-business-desc" className="block text-xs font-semibold text-[#374151] mb-1.5">
                 Short description <span className="text-[#9CA3AF] font-normal">(optional)</span>
               </label>
-              <textarea value={data.business_desc} onChange={e => onChange({ business_desc: e.target.value })}
+              <textarea id="bb-business-desc" value={data.business_desc} onChange={e => onChange({ business_desc: e.target.value })}
                 placeholder="One sentence about what makes your business unique." rows={3} maxLength={200}
                 className={`${inputCls} resize-none`}/>
               <p className="text-[10px] text-[#9CA3AF] mt-0.5 text-right">{data.business_desc.length}/200</p>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+              <label htmlFor="bb-reply-signature" className="block text-xs font-semibold text-[#374151] mb-1.5">
                 Default reply signature <span className="text-[#9CA3AF] font-normal">(optional)</span>
               </label>
-              <input type="text" value={data.reply_signature} onChange={e => onChange({ reply_signature: e.target.value })}
+              <input id="bb-reply-signature" type="text" value={data.reply_signature} onChange={e => onChange({ reply_signature: e.target.value })}
                 placeholder="e.g. Warm regards, The Team" maxLength={120} className={inputCls}/>
               <p className="text-[10px] text-[#9CA3AF] mt-0.5">Used as fallback if a location has no signature set.</p>
             </div>
@@ -743,8 +748,12 @@ function Step4({ data, onChange }: { data: BrandBrainData; onChange: (p: Partial
             <div className="px-4 py-4 space-y-2.5">
               {NEGATIVE_OPTS.map(opt => (
                 <div key={opt.key} onClick={() => onChange({ negative_rule: opt.key })}
-                  className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${data.negative_rule === opt.key ? 'border-[#6C55E8] bg-[#EDE9FE]' : 'border-[#E5E7EB] bg-white hover:border-[#6C55E8]/40'}`}>
-                  <div className="mt-0.5"><Radio checked={data.negative_rule === opt.key} onClick={() => onChange({ negative_rule: opt.key })}/></div>
+                  onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChange({ negative_rule: opt.key }); } }}
+                  tabIndex={0}
+                  role="radio"
+                  aria-checked={data.negative_rule === opt.key}
+                  className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#6C55E8] ${data.negative_rule === opt.key ? 'border-[#6C55E8] bg-[#EDE9FE]' : 'border-[#E5E7EB] bg-white hover:border-[#6C55E8]/40'}`}>
+                  <div className="mt-0.5" aria-hidden="true"><Radio checked={data.negative_rule === opt.key} onClick={() => onChange({ negative_rule: opt.key })}/></div>
                   <div>
                     <p className={`text-sm font-bold ${data.negative_rule === opt.key ? 'text-[#6C55E8]' : 'text-[#111827]'}`}>{opt.label}</p>
                     <p className="text-xs text-[#6B7280] mt-0.5">{opt.desc}</p>
@@ -1016,8 +1025,12 @@ function LocationOverridePanel({ location, globalData, overrideData, flags, onDa
         <div className="space-y-1.5">
           {NEGATIVE_OPTS.map(opt => (
             <div key={opt.key} onClick={() => onDataChange({ negative_rule: opt.key })}
-              className={`flex items-start gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${overrideData.negative_rule === opt.key ? 'border-[#6C55E8] bg-[#EDE9FE]' : 'border-[#E5E7EB] hover:border-[#6C55E8]/40'}`}>
-              <Radio checked={overrideData.negative_rule === opt.key} onClick={() => onDataChange({ negative_rule: opt.key })}/>
+              onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onDataChange({ negative_rule: opt.key }); } }}
+              tabIndex={0}
+              role="radio"
+              aria-checked={overrideData.negative_rule === opt.key}
+              className={`flex items-start gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#6C55E8] ${overrideData.negative_rule === opt.key ? 'border-[#6C55E8] bg-[#EDE9FE]' : 'border-[#E5E7EB] hover:border-[#6C55E8]/40'}`}>
+              <div aria-hidden="true"><Radio checked={overrideData.negative_rule === opt.key} onClick={() => onDataChange({ negative_rule: opt.key })}/></div>
               <div>
                 <p className={`text-xs font-bold ${overrideData.negative_rule === opt.key ? 'text-[#6C55E8]' : 'text-[#111827]'}`}>{opt.label}</p>
                 <p className="text-[10px] text-[#6B7280]">{opt.desc}</p>
