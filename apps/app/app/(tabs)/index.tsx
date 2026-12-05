@@ -79,10 +79,11 @@ function CategoryCard({
         !isDark && styles.catShadow,
       ]}>
         {/* Round image — top-left */}
-        <Image
-          source={{ uri: cat.image }}
-          style={styles.catImage}
-        />
+        <Image source={{ uri: cat.image }} style={styles.catImage} />
+
+        {/* Decorative shadow circle — bottom-right (like reference) */}
+        <View style={[styles.catCircle, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.65)' }]} />
+
         {/* Name — bottom-left */}
         <Text style={[styles.catLabel, { color: isDark ? '#fff' : '#1F2937' }]}>
           {cat.label}
@@ -391,20 +392,32 @@ const styles = StyleSheet.create({
   catScroll: { paddingHorizontal: 20, paddingBottom: 4, gap: 10 },
   catWrap: { alignItems: 'center' },
   catCard: {
-    width: 108,
-    height: 100,
-    borderRadius: 22,
-    padding: 12,
+    width: 126,
+    height: 118,
+    borderRadius: 24,
+    padding: 14,
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
   catShadow: {
     ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
-      android: { elevation: 3 },
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.1, shadowRadius: 10 },
+      android: { elevation: 4 },
     }),
   },
-  catImage: { width: 54, height: 54, borderRadius: 27 },
+  catImage: { width: 42, height: 42, borderRadius: 21 },
+  catCircle: {
+    position: 'absolute',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    bottom: -20,
+    right: -20,
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 6 },
+      android: { elevation: 4 },
+    }),
+  },
   catLabel: { fontSize: 13, fontWeight: '600', marginTop: 6 },
 
   // Section
