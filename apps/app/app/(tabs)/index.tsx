@@ -258,12 +258,6 @@ export default function DiscoverPage() {
             { backgroundColor: isDark ? '#1E1A2E' : '#EDE9FE' },
             !isDark && styles.searchShadow,
           ]}>
-            {/* Decorative circle — right side, same as category cards */}
-            <View style={[
-              styles.searchCircle,
-              { backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.6)' },
-            ]} />
-
             <Feather name="search" size={17} color={isDark ? '#A78BFA' : '#7C5CFA'} />
             <TextInput
               value={search}
@@ -392,15 +386,6 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: { shadowColor: '#6C55E8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 10 },
       android: { elevation: 4 },
-    }),
-  },
-  searchCircle: {
-    position: 'absolute',
-    width: 44, height: 44, borderRadius: 22,
-    left: -4, top: '50%', marginTop: -22,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 6 },
-      android: { elevation: 3 },
     }),
   },
   searchInput: { flex: 1, fontSize: 15 },
