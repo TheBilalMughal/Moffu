@@ -283,7 +283,7 @@ export function MoffuBusinessClientsPage() {
                       <td className="px-5 py-1.5">
                         {c.ref_id != null ? (
                           <Link
-                            to={`/moffu-business/clients/${refToSlug(c.ref_id)}`}
+                            to={`/clients/${refToSlug(c.ref_id)}`}
                             className="font-medium text-[#111827] hover:text-[#6C55E8] hover:underline"
                           >
                             {c.name}
@@ -315,7 +315,7 @@ export function MoffuBusinessClientsPage() {
                       <td className="px-5 py-1.5 text-right">
                         {c.ref_id != null ? (
                           <Link
-                            to={`/moffu-business/clients/${refToSlug(c.ref_id)}`}
+                            to={`/clients/${refToSlug(c.ref_id)}`}
                             className="text-xs font-medium text-[#6C55E8] hover:underline"
                           >
                             View
