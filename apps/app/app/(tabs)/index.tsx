@@ -396,8 +396,8 @@ const styles = StyleSheet.create({
   },
   searchCircle: {
     position: 'absolute',
-    width: 90, height: 90, borderRadius: 45,
-    left: -24, top: -20,
+    width: 44, height: 44, borderRadius: 22,
+    left: -4, top: '50%', marginTop: -22,
     ...Platform.select({
       ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 6 },
       android: { elevation: 3 },
