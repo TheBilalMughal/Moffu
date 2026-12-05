@@ -59,6 +59,11 @@ const CATEGORIES: Category[] = [
     image: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=120&q=80',
     bg: '#E0F2F1', darkBg: '#012020', accent: '#00897B',
   },
+  {
+    label: 'Travel',
+    image: 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=120&q=80',
+    bg: '#E3F2FD', darkBg: '#001A2D', accent: '#1976D2',
+  },
 ];
 
 // ─── Category Card (image-style pastel card) ──────────────────────────────────
@@ -239,35 +244,21 @@ export default function DiscoverPage() {
   useEffect(() => {
     async function load() {
       setLoading(true);
-
-      // Step 1: get org_ids approved for Moffu Business
-      const { data: approvedRequests } = await supabase
-        .from('business_join_requests')
-        .select('org_id, category')
-        .eq('status', 'approved');
-
-      const approvedOrgIds = (approvedRequests ?? []).map((r: any) => r.org_id);
-      const categoryByOrg = new Map<string, string | null>(
-        (approvedRequests ?? []).map((r: any) => [r.org_id, r.category ?? null]),
-      );
-
-      if (approvedOrgIds.length === 0) {
-        setBusinesses([]);
-        setLoading(false);
-        return;
-      }
-
-      // Step 2: fetch only approved Moffu Business orgs
       const [orgsRes, featuredRes] = await Promise.all([
-        supabase.from('organizations').select('id, name, logo_url, created_at, category').in('id', approvedOrgIds).order('name').limit(200),
+        supabase
+          .from('organizations')
+          .select('id, name, logo_url, created_at, category')
+          .eq('is_moffu_business', true)
+          .eq('status', 'active')
+          .order('name')
+          .limit(200),
         supabase.from('featured_listings').select('business_id').eq('status', 'active'),
       ]);
       const featuredIds = new Set((featuredRes.data ?? []).map((f: any) => f.business_id));
       const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
         id: o.id, name: o.name, logo_url: o.logo_url,
         featured: featuredIds.has(o.id), created_at: o.created_at,
-        // prefer category from org (set on approval), fall back to request's category
-        category: o.category ?? categoryByOrg.get(o.id) ?? null,
+        category: o.category ?? null,
       }));
       orgs.sort((a, b) => {
         if (a.featured && !b.featured) return -1;

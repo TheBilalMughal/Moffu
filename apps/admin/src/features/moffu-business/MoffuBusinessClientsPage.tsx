@@ -146,6 +146,7 @@ export function MoffuBusinessClientsPage() {
       .from('organizations')
       .update({
         status: 'active',
+        is_moffu_business: true,
         ...(entry.google_location_id ? { google_location_id: entry.google_location_id } : {}),
         ...(entry.category ? { category: entry.category } : {}),
       })

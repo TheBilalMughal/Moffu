@@ -21,7 +21,7 @@ interface BusinessRequest {
 
 type ModalStep = 'choose' | 'existing-locations' | 'existing-submit' | 'new-form' | 'submitted';
 
-const BUSINESS_CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops', 'Health'] as const;
+const BUSINESS_CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops', 'Health', 'Travel'] as const;
 type PageView = 'loading' | 'join' | 'pending' | 'approved';
 
 export function MoffuBusinessPage() {
