@@ -8,6 +8,7 @@ ALTER TABLE organizations
   ADD COLUMN IF NOT EXISTS review_count int NOT NULL DEFAULT 0;
 
 -- Back-fill GBP name + address from google_locations for existing approved rows.
+-- First pass: orgs that already have google_location_id set on them.
 UPDATE organizations o
 SET
   gbp_name    = gl.display_name,
@@ -15,6 +16,20 @@ SET
 FROM google_locations gl
 WHERE o.google_location_id = gl.id
   AND o.is_moffu_business = true
+  AND o.gbp_name IS NULL;
+
+-- Second pass: also copy google_location_id + GBP data from the approved request
+-- for orgs where google_location_id was never propagated to organizations.
+UPDATE organizations o
+SET
+  google_location_id = r.google_location_id,
+  gbp_name           = gl.display_name,
+  gbp_address        = gl.address
+FROM business_join_requests r
+JOIN google_locations gl ON gl.id = r.google_location_id
+WHERE r.org_id = o.id
+  AND r.status = 'approved'
+  AND r.google_location_id IS NOT NULL
   AND o.gbp_name IS NULL;
 
 -- Back-fill avg_rating + review_count from reviews for existing rows.
