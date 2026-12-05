@@ -101,6 +101,7 @@ interface Business {
   logo_url: string | null;
   featured: boolean;
   created_at?: string;
+  category?: string | null;
 }
 
 // ─── Horizontal strip card (Trending / New / Deals) ──────────────────────────
@@ -238,14 +239,35 @@ export default function DiscoverPage() {
   useEffect(() => {
     async function load() {
       setLoading(true);
+
+      // Step 1: get org_ids approved for Moffu Business
+      const { data: approvedRequests } = await supabase
+        .from('business_join_requests')
+        .select('org_id, category')
+        .eq('status', 'approved');
+
+      const approvedOrgIds = (approvedRequests ?? []).map((r: any) => r.org_id);
+      const categoryByOrg = new Map<string, string | null>(
+        (approvedRequests ?? []).map((r: any) => [r.org_id, r.category ?? null]),
+      );
+
+      if (approvedOrgIds.length === 0) {
+        setBusinesses([]);
+        setLoading(false);
+        return;
+      }
+
+      // Step 2: fetch only approved Moffu Business orgs
       const [orgsRes, featuredRes] = await Promise.all([
-        supabase.from('organizations').select('id, name, logo_url, created_at').eq('status', 'active').order('name').limit(80),
+        supabase.from('organizations').select('id, name, logo_url, created_at, category').in('id', approvedOrgIds).order('name').limit(200),
         supabase.from('featured_listings').select('business_id').eq('status', 'active'),
       ]);
       const featuredIds = new Set((featuredRes.data ?? []).map((f: any) => f.business_id));
       const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
         id: o.id, name: o.name, logo_url: o.logo_url,
         featured: featuredIds.has(o.id), created_at: o.created_at,
+        // prefer category from org (set on approval), fall back to request's category
+        category: o.category ?? categoryByOrg.get(o.id) ?? null,
       }));
       orgs.sort((a, b) => {
         if (a.featured && !b.featured) return -1;
@@ -258,9 +280,11 @@ export default function DiscoverPage() {
     load();
   }, []);
 
-  const filtered = businesses.filter(b =>
-    !search.trim() || b.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = businesses.filter(b => {
+    if (search.trim() && !b.name.toLowerCase().includes(search.toLowerCase())) return false;
+    if (activeCategory && b.category !== activeCategory) return false;
+    return true;
+  });
   const featured = filtered.filter(b => b.featured);
   const all = filtered;
 

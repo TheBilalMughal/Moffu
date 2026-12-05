@@ -19,6 +19,7 @@ interface BusinessEntry {
   approved_at: string | null;
   note: string | null;
   google_location_id: string | null;
+  category: string | null;
 }
 
 const PLAN_COLOR: Record<string, string> = {
@@ -50,7 +51,7 @@ export function MoffuBusinessClientsPage() {
 
     const { data: requestRows } = await supabase
       .from('business_join_requests')
-      .select('id, status, submitted_at, reviewed_at, note, org_id, google_location_id')
+      .select('id, status, submitted_at, reviewed_at, note, org_id, google_location_id, category')
       .in('status', ['pending', 'approved'])
       .order('submitted_at', { ascending: false });
 
@@ -106,7 +107,7 @@ export function MoffuBusinessClientsPage() {
 
     const enriched: BusinessEntry[] = requestRows.map((r: {
       id: string; status: 'pending' | 'approved' | 'rejected'; submitted_at: string;
-      reviewed_at: string | null; note: string | null; org_id: string; google_location_id: string | null;
+      reviewed_at: string | null; note: string | null; org_id: string; google_location_id: string | null; category: string | null;
     }) => {
       const org = orgMap.get(r.org_id);
       const ownerUserId = ownerByOrg.get(r.org_id);
@@ -125,6 +126,7 @@ export function MoffuBusinessClientsPage() {
         approved_at: r.reviewed_at,
         note: r.note,
         google_location_id: r.google_location_id,
+        category: r.category,
       };
     });
 
@@ -145,6 +147,7 @@ export function MoffuBusinessClientsPage() {
       .update({
         status: 'active',
         ...(entry.google_location_id ? { google_location_id: entry.google_location_id } : {}),
+        ...(entry.category ? { category: entry.category } : {}),
       })
       .eq('id', entry.org_id);
 

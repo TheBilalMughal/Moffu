@@ -1,7 +1,7 @@
 # Project Status
 
 ## Current milestone
-PHASE 6 — Billing COMPLETE. Moffu Business join flow IMPLEMENTED (portal + admin + DB).
+PHASE 6 — Billing COMPLETE. Moffu Business join flow + category + app display IMPLEMENTED.
 
 ## Moffu Business — IMPLEMENTED (2026-12-05)
 Full vendor onboarding flow added across all three layers:
@@ -20,10 +20,16 @@ Full vendor onboarding flow added across all three layers:
 - Pending/approved/rejected status shown with re-apply after rejection
 
 **Admin** (`apps/admin/src/features/moffu-business/`):
-- `MoffuBusinessRequestsPage.tsx`: pending/approved/rejected filter, approve/reject with optional note, sets org status to active/onboarding
-- `MoffuBusinessClientsPage.tsx`: approved businesses list — full-width table matching ClientsPage design; filters: Search (name/email), All plans, All statuses, GBP: All, Date range; short ref_id display via `formatId()`; URL `/moffu-business/clients/{slug}` using `refToSlug()`
-- Rail icon + sidebar section "Moffu Business" added to `AdminLayout.tsx`
-- Routes `moffu-business/requests` + `moffu-business/clients` added to admin `App.tsx` Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
+- `MoffuBusinessClientsPage.tsx` (unified): pending + approved in one table; inline Approve/Reject for pending rows; full-width table matching ClientsPage design; filters: Search (name/email), All plans, All statuses, GBP: All, Date range; short ref_id display via `formatId()`; Request Date/Time, Approved Date/Time columns; copies `google_location_id` + `category` to org on approval
+- Separate `MoffuBusinessRequestsPage.tsx` removed; nav entry removed from `AdminLayout.tsx`; only `moffu-business/clients` route in admin `App.tsx`
+
+**Category feature** (2026-12-05):
+- DB migration: `category text` column added to both `business_join_requests` and `organizations`
+- Portal join modal: category dropdown (Food/Cafes/Hotels/Spa/Fun/Shops/Health) added to both "Existing Google Business" submit step and "Add new business" form; stored to `business_join_requests.category`
+- Admin approve flow: copies `category` from request to `organizations.category`
+- Consumer app (`apps/app/app/(tabs)/index.tsx`): two-step query — fetch approved org_ids from `business_join_requests`, then fetch only those orgs; `activeCategory` filter wired to `b.category === activeCategory`
+
+Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
 ## /webapp-uat full pass — COMPLETE (2026-12-05)
 5 bugs fixed across portal (UAT run via in-app browser, 18 screens tested, overall health 8.8→9.6/10):

@@ -20,6 +20,8 @@ interface BusinessRequest {
 }
 
 type ModalStep = 'choose' | 'existing-locations' | 'existing-submit' | 'new-form' | 'submitted';
+
+const BUSINESS_CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops', 'Health'] as const;
 type PageView = 'loading' | 'join' | 'pending' | 'approved';
 
 export function MoffuBusinessPage() {
@@ -34,6 +36,7 @@ export function MoffuBusinessPage() {
   const [selectedLocId, setSelectedLocId] = useState('');
   const [prefillName, setPrefillName] = useState('');
   const [prefillAddress, setPrefillAddress] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -80,6 +83,7 @@ export function MoffuBusinessPage() {
     setSelectedLocId('');
     setPrefillName('');
     setPrefillAddress('');
+    setSelectedCategory('');
     setNewName('');
     setNewCategory('');
     setNewAddress('');
@@ -134,6 +138,7 @@ export function MoffuBusinessPage() {
         member_id: user.id,
         google_location_id: selectedLocId || null,
         status: 'pending',
+        category: selectedCategory || null,
       }, { onConflict: 'org_id' });
 
     if (reqErr) { setSubmitError(reqErr.message); setSubmitting(false); return; }
@@ -164,7 +169,8 @@ export function MoffuBusinessPage() {
         org_id: orgMember.org_id,
         member_id: user.id,
         status: 'pending',
-        note: `New business: ${newName.trim()}${newCategory ? `, Category: ${newCategory}` : ''}${newAddress ? `, Address: ${newAddress}` : ''}`,
+        category: newCategory || null,
+        note: `New business: ${newName.trim()}${newAddress ? `, Address: ${newAddress}` : ''}`,
       }, { onConflict: 'org_id' });
 
     if (reqErr) { setSubmitError(reqErr.message); setSubmitting(false); return; }
@@ -503,6 +509,24 @@ export function MoffuBusinessPage() {
                   </div>
                 </div>
               </div>
+              <div className="mb-4">
+                <label className="block text-xs font-medium text-[#374151] mb-1">Category</label>
+                <div className="relative">
+                  <select
+                    value={selectedCategory}
+                    onChange={e => setSelectedCategory(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent appearance-none"
+                  >
+                    <option value="">Select a category</option>
+                    {BUSINESS_CATEGORIES.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                  <svg className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
               {submitError && <p className="text-xs text-[#EF4444] mb-3">{submitError}</p>}
               <div className="flex gap-2">
                 <button
@@ -537,12 +561,21 @@ export function MoffuBusinessPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#374151] mb-1">Category</label>
-                  <input
-                    value={newCategory}
-                    onChange={e => setNewCategory(e.target.value)}
-                    placeholder="e.g. Restaurant, Cafe, Hotel"
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                  />
+                  <div className="relative">
+                    <select
+                      value={newCategory}
+                      onChange={e => setNewCategory(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent appearance-none"
+                    >
+                      <option value="">Select a category</option>
+                      {BUSINESS_CATEGORIES.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                    <svg className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
