@@ -36,6 +36,7 @@ import { LoyaltyPage } from '@/features/loyalty/LoyaltyPage';
 import { RedemptionsPage } from '@/features/loyalty/RedemptionsPage';
 import { PortalPageGate, PortalPageVisibilityProvider } from '@/components/PortalPageVisibility';
 import { MoffuBusinessPage } from '@/features/moffu-business/MoffuBusinessPage';
+import { MoffuBusinessGate } from '@/features/moffu-business/MoffuBusinessGate';
 
 
 export function App() {
@@ -103,8 +104,8 @@ export function App() {
           <Route path="/marketing/new" element={<PortalPageGate pageKey="marketing"><FeatureGatePage feature="feature_marketing"><NewPostPage /></FeatureGatePage></PortalPageGate>} />
           <Route path="/digest"   element={<PortalPageGate pageKey="monthly_digest"><DigestPage /></PortalPageGate>} />
           <Route path="/loyalty" element={<Navigate to="/loyalty/qrcode" replace />} />
-          <Route path="/loyalty/qrcode" element={<PortalPageGate pageKey="loyalty"><LoyaltyPage /></PortalPageGate>} />
-          <Route path="/loyalty/redemptions" element={<PortalPageGate pageKey="loyalty"><RedemptionsPage /></PortalPageGate>} />
+          <Route path="/loyalty/qrcode" element={<PortalPageGate pageKey="loyalty"><MoffuBusinessGate><LoyaltyPage /></MoffuBusinessGate></PortalPageGate>} />
+          <Route path="/loyalty/redemptions" element={<PortalPageGate pageKey="loyalty"><MoffuBusinessGate><RedemptionsPage /></MoffuBusinessGate></PortalPageGate>} />
           <Route path="/moffu-business" element={<MoffuBusinessPage />} />
         </Route>
 

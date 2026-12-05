@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { googleService, type GoogleLocation } from '@/features/google/google.service';
 
@@ -19,10 +20,11 @@ interface BusinessRequest {
 }
 
 type ModalStep = 'choose' | 'existing-locations' | 'existing-submit' | 'new-form' | 'submitted';
+type PageView = 'loading' | 'join' | 'pending' | 'approved';
 
 export function MoffuBusinessPage() {
-  const [requests, setRequests] = useState<BusinessRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<PageView>('loading');
+  const [request, setRequest] = useState<BusinessRequest | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [step, setStep] = useState<ModalStep>('choose');
 
@@ -41,14 +43,12 @@ export function MoffuBusinessPage() {
   const [newCategory, setNewCategory] = useState('');
   const [newAddress, setNewAddress] = useState('');
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
   async function load() {
-    setLoading(true);
+    setView('loading');
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setLoading(false); return; }
+    if (!user) { setView('join'); return; }
 
     const { data: member } = await supabase
       .from('platform_members')
@@ -56,7 +56,7 @@ export function MoffuBusinessPage() {
       .eq('user_id', user.id)
       .maybeSingle();
 
-    if (!member) { setLoading(false); return; }
+    if (!member) { setView('join'); return; }
 
     const { data } = await supabase
       .from('business_join_requests')
@@ -68,10 +68,20 @@ export function MoffuBusinessPage() {
         )
       `)
       .eq('member_id', member.id)
-      .order('submitted_at', { ascending: false });
+      .order('submitted_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-    setRequests((data as unknown as BusinessRequest[]) ?? []);
-    setLoading(false);
+    const req = data as unknown as BusinessRequest | null;
+    setRequest(req);
+
+    if (!req || req.status === 'rejected') {
+      setView('join');
+    } else if (req.status === 'pending') {
+      setView('pending');
+    } else {
+      setView('approved');
+    }
   }
 
   function openModal() {
@@ -90,13 +100,11 @@ export function MoffuBusinessPage() {
   async function handleChooseExisting() {
     setLocLoading(true);
     setStep('existing-locations');
-    // Check if google connection exists
     const { data: conn } = await googleService.getConnection();
     if (conn && conn.state === 'CONNECTED') {
       const { data: locs } = await googleService.getLocations();
       setLocations(locs ?? []);
     } else {
-      // Need to trigger OAuth
       setLocations([]);
     }
     setLocLoading(false);
@@ -130,7 +138,6 @@ export function MoffuBusinessPage() {
 
     if (!member) { setSubmitError('Could not find your account'); setSubmitting(false); return; }
 
-    // Update org with the google_location_id and submitted_by, set status to pending
     const { error: orgErr } = await supabase
       .from('organizations')
       .update({
@@ -142,7 +149,6 @@ export function MoffuBusinessPage() {
 
     if (orgErr) { setSubmitError(orgErr.message); setSubmitting(false); return; }
 
-    // Create join request
     const { error: reqErr } = await supabase
       .from('business_join_requests')
       .upsert({
@@ -196,308 +202,435 @@ export function MoffuBusinessPage() {
     await load();
   }
 
-  function statusBadge(status: string) {
-    if (status === 'pending') return <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Pending review</span>;
-    if (status === 'approved') return <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium bg-green-50 text-green-700 border border-green-200">Approved</span>;
-    return <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-200">Rejected</span>;
+  // ── Loading ───────────────────────────────────────────────────────────────────
+  if (view === 'loading') {
+    return (
+      <div className="p-6 md:p-8">
+        <div className="animate-pulse space-y-4 max-w-xl">
+          <div className="h-7 bg-[#F3F4F6] rounded-lg w-48" />
+          <div className="h-4 bg-[#F3F4F6] rounded w-80" />
+          <div className="h-32 bg-[#F3F4F6] rounded-xl" />
+        </div>
+      </div>
+    );
   }
 
-  const hasPendingOrApproved = requests.some(r => r.status === 'pending' || r.status === 'approved');
+  // ── Join CTA ──────────────────────────────────────────────────────────────────
+  if (view === 'join') {
+    return (
+      <div className="p-6 md:p-8">
+        <h1 className="text-2xl font-semibold text-[#111827] mb-1">Moffu Business</h1>
+        <p className="text-sm text-[#6B7280] mb-8">Join the Moffu platform to reach customers and manage your loyalty program.</p>
 
+        {/* Rejected notice */}
+        {request?.status === 'rejected' && (
+          <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-200">
+            <svg className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+              <p className="text-sm font-medium text-red-700">Your previous request was not approved.</p>
+              {request.note && <p className="text-xs text-red-600 mt-0.5">{request.note}</p>}
+              <p className="text-xs text-red-500 mt-1">You can resubmit a new request below.</p>
+            </div>
+          </div>
+        )}
+
+        {/* Hero card */}
+        <div className="max-w-xl rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden mb-6">
+          <div className="bg-[#111827] px-6 py-8">
+            <div className="w-12 h-12 rounded-xl bg-[#6C55E8] flex items-center justify-center mb-4">
+              <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+            </div>
+            <h2 className="text-xl font-bold text-white mb-1">Join Moffu Business</h2>
+            <p className="text-sm text-white/60">Get listed on the Moffu app and start building customer loyalty.</p>
+          </div>
+          <div className="px-6 py-5">
+            <ul className="space-y-3 mb-6">
+              {[
+                { icon: 'M12 4v1m0 14v1M4 12H3m18 0h-1M6.343 6.343l-.707-.707m12.728 12.728l-.707-.707M6.343 17.657l-.707.707M17.657 6.343l-.707.707M12 8a4 4 0 110 8 4 4 0 010-8z', text: 'Loyalty QR code for your customers' },
+                { icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z', text: 'Track redemptions and rewards' },
+                { icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z', text: 'Appear in the Moffu customer app' },
+              ].map(({ icon, text }) => (
+                <li key={text} className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
+                    <svg className="w-3.5 h-3.5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
+                    </svg>
+                  </div>
+                  <span className="text-sm text-[#374151]">{text}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={openModal}
+              className="w-full py-3 bg-[#6C55E8] text-white text-sm font-semibold rounded-lg hover:bg-[#5A42D1] transition-colors"
+            >
+              {request?.status === 'rejected' ? 'Resubmit request' : 'Apply to join'}
+            </button>
+          </div>
+        </div>
+
+        {/* Modal */}
+        {renderModal()}
+      </div>
+    );
+  }
+
+  // ── Pending ───────────────────────────────────────────────────────────────────
+  if (view === 'pending') {
+    return (
+      <div className="p-6 md:p-8">
+        <h1 className="text-2xl font-semibold text-[#111827] mb-1">Moffu Business</h1>
+        <p className="text-sm text-[#6B7280] mb-8">Your application is being reviewed by the Moffu team.</p>
+
+        <div className="max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6">
+          <div className="flex items-start gap-4">
+            <div className="w-11 h-11 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0">
+              <svg className="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-amber-800">Application under review</p>
+              <p className="text-xs text-amber-700 mt-1">
+                Our team is reviewing your request to join Moffu Business. We'll notify you once a decision is made.
+              </p>
+              {request?.submitted_at && (
+                <p className="text-xs text-amber-600 mt-2">
+                  Submitted {new Date(request.submitted_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {request?.org && (
+          <div className="mt-4 max-w-xl rounded-xl border border-[#E5E7EB] bg-white px-5 py-4">
+            <p className="text-xs font-medium text-[#9CA3AF] uppercase tracking-wide mb-2">Your business</p>
+            <p className="text-sm font-semibold text-[#111827]">{request.org.name}</p>
+            {request.org.google_location?.display_name && (
+              <p className="text-xs text-[#6B7280] mt-0.5">{request.org.google_location.display_name}</p>
+            )}
+            {request.org.google_location?.address && (
+              <p className="text-xs text-[#9CA3AF]">{request.org.google_location.address}</p>
+            )}
+          </div>
+        )}
+
+        <p className="mt-5 text-xs text-[#9CA3AF] max-w-xl">
+          Once approved, you'll get access to the Loyalty QR Code and Redemptions features.
+        </p>
+      </div>
+    );
+  }
+
+  // ── Approved Dashboard ────────────────────────────────────────────────────────
   return (
-    <div className="p-6 md:p-8 max-w-4xl">
-      <h1 className="text-2xl font-semibold text-[#111827] mb-1">Moffu Business</h1>
-      <p className="text-sm text-[#6B7280] mb-6">Join the Moffu platform as a listed business to reach customers on the app.</p>
-
-      {/* Request a join */}
-      {!hasPendingOrApproved && (
-        <button
-          onClick={openModal}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#6C55E8] text-white text-sm font-medium rounded-lg hover:bg-[#5A42D1] transition-colors mb-6"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v16m8-8H4" />
-          </svg>
-          Join Moffu Business
-        </button>
-      )}
-
-      {/* Existing requests */}
-      {loading ? (
-        <div className="text-sm text-[#9CA3AF]">Loading...</div>
-      ) : requests.length === 0 ? (
-        <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-8 text-center">
-          <svg className="w-10 h-10 mx-auto text-[#D1D5DB] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-          </svg>
-          <p className="text-sm font-medium text-[#374151]">No requests yet</p>
-          <p className="text-xs text-[#9CA3AF] mt-1">Submit a request to list your business on Moffu.</p>
+    <div className="p-6 md:p-8">
+      <div className="flex items-start justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl font-semibold text-[#111827] mb-1">Moffu Business</h1>
+          <p className="text-sm text-[#6B7280]">Your business is live on the Moffu platform.</p>
         </div>
-      ) : (
-        <div className="space-y-3">
-          {requests.map(r => (
-            <div key={r.id} className="flex items-start justify-between rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-[#111827] truncate">{r.org?.name ?? 'Your business'}</p>
-                {r.org?.google_location?.display_name && (
-                  <p className="text-xs text-[#6B7280] mt-0.5">{r.org.google_location.display_name}</p>
-                )}
-                {r.org?.google_location?.address && (
-                  <p className="text-xs text-[#9CA3AF]">{r.org.google_location.address}</p>
-                )}
-                {r.note && r.status === 'rejected' && (
-                  <p className="text-xs text-[#EF4444] mt-1">Note: {r.note}</p>
-                )}
-                <p className="text-xs text-[#9CA3AF] mt-1">Submitted {new Date(r.submitted_at).toLocaleDateString()}</p>
-              </div>
-              <div className="flex-shrink-0">{statusBadge(r.status)}</div>
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-green-50 text-green-700 border border-green-200 flex-shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+          Approved
+        </span>
+      </div>
+
+      {/* Business info card */}
+      {request?.org && (
+        <div className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 mb-6 max-w-2xl">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
+              <svg className="w-5 h-5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* Re-apply after rejection */}
-      {requests.some(r => r.status === 'rejected') && !hasPendingOrApproved && (
-        <button
-          onClick={openModal}
-          className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-white text-[#374151] text-sm font-medium rounded-lg border border-[#E5E7EB] hover:bg-[#F9FAFB] transition-colors"
-        >
-          Resubmit request
-        </button>
-      )}
-
-      {/* Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-semibold text-[#111827]">
-                {step === 'choose' && 'Join Moffu Business'}
-                {step === 'existing-locations' && 'Select your business'}
-                {step === 'existing-submit' && 'Confirm your business'}
-                {step === 'new-form' && 'Add a new business'}
-                {step === 'submitted' && 'Request submitted'}
-              </h2>
-              <button onClick={() => setModalOpen(false)} className="text-[#9CA3AF] hover:text-[#374151] transition-colors">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#111827] truncate">{request.org.name}</p>
+              {request.org.google_location?.display_name && (
+                <p className="text-xs text-[#6B7280] truncate">{request.org.google_location.display_name}</p>
+              )}
+              {request.org.google_location?.address && (
+                <p className="text-xs text-[#9CA3AF] truncate">{request.org.google_location.address}</p>
+              )}
             </div>
-
-            {/* Step: choose */}
-            {step === 'choose' && (
-              <div className="space-y-3">
-                <p className="text-sm text-[#6B7280] mb-4">How would you like to join?</p>
-                <button
-                  onClick={handleChooseExisting}
-                  className="w-full flex items-center gap-3 p-4 rounded-xl border border-[#E5E7EB] hover:border-[#6C55E8] hover:bg-[#F5F3FF] transition-colors text-left"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
-                    <svg className="w-5 h-5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-[#111827]">Existing Google Business</p>
-                    <p className="text-xs text-[#6B7280]">Use a business already on your Google account</p>
-                  </div>
-                </button>
-                <button
-                  onClick={() => setStep('new-form')}
-                  className="w-full flex items-center gap-3 p-4 rounded-xl border border-[#E5E7EB] hover:border-[#6C55E8] hover:bg-[#F5F3FF] transition-colors text-left"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
-                    <svg className="w-5 h-5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v16m8-8H4" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-[#111827]">Add a new business</p>
-                    <p className="text-xs text-[#6B7280]">Enter your business details manually</p>
-                  </div>
-                </button>
-              </div>
-            )}
-
-            {/* Step: existing-locations */}
-            {step === 'existing-locations' && (
-              <div>
-                {locLoading ? (
-                  <p className="text-sm text-[#9CA3AF] py-4">Checking your Google connection...</p>
-                ) : locations.length === 0 ? (
-                  <div className="py-2">
-                    <p className="text-sm text-[#374151] mb-4">Your Google account is not connected yet. Connect it to fetch your business locations automatically.</p>
-                    <button
-                      onClick={handleConnectGoogle}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border border-[#E5E7EB] hover:bg-[#F9FAFB] text-sm font-medium text-[#374151] transition-colors"
-                    >
-                      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none">
-                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
-                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 2.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                      </svg>
-                      Connect Google Account
-                    </button>
-                    <button onClick={() => setStep('choose')} className="mt-3 w-full text-sm text-[#6B7280] hover:text-[#374151] transition-colors">
-                      Go back
-                    </button>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-sm text-[#6B7280] mb-3">Select the business to list on Moffu:</p>
-                    <div className="space-y-2 max-h-60 overflow-y-auto">
-                      {locations.map(loc => (
-                        <button
-                          key={loc.id}
-                          onClick={() => handleSelectLocation(loc)}
-                          className="w-full flex items-start gap-3 p-3 rounded-lg border border-[#E5E7EB] hover:border-[#6C55E8] hover:bg-[#F5F3FF] transition-colors text-left"
-                        >
-                          <div className="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center flex-shrink-0">
-                            <svg className="w-4 h-4 text-[#6B7280]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16" />
-                            </svg>
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-[#111827] truncate">{loc.display_name ?? loc.google_location_name}</p>
-                            {loc.address && <p className="text-xs text-[#9CA3AF] truncate">{loc.address}</p>}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                    <button onClick={() => setStep('choose')} className="mt-3 text-sm text-[#6B7280] hover:text-[#374151] transition-colors">
-                      Go back
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Step: existing-submit */}
-            {step === 'existing-submit' && (
-              <div>
-                <p className="text-sm text-[#6B7280] mb-4">Review and confirm the details for this listing request:</p>
-                <div className="space-y-3 mb-4">
-                  <div>
-                    <label className="block text-xs font-medium text-[#374151] mb-1">Business name</label>
-                    <input
-                      value={prefillName}
-                      onChange={e => setPrefillName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#374151] mb-1">Category (optional)</label>
-                    <input
-                      value={prefillCategory}
-                      onChange={e => setPrefillCategory(e.target.value)}
-                      placeholder="e.g. Restaurant, Cafe, Hotel"
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
-                    <input
-                      value={prefillAddress}
-                      onChange={e => setPrefillAddress(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                    />
-                  </div>
-                </div>
-                {submitError && <p className="text-xs text-[#EF4444] mb-3">{submitError}</p>}
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setStep('existing-locations')}
-                    className="flex-1 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#374151] hover:bg-[#F9FAFB] transition-colors"
-                  >
-                    Back
-                  </button>
-                  <button
-                    onClick={handleSubmitExisting}
-                    disabled={submitting}
-                    className="flex-1 py-2 rounded-lg bg-[#6C55E8] text-white text-sm font-medium hover:bg-[#5A42D1] transition-colors disabled:opacity-50"
-                  >
-                    {submitting ? 'Submitting...' : 'Submit request'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Step: new-form */}
-            {step === 'new-form' && (
-              <div>
-                <p className="text-sm text-[#6B7280] mb-4">Enter your business details. Our team will review and reach out.</p>
-                <div className="space-y-3 mb-4">
-                  <div>
-                    <label className="block text-xs font-medium text-[#374151] mb-1">Business name <span className="text-[#EF4444]">*</span></label>
-                    <input
-                      value={newName}
-                      onChange={e => setNewName(e.target.value)}
-                      placeholder="e.g. The Brunch Club"
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#374151] mb-1">Category</label>
-                    <input
-                      value={newCategory}
-                      onChange={e => setNewCategory(e.target.value)}
-                      placeholder="e.g. Restaurant, Cafe, Hotel"
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
-                    <input
-                      value={newAddress}
-                      onChange={e => setNewAddress(e.target.value)}
-                      placeholder="e.g. 12 Main Street, Lahore"
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                    />
-                  </div>
-                </div>
-                {submitError && <p className="text-xs text-[#EF4444] mb-3">{submitError}</p>}
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setStep('choose')}
-                    className="flex-1 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#374151] hover:bg-[#F9FAFB] transition-colors"
-                  >
-                    Back
-                  </button>
-                  <button
-                    onClick={handleSubmitNew}
-                    disabled={submitting || !newName.trim()}
-                    className="flex-1 py-2 rounded-lg bg-[#6C55E8] text-white text-sm font-medium hover:bg-[#5A42D1] transition-colors disabled:opacity-50"
-                  >
-                    {submitting ? 'Submitting...' : 'Submit request'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Step: submitted */}
-            {step === 'submitted' && (
-              <div className="text-center py-2">
-                <div className="w-12 h-12 rounded-full bg-[#EDE9FE] flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-6 h-6 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-                <p className="text-sm font-medium text-[#111827] mb-1">Request submitted</p>
-                <p className="text-xs text-[#6B7280]">Our team will review your request and get back to you.</p>
-                <button
-                  onClick={() => setModalOpen(false)}
-                  className="mt-5 w-full py-2.5 rounded-lg bg-[#6C55E8] text-white text-sm font-medium hover:bg-[#5A42D1] transition-colors"
-                >
-                  Done
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}
+
+      {/* Quick access cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+        <Link
+          to="/loyalty/qrcode"
+          className="group flex items-start gap-4 p-5 rounded-xl border border-[#E5E7EB] bg-white hover:border-[#6C55E8] hover:shadow-sm transition-all"
+        >
+          <div className="w-10 h-10 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0 group-hover:bg-[#6C55E8] transition-colors">
+            <svg className="w-5 h-5 text-[#6C55E8] group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v1m0 14v1M4 12H3m18 0h-1M6.343 6.343l-.707-.707m12.728 12.728l-.707-.707M6.343 17.657l-.707.707M17.657 6.343l-.707.707M12 8a4 4 0 110 8 4 4 0 010-8z" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#111827] mb-0.5">Loyalty QR Code</p>
+            <p className="text-xs text-[#6B7280]">Share your QR code with customers to earn loyalty points.</p>
+          </div>
+          <svg className="w-4 h-4 text-[#D1D5DB] flex-shrink-0 self-center group-hover:text-[#6C55E8] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </Link>
+
+        <Link
+          to="/loyalty/redemptions"
+          className="group flex items-start gap-4 p-5 rounded-xl border border-[#E5E7EB] bg-white hover:border-[#6C55E8] hover:shadow-sm transition-all"
+        >
+          <div className="w-10 h-10 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0 group-hover:bg-[#6C55E8] transition-colors">
+            <svg className="w-5 h-5 text-[#6C55E8] group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#111827] mb-0.5">Redemptions</p>
+            <p className="text-xs text-[#6B7280]">Track and manage loyalty point redemptions by customers.</p>
+          </div>
+          <svg className="w-4 h-4 text-[#D1D5DB] flex-shrink-0 self-center group-hover:text-[#6C55E8] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </Link>
+      </div>
     </div>
   );
+
+  // ── Modal ─────────────────────────────────────────────────────────────────────
+  function renderModal() {
+    if (!modalOpen) return null;
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="text-base font-semibold text-[#111827]">
+              {step === 'choose' && 'Join Moffu Business'}
+              {step === 'existing-locations' && 'Select your business'}
+              {step === 'existing-submit' && 'Confirm your business'}
+              {step === 'new-form' && 'Add a new business'}
+              {step === 'submitted' && 'Request submitted'}
+            </h2>
+            <button onClick={() => setModalOpen(false)} className="text-[#9CA3AF] hover:text-[#374151] transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          {step === 'choose' && (
+            <div className="space-y-3">
+              <p className="text-sm text-[#6B7280] mb-4">How would you like to join?</p>
+              <button
+                onClick={handleChooseExisting}
+                className="w-full flex items-center gap-3 p-4 rounded-xl border border-[#E5E7EB] hover:border-[#6C55E8] hover:bg-[#F5F3FF] transition-colors text-left"
+              >
+                <div className="w-9 h-9 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-[#111827]">Existing Google Business</p>
+                  <p className="text-xs text-[#6B7280]">Use a business already on your Google account</p>
+                </div>
+              </button>
+              <button
+                onClick={() => setStep('new-form')}
+                className="w-full flex items-center gap-3 p-4 rounded-xl border border-[#E5E7EB] hover:border-[#6C55E8] hover:bg-[#F5F3FF] transition-colors text-left"
+              >
+                <div className="w-9 h-9 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v16m8-8H4" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-[#111827]">Add a new business</p>
+                  <p className="text-xs text-[#6B7280]">Enter your business details manually</p>
+                </div>
+              </button>
+            </div>
+          )}
+
+          {step === 'existing-locations' && (
+            <div>
+              {locLoading ? (
+                <p className="text-sm text-[#9CA3AF] py-4">Checking your Google connection...</p>
+              ) : locations.length === 0 ? (
+                <div className="py-2">
+                  <p className="text-sm text-[#374151] mb-4">Your Google account is not connected yet. Connect it to fetch your business locations automatically.</p>
+                  <button
+                    onClick={handleConnectGoogle}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border border-[#E5E7EB] hover:bg-[#F9FAFB] text-sm font-medium text-[#374151] transition-colors"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none">
+                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 2.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                    </svg>
+                    Connect Google Account
+                  </button>
+                  <button onClick={() => setStep('choose')} className="mt-3 w-full text-sm text-[#6B7280] hover:text-[#374151] transition-colors">
+                    Go back
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-sm text-[#6B7280] mb-3">Select the business to list on Moffu:</p>
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {locations.map(loc => (
+                      <button
+                        key={loc.id}
+                        onClick={() => handleSelectLocation(loc)}
+                        className="w-full flex items-start gap-3 p-3 rounded-lg border border-[#E5E7EB] hover:border-[#6C55E8] hover:bg-[#F5F3FF] transition-colors text-left"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center flex-shrink-0">
+                          <svg className="w-4 h-4 text-[#6B7280]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16" />
+                          </svg>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#111827] truncate">{loc.display_name ?? loc.google_location_name}</p>
+                          {loc.address && <p className="text-xs text-[#9CA3AF] truncate">{loc.address}</p>}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  <button onClick={() => setStep('choose')} className="mt-3 text-sm text-[#6B7280] hover:text-[#374151] transition-colors">
+                    Go back
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === 'existing-submit' && (
+            <div>
+              <p className="text-sm text-[#6B7280] mb-4">Review and confirm the details for this listing request:</p>
+              <div className="space-y-3 mb-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Business name</label>
+                  <input
+                    value={prefillName}
+                    onChange={e => setPrefillName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Category (optional)</label>
+                  <input
+                    value={prefillCategory}
+                    onChange={e => setPrefillCategory(e.target.value)}
+                    placeholder="e.g. Restaurant, Cafe, Hotel"
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
+                  <input
+                    value={prefillAddress}
+                    onChange={e => setPrefillAddress(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
+                  />
+                </div>
+              </div>
+              {submitError && <p className="text-xs text-[#EF4444] mb-3">{submitError}</p>}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setStep('existing-locations')}
+                  className="flex-1 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#374151] hover:bg-[#F9FAFB] transition-colors"
+                >
+                  Back
+                </button>
+                <button
+                  onClick={handleSubmitExisting}
+                  disabled={submitting}
+                  className="flex-1 py-2 rounded-lg bg-[#6C55E8] text-white text-sm font-medium hover:bg-[#5A42D1] transition-colors disabled:opacity-50"
+                >
+                  {submitting ? 'Submitting...' : 'Submit request'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 'new-form' && (
+            <div>
+              <p className="text-sm text-[#6B7280] mb-4">Enter your business details. Our team will review and reach out.</p>
+              <div className="space-y-3 mb-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Business name <span className="text-[#EF4444]">*</span></label>
+                  <input
+                    value={newName}
+                    onChange={e => setNewName(e.target.value)}
+                    placeholder="e.g. The Brunch Club"
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Category</label>
+                  <input
+                    value={newCategory}
+                    onChange={e => setNewCategory(e.target.value)}
+                    placeholder="e.g. Restaurant, Cafe, Hotel"
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
+                  <input
+                    value={newAddress}
+                    onChange={e => setNewAddress(e.target.value)}
+                    placeholder="e.g. 12 Main Street, Lahore"
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
+                  />
+                </div>
+              </div>
+              {submitError && <p className="text-xs text-[#EF4444] mb-3">{submitError}</p>}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setStep('choose')}
+                  className="flex-1 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#374151] hover:bg-[#F9FAFB] transition-colors"
+                >
+                  Back
+                </button>
+                <button
+                  onClick={handleSubmitNew}
+                  disabled={submitting || !newName.trim()}
+                  className="flex-1 py-2 rounded-lg bg-[#6C55E8] text-white text-sm font-medium hover:bg-[#5A42D1] transition-colors disabled:opacity-50"
+                >
+                  {submitting ? 'Submitting...' : 'Submit request'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 'submitted' && (
+            <div className="text-center py-2">
+              <div className="w-12 h-12 rounded-full bg-[#EDE9FE] flex items-center justify-center mx-auto mb-4">
+                <svg className="w-6 h-6 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <p className="text-sm font-medium text-[#111827] mb-1">Request submitted</p>
+              <p className="text-xs text-[#6B7280]">Our team will review your request and get back to you.</p>
+              <button
+                onClick={() => setModalOpen(false)}
+                className="mt-5 w-full py-2.5 rounded-lg bg-[#6C55E8] text-white text-sm font-medium hover:bg-[#5A42D1] transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 }
