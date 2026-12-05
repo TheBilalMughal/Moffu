@@ -236,8 +236,6 @@ export default function DiscoverPage() {
     .slice(0, 8);
   const deals = businesses.filter(b => b.featured).slice(0, 8);
 
-  const phColor   = isDark ? '#ffffff30' : '#9CA3AF';
-  const iconColor = isDark ? 'rgba(255,255,255,0.35)' : '#9CA3AF';
   const bg        = isDark ? '#111111' : '#F8F9FA';
 
   const showStrips = !search && !loading && businesses.length > 0;
@@ -257,22 +255,26 @@ export default function DiscoverPage() {
         <View style={styles.searchWrap}>
           <View style={[
             styles.searchBar,
-            {
-              backgroundColor: isDark ? '#222222' : '#FFFFFF',
-              borderColor: isDark ? '#2A2A2A' : '#E5E7EB',
-            },
+            { backgroundColor: isDark ? '#1E1A2E' : '#EDE9FE' },
+            !isDark && styles.searchShadow,
           ]}>
-            <Feather name="search" size={16} color={iconColor} />
+            {/* Decorative circle — right side, same as category cards */}
+            <View style={[
+              styles.searchCircle,
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.6)' },
+            ]} />
+
+            <Feather name="search" size={17} color={isDark ? '#A78BFA' : '#7C5CFA'} />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Restaurants, cafes, hotels..."
-              placeholderTextColor={phColor}
-              style={[styles.searchInput, { color: isDark ? '#fff' : '#111827' }]}
+              placeholderTextColor={isDark ? '#7C6FAA' : '#A78BFA'}
+              style={[styles.searchInput, { color: isDark ? '#fff' : '#1F2937' }]}
             />
             {search.length > 0 && (
               <TouchableOpacity onPress={() => setSearch('')}>
-                <Feather name="x" size={16} color={iconColor} />
+                <Feather name="x" size={16} color={isDark ? '#A78BFA' : '#7C5CFA'} />
               </TouchableOpacity>
             )}
           </View>
@@ -383,8 +385,23 @@ const styles = StyleSheet.create({
   searchWrap: { paddingHorizontal: 20, marginBottom: 20 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 14, paddingVertical: 12,
-    borderRadius: 14, borderWidth: 1,
+    paddingHorizontal: 16, paddingVertical: 14,
+    borderRadius: 24, overflow: 'hidden',
+  },
+  searchShadow: {
+    ...Platform.select({
+      ios: { shadowColor: '#6C55E8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 10 },
+      android: { elevation: 4 },
+    }),
+  },
+  searchCircle: {
+    position: 'absolute',
+    width: 90, height: 90, borderRadius: 45,
+    right: -24, top: -20,
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 6 },
+      android: { elevation: 3 },
+    }),
   },
   searchInput: { flex: 1, fontSize: 15 },
 
