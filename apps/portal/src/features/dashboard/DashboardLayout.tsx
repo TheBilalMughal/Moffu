@@ -110,28 +110,7 @@ function FeedbackIcon() {
   );
 }
 
-const navItems: { to: string; label: string; icon: React.ReactNode; featureKey: string | null }[] = [
-  { to: '/dashboard',      label: 'Overview',       icon: <ChartBarIcon />,       featureKey: null },
-  { to: '/google-profile', label: 'Google Profile', icon: <GoogleProfileIcon />,  featureKey: 'feature_google_profile' },
-  { to: '/google-growth', label: 'SEO & Leads', icon: (<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 17l6-6 4 4 8-9M15 6h6v6" /></svg>), featureKey: 'feature_google_profile' },
-  { to: '/reviews',        label: 'Reviews',        icon: <StarIcon />,           featureKey: null },
-  { to: '/insights/trends', label: 'Insights', icon: <InsightsIcon />, featureKey: 'feature_insights' },
-  { to: '/brand-brain', label: 'Brand Brain', icon: <SlidersIcon />,    featureKey: 'feature_brand_brain' },
-  { to: '/marketing',   label: 'Marketing',   icon: <MarketingIcon />,  featureKey: 'feature_marketing' },
-  { to: '/campaigns',   label: 'Campaigns',   icon: <CampaignIcon />,   featureKey: 'feature_campaigns' },
-  { to: '/feedback',    label: 'Feedback',    icon: <FeedbackIcon />,   featureKey: 'feature_feedback' },
-  { to: '/team',        label: 'Team',        icon: <TeamIcon />,       featureKey: 'feature_team' },
-  { to: '/billing',     label: 'Billing',     icon: <BillingIcon />,    featureKey: null },
-  { to: '/moffu-business', label: 'Moffu Business', icon: (
-    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-    </svg>
-  ), featureKey: null },
-];
 
-const navSettings = [
-  { to: '/settings', label: 'Settings', icon: <CogIcon /> },
-];
 
 function SidebarProfile() {
   const { user } = useAuthStore();
@@ -897,17 +876,28 @@ const RAIL_GROUPS: RailGroup[] = [
     ],
   },
   {
-    id: 'loyalty',
+    id: 'moffu-business',
     icon: (
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v1m0 14v1M4 12H3m18 0h-1M6.343 6.343l-.707-.707m12.728 12.728l-.707-.707M6.343 17.657l-.707.707M17.657 6.343l-.707.707M12 8a4 4 0 110 8 4 4 0 010-8z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
       </svg>
     ),
-    label: 'Loyalty',
+    label: 'Moffu Business',
     items: [
       {
+        to: '/moffu-business',
+        label: 'Moffu Business',
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        ),
+        featureKey: null,
+        end: true,
+      },
+      {
         to: '/loyalty/qrcode',
-        label: 'QR Code',
+        label: 'Loyalty QR Code',
         icon: (
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v1m0 14v1M4 12H3m18 0h-1M6.343 6.343l-.707-.707m12.728 12.728l-.707-.707M6.343 17.657l-.707.707M17.657 6.343l-.707.707M12 8a4 4 0 110 8 4 4 0 010-8z" />

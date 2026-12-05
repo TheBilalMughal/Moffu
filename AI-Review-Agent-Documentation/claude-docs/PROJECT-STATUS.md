@@ -12,7 +12,9 @@ Full vendor onboarding flow added across all three layers:
 - `business_join_requests` table (id, org_id, member_id, status, submitted_at, reviewed_at, reviewed_by, note) with RLS
 
 **Portal** (`apps/portal/src/features/moffu-business/MoffuBusinessPage.tsx`):
-- Nav item added to sidebar under Billing
+- Moffu Business rail section added to portal sidebar (icon rail + sub-nav panel)
+- Rail group contains: Moffu Business (join form), Loyalty QR Code, Redemptions
+- Standalone Loyalty rail group removed; QR Code + Redemptions moved into Moffu Business section
 - Route `/moffu-business` added in `App.tsx`
 - Modal with 2 paths: Existing Google Business (auto-fetch from `google_locations` if connected, trigger OAuth if not) and New Business (manual form)
 - Pending/approved/rejected status shown with re-apply after rejection
