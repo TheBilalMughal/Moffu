@@ -5,16 +5,20 @@ import { Dropdown } from '@/components/Dropdown';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { formatDate, formatId, refToSlug } from '@/lib/format';
 
-interface BusinessClient {
-  id: string;
+interface BusinessEntry {
+  request_id: string;
+  org_id: string;
   ref_id: string | null;
   name: string;
   owner_email: string | null;
   plan: string;
-  status: string | null;
+  org_status: string | null;
+  request_status: 'pending' | 'approved' | 'rejected';
   gbp_configured: boolean;
+  submitted_at: string;
   approved_at: string | null;
-  request_id: string;
+  note: string | null;
+  google_location_id: string | null;
 }
 
 const PLAN_COLOR: Record<string, string> = {
@@ -26,12 +30,8 @@ const PLAN_COLOR: Record<string, string> = {
   enterprise: 'text-[#C2410C]',
 };
 
-const PLAN_LIMIT: Record<string, number> = {
-  free: 50, starter: 200, growth: 500, scale: 2000, pro: 500, enterprise: 2000,
-};
-
 export function MoffuBusinessClientsPage() {
-  const [clients, setClients] = useState<BusinessClient[]>([]);
+  const [entries, setEntries] = useState<BusinessEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [planFilter, setPlanFilter] = useState('');
@@ -39,6 +39,9 @@ export function MoffuBusinessClientsPage() {
   const [gbpFilter, setGbpFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [acting, setActing] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<BusinessEntry | null>(null);
+  const [rejectNote, setRejectNote] = useState('');
 
   useEffect(() => { load(); }, []);
 
@@ -47,46 +50,38 @@ export function MoffuBusinessClientsPage() {
 
     const { data: requestRows } = await supabase
       .from('business_join_requests')
-      .select('id, reviewed_at, org_id')
-      .eq('status', 'approved')
-      .order('reviewed_at', { ascending: false });
+      .select('id, status, submitted_at, reviewed_at, note, org_id, google_location_id')
+      .in('status', ['pending', 'approved'])
+      .order('submitted_at', { ascending: false });
 
     if (!requestRows || requestRows.length === 0) {
-      setClients([]);
+      setEntries([]);
       setLoading(false);
       return;
     }
 
-    const orgIds = requestRows.map((r: { org_id: string }) => r.org_id);
-    const approvedAtByOrg = new Map<string, string>(
-      requestRows.map((r: { org_id: string; reviewed_at: string | null; id: string }) => [r.org_id, r.reviewed_at ?? '']),
-    );
-    const requestIdByOrg = new Map<string, string>(
-      requestRows.map((r: { org_id: string; id: string }) => [r.org_id, r.id]),
-    );
+    const orgIds = [...new Set(requestRows.map((r: { org_id: string }) => r.org_id))];
 
     const { data: orgRows } = await supabase
       .from('organizations')
       .select('id, ref_id, name, status, google_location_id')
       .in('id', orgIds);
 
-    if (!orgRows || orgRows.length === 0) {
-      setClients([]);
-      setLoading(false);
-      return;
-    }
+    const orgMap = new Map<string, { ref_id: string | null; name: string; status: string | null; google_location_id: string | null }>(
+      (orgRows ?? []).map((o: { id: string; ref_id: string | null; name: string; status: string | null; google_location_id: string | null }) => [o.id, o]),
+    );
 
     const { data: memberRows } = await supabase
       .from('org_members')
       .select('org_id, user_id, role')
       .in('org_id', orgIds);
 
-    const ownerUserIdByOrg = new Map<string, string>();
+    const ownerByOrg = new Map<string, string>();
     (memberRows ?? []).forEach((m: { org_id: string; user_id: string; role: string }) => {
-      if (m.role === 'owner') ownerUserIdByOrg.set(m.org_id, m.user_id);
+      if (m.role === 'owner') ownerByOrg.set(m.org_id, m.user_id);
     });
 
-    const ownerIds = [...new Set(ownerUserIdByOrg.values())];
+    const ownerIds = [...new Set(ownerByOrg.values())];
 
     const [plansRes, subsRes, emailRes] = await Promise.all([
       supabase.from('plans').select('id, slug'),
@@ -109,26 +104,67 @@ export function MoffuBusinessClientsPage() {
       (emailRes.data ?? []).map((e: { user_id: string; email: string }) => [e.user_id, e.email]),
     );
 
-    const enriched: BusinessClient[] = orgRows.map((o: {
-      id: string; ref_id: string | null; name: string; status: string | null; google_location_id: string | null;
+    const enriched: BusinessEntry[] = requestRows.map((r: {
+      id: string; status: 'pending' | 'approved' | 'rejected'; submitted_at: string;
+      reviewed_at: string | null; note: string | null; org_id: string; google_location_id: string | null;
     }) => {
-      const ownerUserId = ownerUserIdByOrg.get(o.id);
+      const org = orgMap.get(r.org_id);
+      const ownerUserId = ownerByOrg.get(r.org_id);
       const plan = ownerUserId ? (subByOwner.get(ownerUserId) ?? 'free') : 'free';
       return {
-        id: o.id,
-        ref_id: o.ref_id ?? null,
-        name: o.name,
+        request_id: r.id,
+        org_id: r.org_id,
+        ref_id: org?.ref_id ?? null,
+        name: org?.name ?? 'Unknown',
         owner_email: ownerUserId ? (emailByUser.get(ownerUserId) ?? null) : null,
         plan,
-        status: o.status ?? null,
-        gbp_configured: !!o.google_location_id,
-        approved_at: approvedAtByOrg.get(o.id) ?? null,
-        request_id: requestIdByOrg.get(o.id) ?? '',
+        org_status: org?.status ?? null,
+        request_status: r.status,
+        gbp_configured: !!(r.status === 'approved' ? org?.google_location_id : r.google_location_id),
+        submitted_at: r.submitted_at,
+        approved_at: r.reviewed_at,
+        note: r.note,
+        google_location_id: r.google_location_id,
       };
     });
 
-    setClients(enriched);
+    setEntries(enriched);
     setLoading(false);
+  }
+
+  async function approve(entry: BusinessEntry) {
+    setActing(entry.request_id);
+    const { data: { user } } = await supabase.auth.getUser();
+    await supabase
+      .from('business_join_requests')
+      .update({ status: 'approved', reviewed_at: new Date().toISOString(), reviewed_by: user?.id ?? null })
+      .eq('id', entry.request_id);
+
+    await supabase
+      .from('organizations')
+      .update({
+        status: 'active',
+        ...(entry.google_location_id ? { google_location_id: entry.google_location_id } : {}),
+      })
+      .eq('id', entry.org_id);
+
+    setActing(null);
+    await load();
+  }
+
+  async function reject(entry: BusinessEntry, note: string) {
+    setActing(entry.request_id);
+    const { data: { user } } = await supabase.auth.getUser();
+    await supabase
+      .from('business_join_requests')
+      .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: user?.id ?? null, note: note || null })
+      .eq('id', entry.request_id);
+
+    await supabase.from('organizations').update({ status: 'onboarding' }).eq('id', entry.org_id);
+    setActing(null);
+    setRejectTarget(null);
+    setRejectNote('');
+    await load();
   }
 
   function clearFilters() {
@@ -142,35 +178,41 @@ export function MoffuBusinessClientsPage() {
 
   const hasFilters = search.trim() !== '' || planFilter !== '' || statusFilter !== '' || gbpFilter !== '' || dateFrom !== '' || dateTo !== '';
 
-  const filtered = clients.filter((c) => {
+  const filtered = entries.filter((e) => {
     if (search.trim() !== '') {
       const q = search.toLowerCase();
-      if (!c.name.toLowerCase().includes(q) && !(c.owner_email ?? '').toLowerCase().includes(q)) return false;
+      if (!e.name.toLowerCase().includes(q) && !(e.owner_email ?? '').toLowerCase().includes(q)) return false;
     }
-    if (planFilter !== '' && c.plan !== planFilter) return false;
-    if (statusFilter === 'active' && c.status === 'suspended') return false;
-    if (statusFilter === 'suspended' && c.status !== 'suspended') return false;
-    if (gbpFilter === 'configured' && !c.gbp_configured) return false;
-    if (gbpFilter === 'not_set_up' && c.gbp_configured) return false;
+    if (planFilter !== '' && e.plan !== planFilter) return false;
+    if (statusFilter !== '' && e.request_status !== statusFilter) return false;
+    if (gbpFilter === 'configured' && !e.gbp_configured) return false;
+    if (gbpFilter === 'not_set_up' && e.gbp_configured) return false;
     if (dateFrom !== '') {
-      const approved = new Date(c.approved_at ?? '');
-      const from = new Date(dateFrom + 'T00:00:00');
-      if (approved < from) return false;
+      const sub = new Date(e.submitted_at);
+      if (sub < new Date(dateFrom + 'T00:00:00')) return false;
     }
     if (dateTo !== '') {
-      const approved = new Date(c.approved_at ?? '');
-      const to = new Date(dateTo + 'T23:59:59');
-      if (approved > to) return false;
+      const sub = new Date(e.submitted_at);
+      if (sub > new Date(dateTo + 'T23:59:59')) return false;
     }
     return true;
   });
+
+  function fmtDateTime(iso: string | null) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return `${date} ${time}`;
+  }
 
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
       <div className="flex-shrink-0 px-8 pt-6 pb-4">
         <h1 className="text-2xl font-bold text-[#111827]">Business Clients</h1>
-        <p className="text-sm text-[#6B7280] mt-0.5">{clients.length} approved business{clients.length !== 1 ? 'es' : ''} on Moffu.</p>
+        <p className="text-sm text-[#6B7280] mt-0.5">{entries.length} request{entries.length !== 1 ? 's' : ''}.</p>
       </div>
 
       {/* Filter bar */}
@@ -207,8 +249,8 @@ export function MoffuBusinessClientsPage() {
           value={statusFilter}
           onChange={(v) => setStatusFilter(v)}
           options={[
-            { value: 'active',    label: 'Active'    },
-            { value: 'suspended', label: 'Suspended' },
+            { value: 'pending',  label: 'Pending'  },
+            { value: 'approved', label: 'Approved' },
           ]}
         />
 
@@ -253,7 +295,9 @@ export function MoffuBusinessClientsPage() {
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Email</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Plan</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">GBP Status</th>
-                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Approved On</th>
+                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Status</th>
+                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Request Date</th>
+                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Approved Date</th>
                   <th className="px-5 py-2.5 text-right text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Actions</th>
                 </tr>
               </thead>
@@ -261,7 +305,7 @@ export function MoffuBusinessClientsPage() {
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <tr key={i}>
-                      {Array.from({ length: 7 }).map((_, j) => (
+                      {Array.from({ length: 9 }).map((_, j) => (
                         <td key={j} className="px-5 py-1.5">
                           <div className="h-3.5 bg-[#E5E7EB] rounded animate-pulse w-20" />
                         </td>
@@ -270,36 +314,36 @@ export function MoffuBusinessClientsPage() {
                   ))
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
-                      {hasFilters ? 'No clients match your filters.' : 'No approved business clients yet.'}
+                    <td colSpan={9} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
+                      {hasFilters ? 'No clients match your filters.' : 'No business join requests yet.'}
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((c) => (
-                    <tr key={c.id} className="hover:bg-[#FAFAF7] transition-colors">
+                  filtered.map((e) => (
+                    <tr key={e.request_id} className="hover:bg-[#FAFAF7] transition-colors">
                       <td className="px-5 py-1.5">
-                        <span className="font-mono text-xs text-[#6B7280]">{formatId(c.ref_id)}</span>
+                        <span className="font-mono text-xs text-[#6B7280]">{formatId(e.ref_id)}</span>
                       </td>
                       <td className="px-5 py-1.5">
-                        {c.ref_id != null ? (
+                        {e.ref_id != null ? (
                           <Link
-                            to={`/clients/${refToSlug(c.ref_id)}`}
+                            to={`/clients/${refToSlug(e.ref_id)}`}
                             className="font-medium text-[#111827] hover:text-[#6C55E8] hover:underline"
                           >
-                            {c.name}
+                            {e.name}
                           </Link>
                         ) : (
-                          <p className="font-medium text-[#111827]">{c.name}</p>
+                          <p className="font-medium text-[#111827]">{e.name}</p>
                         )}
                       </td>
-                      <td className="px-5 py-1.5 text-[#374151] text-xs">{c.owner_email ?? '—'}</td>
+                      <td className="px-5 py-1.5 text-[#374151] text-xs">{e.owner_email ?? '—'}</td>
                       <td className="px-5 py-1.5">
-                        <span className={`text-xs font-semibold ${PLAN_COLOR[c.plan] ?? 'text-[#374151]'}`}>
-                          {c.plan.charAt(0).toUpperCase() + c.plan.slice(1)}
+                        <span className={`text-xs font-semibold ${PLAN_COLOR[e.plan] ?? 'text-[#374151]'}`}>
+                          {e.plan.charAt(0).toUpperCase() + e.plan.slice(1)}
                         </span>
                       </td>
                       <td className="px-5 py-1.5">
-                        {c.gbp_configured ? (
+                        {e.gbp_configured ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D]">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] flex-shrink-0" />
                             Configured
@@ -311,18 +355,48 @@ export function MoffuBusinessClientsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-1.5 text-[#9CA3AF] text-xs">{c.approved_at ? formatDate(c.approved_at) : '—'}</td>
+                      <td className="px-5 py-1.5">
+                        {e.request_status === 'approved' ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] flex-shrink-0" />
+                            Approved
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#374151]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#D1D5DB] flex-shrink-0" />
+                            Pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-1.5 text-[#9CA3AF] text-xs whitespace-nowrap">{fmtDateTime(e.submitted_at)}</td>
+                      <td className="px-5 py-1.5 text-[#9CA3AF] text-xs whitespace-nowrap">{fmtDateTime(e.approved_at)}</td>
                       <td className="px-5 py-1.5 text-right">
-                        {c.ref_id != null ? (
+                        {e.request_status === 'pending' ? (
+                          <div className="flex items-center justify-end gap-3">
+                            <button
+                              onClick={() => approve(e)}
+                              disabled={acting === e.request_id}
+                              className="text-xs font-medium text-[#6C55E8] hover:underline disabled:opacity-50"
+                            >
+                              {acting === e.request_id ? '…' : 'Approve'}
+                            </button>
+                            <span className="text-[#E5E7EB]">|</span>
+                            <button
+                              onClick={() => { setRejectTarget(e); setRejectNote(''); }}
+                              disabled={acting === e.request_id}
+                              className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : e.ref_id != null ? (
                           <Link
-                            to={`/clients/${refToSlug(c.ref_id)}`}
+                            to={`/clients/${refToSlug(e.ref_id)}`}
                             className="text-xs font-medium text-[#6C55E8] hover:underline"
                           >
                             View
                           </Link>
-                        ) : (
-                          <span className="text-xs text-[#9CA3AF]">View</span>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                   ))
@@ -332,6 +406,38 @@ export function MoffuBusinessClientsPage() {
           </div>
         </div>
       </div>
+
+      {/* Reject modal */}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setRejectTarget(null)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="text-base font-semibold text-[#111827] mb-1">Reject request</h2>
+            <p className="text-sm text-[#6B7280] mb-4">Optionally add a note explaining why the request was rejected.</p>
+            <textarea
+              value={rejectNote}
+              onChange={e => setRejectNote(e.target.value)}
+              placeholder="Reason (optional)"
+              rows={3}
+              className="w-full border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8] resize-none mb-4"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setRejectTarget(null)}
+                className="px-4 py-2 text-sm font-medium text-[#374151] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => reject(rejectTarget, rejectNote)}
+                disabled={acting === rejectTarget.request_id}
+                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {acting === rejectTarget.request_id ? 'Rejecting…' : 'Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
