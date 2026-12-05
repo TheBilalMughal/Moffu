@@ -10,7 +10,60 @@ import { AD_UNIT_IDS } from '@/lib/ads';
 const BannerAd = getNativeBannerAd();
 const BannerAdSize = getNativeBannerAdSize();
 
-const CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops'];
+interface Category {
+  label: string;
+  icon: React.ComponentProps<typeof Feather>['name'];
+  bg: string;
+  iconColor: string;
+}
+
+const CATEGORIES: Category[] = [
+  { label: 'Food',   icon: 'coffee',       bg: '#FFF3E0', iconColor: '#F57C00' },
+  { label: 'Cafes',  icon: 'sun',          bg: '#FFF8E1', iconColor: '#F9A825' },
+  { label: 'Hotels', icon: 'home',         bg: '#E8EAF6', iconColor: '#3949AB' },
+  { label: 'Spa',    icon: 'heart',        bg: '#FCE4EC', iconColor: '#E91E63' },
+  { label: 'Fun',    icon: 'zap',          bg: '#E8F5E9', iconColor: '#388E3C' },
+  { label: 'Shops',  icon: 'shopping-bag', bg: '#EDE7F6', iconColor: '#6C55E8' },
+  { label: 'Health', icon: 'activity',     bg: '#E0F2F1', iconColor: '#00897B' },
+];
+
+function CategoryCard({ cat, active, onPress }: { cat: Category; active: boolean; onPress: () => void }) {
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const cardBg = isDark ? '#1E1E1E' : cat.bg;
+  const borderColor = active ? cat.iconColor : (isDark ? '#2A2A2A' : '#E5E7EB');
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.75}
+      style={{
+        width: 80,
+        alignItems: 'center',
+        marginRight: 10,
+      }}
+    >
+      <View style={{
+        width: 72,
+        height: 72,
+        borderRadius: 20,
+        backgroundColor: cardBg,
+        borderWidth: active ? 2 : 1.5,
+        borderColor,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 6,
+      }}>
+        <Feather name={cat.icon} size={28} color={active ? cat.iconColor : (isDark ? '#FFFFFF99' : cat.iconColor + 'CC')} strokeWidth={1.75} />
+      </View>
+      <Text style={{
+        fontSize: 12,
+        fontWeight: active ? '700' : '500',
+        color: active ? cat.iconColor : (isDark ? 'rgba(255,255,255,0.6)' : '#6B7280'),
+        textAlign: 'center',
+      }}>{cat.label}</Text>
+    </TouchableOpacity>
+  );
+}
 
 interface Business {
   id: string;
@@ -53,6 +106,7 @@ export default function DiscoverPage() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -76,9 +130,10 @@ export default function DiscoverPage() {
     load();
   }, []);
 
-  const filtered = search.trim()
-    ? businesses.filter(b => b.name.toLowerCase().includes(search.toLowerCase()))
-    : businesses;
+  const filtered = businesses.filter(b => {
+    const matchSearch = !search.trim() || b.name.toLowerCase().includes(search.toLowerCase());
+    return matchSearch;
+  });
   const featured = filtered.filter(b => b.featured);
   const all = filtered;
 
@@ -107,12 +162,20 @@ export default function DiscoverPage() {
           </View>
         </View>
 
-        {/* Categories */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-5" contentContainerClassName="px-5 gap-2">
+        {/* Category Cards */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="mb-5"
+          contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 4 }}
+        >
           {CATEGORIES.map((cat) => (
-            <TouchableOpacity key={cat} className="bg-surface-raised dark:bg-[#222222] border border-surface-border dark:border-[#2A2A2A] rounded-xl px-4 py-2">
-              <Text className="text-[#374151] dark:text-white text-sm font-medium">{cat}</Text>
-            </TouchableOpacity>
+            <CategoryCard
+              key={cat.label}
+              cat={cat}
+              active={activeCategory === cat.label}
+              onPress={() => setActiveCategory(prev => prev === cat.label ? null : cat.label)}
+            />
           ))}
         </ScrollView>
 

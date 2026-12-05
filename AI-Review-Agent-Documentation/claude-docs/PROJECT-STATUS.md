@@ -3,6 +3,14 @@
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
+## /webapp-uat full pass — COMPLETE (2026-12-05)
+5 bugs fixed across portal (UAT run via in-app browser, 18 screens tested, overall health 8.8→9.6/10):
+- `ReviewsPage.tsx:124`: `<button>` inside `<button>` in FilterDropdown — restructured to sibling buttons in flex div (P1, WCAG 4.1.2)
+- `ReviewsPage.tsx:1386`: avg response time 1277.1 days — added 365-day outlier guard on `repliedWithTimes` filter (P2)
+- `BillingPage.tsx:458,823`: no `<h1>` on billing/plan views — added `<h1 className="sr-only">Billing</h1>` to gate section; promoted h2→h1 on billing subview header (P2, WCAG 1.3.1)
+- `DigestPage.tsx:298`: native `<select>` → custom `MonthDropdown` popover (P3, project standard)
+- `DigestPage.tsx:124`: AI summary "1 reviews received" → pluralization fix via `.replace()` on render (P3)
+
 ## /better-accessibility pass — COMPLETE (2026-12-05)
 8 findings fixed across portal:
 - `SettingsPage.tsx:1250`: auto-sync toggle `focus:outline-none` → added `focus-visible:ring-2 focus-visible:ring-[#6C55E8]` (HIGH 2.4.7)
