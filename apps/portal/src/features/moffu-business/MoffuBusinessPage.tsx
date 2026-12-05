@@ -34,7 +34,6 @@ export function MoffuBusinessPage() {
   const [selectedLocId, setSelectedLocId] = useState('');
   const [prefillName, setPrefillName] = useState('');
   const [prefillAddress, setPrefillAddress] = useState('');
-  const [prefillCategory, setPrefillCategory] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -89,7 +88,6 @@ export function MoffuBusinessPage() {
     setSelectedLocId('');
     setPrefillName('');
     setPrefillAddress('');
-    setPrefillCategory('');
     setNewName('');
     setNewCategory('');
     setNewAddress('');
@@ -114,7 +112,6 @@ export function MoffuBusinessPage() {
     setSelectedLocId(loc.id);
     setPrefillName(loc.display_name ?? loc.google_location_name ?? '');
     setPrefillAddress(loc.address ?? '');
-    setPrefillCategory('');
     setStep('existing-submit');
   }
 
@@ -512,32 +509,18 @@ export function MoffuBusinessPage() {
 
           {step === 'existing-submit' && (
             <div>
-              <p className="text-sm text-[#6B7280] mb-4">Review and confirm the details for this listing request:</p>
-              <div className="space-y-3 mb-4">
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Business name</label>
-                  <input
-                    value={prefillName}
-                    onChange={e => setPrefillName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Category (optional)</label>
-                  <input
-                    value={prefillCategory}
-                    onChange={e => setPrefillCategory(e.target.value)}
-                    placeholder="e.g. Restaurant, Cafe, Hotel"
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
-                  <input
-                    value={prefillAddress}
-                    onChange={e => setPrefillAddress(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent"
-                  />
+              <p className="text-sm text-[#6B7280] mb-4">We'll link this Google Business to your Moffu account so customers can see your ratings.</p>
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-4 mb-5">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <svg className="w-4 h-4 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#111827] truncate">{prefillName}</p>
+                    {prefillAddress && <p className="text-xs text-[#6B7280] mt-0.5 truncate">{prefillAddress}</p>}
+                  </div>
                 </div>
               </div>
               {submitError && <p className="text-xs text-[#EF4444] mb-3">{submitError}</p>}
