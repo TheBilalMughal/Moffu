@@ -204,9 +204,9 @@ export default function DiscoverPage() {
   const greeting = (() => {
     const h = new Date().getHours();
     if (h >= 5  && h < 12) return 'gm,';
-    if (h >= 12 && h < 17) return 'hey,';
-    if (h >= 17 && h < 21) return 'evening,';
-    return 'night owl,';
+    if (h >= 12 && h < 17) return 'Hey,';
+    if (h >= 17 && h < 21) return 'Evening,';
+    return 'Night owl,';
   })();
 
   const vibe = (() => {
@@ -220,9 +220,17 @@ export default function DiscoverPage() {
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!user) return;
-      supabase.from('consumer_users').select('full_name').eq('id', user.id).single()
+      // Try auth metadata first (fastest, no extra query)
+      const metaName = user.user_metadata?.full_name || user.user_metadata?.name || '';
+      if (metaName) {
+        setFirstName(metaName.split(' ')[0]);
+        return;
+      }
+      // Fallback: consumer_users table
+      supabase.from('consumer_users').select('full_name, display_name').eq('id', user.id).single()
         .then(({ data }) => {
-          if (data?.full_name) setFirstName(data.full_name.split(' ')[0]);
+          const name = data?.full_name || data?.display_name || '';
+          if (name) setFirstName(name.split(' ')[0]);
         });
     });
   }, []);
