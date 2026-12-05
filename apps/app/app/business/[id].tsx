@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
+import { getDisplayName, getInitials } from '@/components/BusinessCard';
 
 interface BusinessDetail {
   id: string;
@@ -102,8 +103,8 @@ export default function BusinessDetailPage() {
     );
   }
 
-  const displayName = biz.gbp_name ?? biz.name;
-  const initials = displayName.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
+  const displayName = getDisplayName({ ...biz, featured: false });
+  const initials = getInitials(displayName);
 
   return (
     <View style={[styles.root, { backgroundColor: bg, paddingTop: insets.top }]}>
