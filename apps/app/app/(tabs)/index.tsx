@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
-  ActivityIndicator, Platform, StyleSheet,
+  ActivityIndicator, Platform, StyleSheet, Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
@@ -17,20 +17,48 @@ const BannerAdSize = getNativeBannerAdSize();
 
 interface Category {
   label: string;
-  icon: React.ComponentProps<typeof Feather>['name'];
-  bg: string;        // light-mode pastel
-  darkBg: string;    // dark-mode surface
-  iconColor: string;
+  image: string;
+  bg: string;
+  darkBg: string;
+  accent: string;
 }
 
 const CATEGORIES: Category[] = [
-  { label: 'Food',   icon: 'coffee',       bg: '#EDE9FE', darkBg: '#2D2040', iconColor: '#7C5CFA' },
-  { label: 'Cafes',  icon: 'sun',          bg: '#FFF8E1', darkBg: '#2D2800', iconColor: '#F9A825' },
-  { label: 'Hotels', icon: 'home',         bg: '#E8EAF6', darkBg: '#1E2140', iconColor: '#3949AB' },
-  { label: 'Spa',    icon: 'heart',        bg: '#FCE4EC', darkBg: '#2D1020', iconColor: '#E91E63' },
-  { label: 'Fun',    icon: 'zap',          bg: '#E8F5E9', darkBg: '#0D2010', iconColor: '#43A047' },
-  { label: 'Shops',  icon: 'shopping-bag', bg: '#FFF3E0', darkBg: '#2D1A00', iconColor: '#FB8C00' },
-  { label: 'Health', icon: 'activity',     bg: '#E0F2F1', darkBg: '#012020', iconColor: '#00897B' },
+  {
+    label: 'Food',
+    image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=120&q=80',
+    bg: '#EDE9FE', darkBg: '#2D2040', accent: '#7C5CFA',
+  },
+  {
+    label: 'Cafes',
+    image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=120&q=80',
+    bg: '#FFF8E1', darkBg: '#2D2800', accent: '#F9A825',
+  },
+  {
+    label: 'Hotels',
+    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=120&q=80',
+    bg: '#E8EAF6', darkBg: '#1E2140', accent: '#3949AB',
+  },
+  {
+    label: 'Spa',
+    image: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=120&q=80',
+    bg: '#FCE4EC', darkBg: '#2D1020', accent: '#E91E63',
+  },
+  {
+    label: 'Fun',
+    image: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=120&q=80',
+    bg: '#E8F5E9', darkBg: '#0D2010', accent: '#43A047',
+  },
+  {
+    label: 'Shops',
+    image: 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=120&q=80',
+    bg: '#FFF3E0', darkBg: '#2D1A00', accent: '#FB8C00',
+  },
+  {
+    label: 'Health',
+    image: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=120&q=80',
+    bg: '#E0F2F1', darkBg: '#012020', accent: '#00897B',
+  },
 ];
 
 // ─── Category Card (image-style pastel card) ──────────────────────────────────
@@ -47,19 +75,15 @@ function CategoryCard({
       <View style={[
         styles.catCard,
         { backgroundColor: bg },
-        active && { borderWidth: 2, borderColor: cat.iconColor },
+        active && { borderWidth: 2, borderColor: cat.accent },
         !isDark && styles.catShadow,
       ]}>
-        {/* Large floating icon — upper area */}
-        <View style={styles.catIconZone}>
-          <Feather
-            name={cat.icon}
-            size={36}
-            color={cat.iconColor}
-            strokeWidth={1.5}
-          />
-        </View>
-        {/* Name — bottom-left inside card */}
+        {/* Round image — top-left */}
+        <Image
+          source={{ uri: cat.image }}
+          style={styles.catImage}
+        />
+        {/* Name — bottom-left */}
         <Text style={[styles.catLabel, { color: isDark ? '#fff' : '#1F2937' }]}>
           {cat.label}
         </Text>
@@ -380,8 +404,8 @@ const styles = StyleSheet.create({
       android: { elevation: 3 },
     }),
   },
-  catIconZone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  catLabel: { fontSize: 13, fontWeight: '600', marginTop: 4 },
+  catImage: { width: 54, height: 54, borderRadius: 27 },
+  catLabel: { fontSize: 13, fontWeight: '600', marginTop: 6 },
 
   // Section
   section: { marginBottom: 4 },
