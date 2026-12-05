@@ -13,18 +13,10 @@ export function MoffuBusinessGate({ children }: { children: React.ReactNode }) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || !active) { setState('blocked'); return; }
 
-      const { data: member } = await supabase
-        .from('platform_members')
-        .select('id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (!member || !active) { setState('blocked'); return; }
-
       const { data } = await supabase
         .from('business_join_requests')
         .select('status')
-        .eq('member_id', member.id)
+        .eq('member_id', user.id)
         .eq('status', 'approved')
         .maybeSingle();
 
