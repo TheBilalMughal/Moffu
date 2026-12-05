@@ -1,7 +1,27 @@
 # Project Status
 
 ## Current milestone
-PHASE 6 — Billing COMPLETE. Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
+PHASE 6 — Billing COMPLETE. Moffu Business join flow IMPLEMENTED (portal + admin + DB).
+
+## Moffu Business — IMPLEMENTED (2026-12-05)
+Full vendor onboarding flow added across all three layers:
+
+**DB migration** (`add_moffu_business_join_requests`):
+- `pending` added to `org_status` enum
+- `submitted_by` uuid FK + `google_location_id` uuid FK added to `organizations`
+- `business_join_requests` table (id, org_id, member_id, status, submitted_at, reviewed_at, reviewed_by, note) with RLS
+
+**Portal** (`apps/portal/src/features/moffu-business/MoffuBusinessPage.tsx`):
+- Nav item added to sidebar under Billing
+- Route `/moffu-business` added in `App.tsx`
+- Modal with 2 paths: Existing Google Business (auto-fetch from `google_locations` if connected, trigger OAuth if not) and New Business (manual form)
+- Pending/approved/rejected status shown with re-apply after rejection
+
+**Admin** (`apps/admin/src/features/moffu-business/`):
+- `MoffuBusinessRequestsPage.tsx`: pending/approved/rejected filter, approve/reject with optional note, sets org status to active/onboarding
+- `MoffuBusinessClientsPage.tsx`: approved businesses list with link to client detail
+- Rail icon + sidebar section "Moffu Business" added to `AdminLayout.tsx`
+- Routes `moffu-business/requests` + `moffu-business/clients` added to admin `App.tsx` Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
 ## /webapp-uat full pass — COMPLETE (2026-12-05)
 5 bugs fixed across portal (UAT run via in-app browser, 18 screens tested, overall health 8.8→9.6/10):

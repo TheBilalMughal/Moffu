@@ -178,6 +178,27 @@ const NAV_APP = [
   },
 ];
 
+const NAV_MOFFU_BUSINESS = [
+  {
+    to: '/moffu-business/requests',
+    label: 'Requests',
+    icon: (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+      </svg>
+    ),
+  },
+  {
+    to: '/moffu-business/clients',
+    label: 'Business Clients',
+    icon: (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+      </svg>
+    ),
+  },
+];
+
 const NAV_ADMINISTRATION = [
   {
     to: '/users',
@@ -360,13 +381,14 @@ const NAV_SETTINGS_GROUPS: SettingsSection[] = [
 // -- Group ? Sidebar Nav mapping ----------------------------------------------
 
 const GROUP_NAV_CONFIG: Record<string, { label: string | null; items: NavItemData[] }> = {
-  Overview:  { label: null,            items: NAV_DASHBOARD },
-  Clients:   { label: 'Clients',       items: NAV_CLIENTS },
-  Finance:   { label: 'Finance',       items: NAV_FINANCE },
-  Platform:  { label: 'Platform',      items: NAV_PLATFORM },
-  Admin:     { label: 'Administration',items: NAV_ADMINISTRATION },
-  App:       { label: 'App',           items: NAV_APP },
-  Settings:  { label: 'Settings',      items: [] },
+  Overview:       { label: null,              items: NAV_DASHBOARD },
+  Clients:        { label: 'Clients',         items: NAV_CLIENTS },
+  Finance:        { label: 'Finance',         items: NAV_FINANCE },
+  Platform:       { label: 'Platform',        items: NAV_PLATFORM },
+  Admin:          { label: 'Administration',  items: NAV_ADMINISTRATION },
+  App:            { label: 'App',             items: NAV_APP },
+  MoffuBusiness:  { label: 'Moffu Business',  items: NAV_MOFFU_BUSINESS },
+  Settings:       { label: 'Settings',        items: [] },
 };
 
 // -- Icon Rail Groups ----------------------------------------------------------
@@ -439,6 +461,19 @@ const RAIL_GROUPS = [
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'MoffuBusiness',
+    tooltip: 'Moffu Business',
+    to: '/moffu-business/requests',
+    end: false,
+    allowedRoles: ['owner', 'super_admin', 'admin'],
+    test: (p: string) => p.startsWith('/moffu-business'),
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
       </svg>
     ),
   },
@@ -977,7 +1012,7 @@ export function AdminLayout() {
   // Derive current page label for breadcrumb
   const allFlatItems: NavItemData[] = [
     ...NAV_DASHBOARD, ...NAV_CLIENTS, ...NAV_FINANCE,
-    ...NAV_PLATFORM, ...NAV_ADMINISTRATION, ...NAV_APP,
+    ...NAV_PLATFORM, ...NAV_ADMINISTRATION, ...NAV_APP, ...NAV_MOFFU_BUSINESS,
     ...NAV_SETTINGS_GROUPS.flatMap(g =>
       g.subItems ? g.subItems : [{ to: g.to, label: g.label, icon: g.icon }]
     ),
@@ -1013,7 +1048,7 @@ export function AdminLayout() {
               >
                 {group.icon}
                 <span className="pointer-events-none absolute left-full ml-2 px-2 py-1 rounded-md bg-[#111111] border border-white/10 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-50 shadow-lg">
-                  {group.label}
+                  {(group as typeof group & { tooltip?: string }).tooltip ?? group.label}
                 </span>
               </button>
             );

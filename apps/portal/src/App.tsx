@@ -35,6 +35,7 @@ import { DigestPage } from '@/features/digest/DigestPage';
 import { LoyaltyPage } from '@/features/loyalty/LoyaltyPage';
 import { RedemptionsPage } from '@/features/loyalty/RedemptionsPage';
 import { PortalPageGate, PortalPageVisibilityProvider } from '@/components/PortalPageVisibility';
+import { MoffuBusinessPage } from '@/features/moffu-business/MoffuBusinessPage';
 
 
 export function App() {
@@ -104,6 +105,7 @@ export function App() {
           <Route path="/loyalty" element={<Navigate to="/loyalty/qrcode" replace />} />
           <Route path="/loyalty/qrcode" element={<PortalPageGate pageKey="loyalty"><LoyaltyPage /></PortalPageGate>} />
           <Route path="/loyalty/redemptions" element={<PortalPageGate pageKey="loyalty"><RedemptionsPage /></PortalPageGate>} />
+          <Route path="/moffu-business" element={<MoffuBusinessPage />} />
         </Route>
 
         {/* Invite acceptance — no auth required to view */}
