@@ -142,6 +142,19 @@ export function MoffuBusinessClientsPage() {
       .update({ status: 'approved', reviewed_at: new Date().toISOString(), reviewed_by: user?.id ?? null })
       .eq('id', entry.request_id);
 
+    // Fetch GBP display name + address if a google_location_id is set
+    let gbpName: string | null = null;
+    let gbpAddress: string | null = null;
+    if (entry.google_location_id) {
+      const { data: loc } = await supabase
+        .from('google_locations')
+        .select('display_name, address')
+        .eq('id', entry.google_location_id)
+        .maybeSingle();
+      gbpName = loc?.display_name ?? null;
+      gbpAddress = loc?.address ?? null;
+    }
+
     await supabase
       .from('organizations')
       .update({
@@ -149,6 +162,8 @@ export function MoffuBusinessClientsPage() {
         is_moffu_business: true,
         ...(entry.google_location_id ? { google_location_id: entry.google_location_id } : {}),
         ...(entry.category ? { category: entry.category } : {}),
+        ...(gbpName    ? { gbp_name: gbpName }       : {}),
+        ...(gbpAddress ? { gbp_address: gbpAddress } : {}),
       })
       .eq('id', entry.org_id);
 

@@ -108,6 +108,10 @@ interface Business {
   featured: boolean;
   created_at?: string;
   category?: string | null;
+  gbp_name?: string | null;
+  gbp_address?: string | null;
+  avg_rating?: number | null;
+  review_count?: number;
 }
 
 // ─── Horizontal strip card (Trending / New / Deals) ──────────────────────────
@@ -161,11 +165,15 @@ function SectionHeader({ title, isDark }: { title: string; isDark: boolean }) {
 
 // ─── Main list BusinessCard ───────────────────────────────────────────────────
 
-function BusinessCard({ biz, isDark }: { biz: Business; isDark: boolean }) {
-  const initials = biz.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+function BusinessCard({ biz, isDark, onPress }: { biz: Business; isDark: boolean; onPress: () => void }) {
+  const displayName = biz.gbp_name ?? biz.name;
+  const initials = displayName.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
+  const rating = biz.avg_rating ?? null;
+
   return (
     <TouchableOpacity
       activeOpacity={0.8}
+      onPress={onPress}
       style={[
         styles.bizCard,
         {
@@ -181,14 +189,39 @@ function BusinessCard({ biz, isDark }: { biz: Business; isDark: boolean }) {
         </View>
       )}
       <View style={styles.bizRow}>
-        <View style={[styles.bizAvatar, { backgroundColor: isDark ? '#252525' : '#F3F4F6' }]}>
-          <Text style={[styles.bizInitials, { color: isDark ? '#fff' : '#374151' }]}>{initials}</Text>
+        {/* Round logo / avatar */}
+        <View style={[styles.bizAvatar, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
+          {biz.logo_url ? (
+            <Image source={{ uri: biz.logo_url }} style={styles.bizLogoImg} />
+          ) : (
+            <Text style={[styles.bizInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{initials}</Text>
+          )}
         </View>
+
+        {/* Name + address */}
         <View style={styles.bizNameWrap}>
-          <Text style={[styles.bizName, { color: isDark ? '#fff' : '#111827' }]}>{biz.name}</Text>
+          <Text style={[styles.bizName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={1}>
+            {displayName}
+          </Text>
+          {biz.gbp_address ? (
+            <Text style={[styles.bizAddr, { color: isDark ? '#6B7280' : '#9CA3AF' }]} numberOfLines={1}>
+              {biz.gbp_address}
+            </Text>
+          ) : null}
         </View>
-        <View style={styles.ptsBadge}>
-          <Text style={styles.ptsText}>+10 pts</Text>
+
+        {/* Rating */}
+        <View style={styles.bizRight}>
+          {rating !== null ? (
+            <>
+              <Text style={styles.ratingNum}>{rating.toFixed(1)}</Text>
+              <Text style={styles.ratingStar}>★</Text>
+            </>
+          ) : (
+            <View style={styles.ptsBadge}>
+              <Text style={styles.ptsText}>+10 pts</Text>
+            </View>
+          )}
         </View>
       </View>
     </TouchableOpacity>
@@ -248,7 +281,7 @@ export default function DiscoverPage() {
       const [orgsRes, featuredRes] = await Promise.all([
         supabase
           .from('organizations')
-          .select('id, name, logo_url, created_at, category')
+          .select('id, name, logo_url, created_at, category, gbp_name, gbp_address, avg_rating, review_count')
           .eq('is_moffu_business', true)
           .eq('status', 'active')
           .order('name')
@@ -260,6 +293,10 @@ export default function DiscoverPage() {
         id: o.id, name: o.name, logo_url: o.logo_url,
         featured: featuredIds.has(o.id), created_at: o.created_at,
         category: o.category ?? null,
+        gbp_name: o.gbp_name ?? null,
+        gbp_address: o.gbp_address ?? null,
+        avg_rating: o.avg_rating ?? null,
+        review_count: o.review_count ?? 0,
       }));
       orgs.sort((a, b) => {
         if (a.featured && !b.featured) return -1;
@@ -389,7 +426,7 @@ export default function DiscoverPage() {
                 {featured.length > 0 && !search && (
                   <>
                     <SectionHeader title="Featured" isDark={isDark} />
-                    {featured.map(biz => <BusinessCard key={biz.id} biz={biz} isDark={isDark} />)}
+                    {featured.map(biz => <BusinessCard key={biz.id} biz={biz} isDark={isDark} onPress={() => router.push(`/business/${biz.id}`)} />)}
                   </>
                 )}
 
@@ -407,7 +444,7 @@ export default function DiscoverPage() {
                   <SectionHeader title="All Businesses" isDark={isDark} />
                 )}
                 {all.filter(b => search || !b.featured).map(biz => (
-                  <BusinessCard key={biz.id} biz={biz} isDark={isDark} />
+                  <BusinessCard key={biz.id} biz={biz} isDark={isDark} onPress={() => router.push(`/business/${biz.id}`)} />
                 ))}
               </View>
             )}
@@ -517,10 +554,15 @@ const styles = StyleSheet.create({
   },
   featuredText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   bizRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bizAvatar: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  bizAvatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  bizLogoImg: { width: 46, height: 46, borderRadius: 23 },
   bizInitials: { fontSize: 15, fontWeight: '700' },
-  bizNameWrap: { flex: 1 },
+  bizNameWrap: { flex: 1, minWidth: 0 },
   bizName: { fontSize: 15, fontWeight: '600' },
+  bizAddr: { fontSize: 12, marginTop: 2 },
+  bizRight: { alignItems: 'flex-end', gap: 2 },
+  ratingNum: { fontSize: 14, fontWeight: '700', color: '#F59E0B' },
+  ratingStar: { fontSize: 11, color: '#F59E0B' },
   ptsBadge: { backgroundColor: 'rgba(108,85,232,0.12)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   ptsText: { color: '#6C55E8', fontSize: 12, fontWeight: '700' },
 

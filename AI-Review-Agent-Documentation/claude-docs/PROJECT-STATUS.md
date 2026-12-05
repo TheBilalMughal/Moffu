@@ -25,9 +25,15 @@ Full vendor onboarding flow added across all three layers:
 
 **Category feature** (2026-12-05):
 - DB migration: `category text` column added to both `business_join_requests` and `organizations`
-- Portal join modal: category dropdown (Food/Cafes/Hotels/Spa/Fun/Shops/Health) added to both "Existing Google Business" submit step and "Add new business" form; stored to `business_join_requests.category`
-- Admin approve flow: copies `category` from request to `organizations.category`
-- Consumer app (`apps/app/app/(tabs)/index.tsx`): two-step query — fetch approved org_ids from `business_join_requests`, then fetch only those orgs; `activeCategory` filter wired to `b.category === activeCategory`
+- Portal join modal: category dropdown (Food/Cafes/Hotels/Spa/Fun/Shops/Health/Travel) added to both "Existing Google Business" submit step and "Add new business" form; stored to `business_join_requests.category`
+- Admin approve flow: copies `category` + `google_location_id` + denormalized `gbp_name`/`gbp_address` from request to `organizations`; sets `is_moffu_business=true`, `status=active`
+
+**Consumer app — Moffu Business display** (2026-12-05):
+- RLS fix: `organizations_read_moffu_business` policy added — authenticated role can SELECT where `is_moffu_business=true AND status=active`
+- DB migration `20261205000005`: `gbp_name text`, `gbp_address text`, `avg_rating numeric(3,1)`, `review_count int` columns added to `organizations`; back-filled from `google_locations`/`reviews`; trigger `trg_reviews_update_org_rating` keeps them in sync
+- `apps/app/app/(tabs)/index.tsx`: query uses `is_moffu_business=true` direct flag (no two-step); BusinessCard shows round GBP logo, GBP name, address, Google rating (★); clicking navigates to `/business/{id}`; Travel category added
+- `apps/app/app/category/[name].tsx`: category page rewritten with same BusinessCard design + navigation
+- `apps/app/app/business/[id].tsx`: business detail page — round logo, full name, category badge, star rating, address, review count, Earn Loyalty Points banner
 
 Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
