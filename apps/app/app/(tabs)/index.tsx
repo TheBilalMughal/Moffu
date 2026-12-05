@@ -4,6 +4,7 @@ import {
   ActivityIndicator, Platform, StyleSheet, Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
@@ -200,11 +201,11 @@ export default function DiscoverPage() {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
+  const router = useRouter();
 
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [firstName, setFirstName] = useState<string>('');
 
   const greeting = (() => {
@@ -271,11 +272,9 @@ export default function DiscoverPage() {
     load();
   }, []);
 
-  const filtered = businesses.filter(b => {
-    if (search.trim() && !b.name.toLowerCase().includes(search.toLowerCase())) return false;
-    if (activeCategory && b.category !== activeCategory) return false;
-    return true;
-  });
+  const filtered = businesses.filter(b =>
+    !search.trim() || b.name.toLowerCase().includes(search.toLowerCase()),
+  );
   const featured = filtered.filter(b => b.featured);
   const all = filtered;
 
@@ -336,8 +335,8 @@ export default function DiscoverPage() {
             <CategoryCard
               key={cat.label}
               cat={cat}
-              active={activeCategory === cat.label}
-              onPress={() => setActiveCategory(prev => prev === cat.label ? null : cat.label)}
+              active={false}
+              onPress={() => router.push(`/category/${encodeURIComponent(cat.label)}`)}
             />
           ))}
         </ScrollView>
