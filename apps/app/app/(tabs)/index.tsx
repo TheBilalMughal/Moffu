@@ -199,6 +199,33 @@ export default function DiscoverPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [firstName, setFirstName] = useState<string>('');
+
+  const greeting = (() => {
+    const h = new Date().getHours();
+    if (h >= 5  && h < 12) return 'gm,';
+    if (h >= 12 && h < 17) return 'hey,';
+    if (h >= 17 && h < 21) return 'evening,';
+    return 'night owl,';
+  })();
+
+  const vibe = (() => {
+    const h = new Date().getHours();
+    if (h >= 5  && h < 12) return "what's the move today?";
+    if (h >= 12 && h < 17) return "where you pulling up?";
+    if (h >= 17 && h < 21) return "where's the vibe at?";
+    return "still out here, no cap.";
+  })();
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      supabase.from('consumer_users').select('full_name').eq('id', user.id).single()
+        .then(({ data }) => {
+          if (data?.full_name) setFirstName(data.full_name.split(' ')[0]);
+        });
+    });
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -244,10 +271,12 @@ export default function DiscoverPage() {
     <View style={[styles.root, { backgroundColor: bg, paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={[styles.headerSub, { color: isDark ? 'rgba(255,255,255,0.45)' : '#6B7280' }]}>
-          Find Your Next Spot
+        <Text style={[styles.headerGreeting, { color: isDark ? '#A78BFA' : '#7C5CFA' }]}>
+          {greeting}{firstName ? ` ${firstName}` : ''}
         </Text>
-        <Text style={[styles.headerTitle, { color: isDark ? '#fff' : '#111827' }]}>Discover</Text>
+        <Text style={[styles.headerTitle, { color: isDark ? '#fff' : '#111827' }]}>
+          {vibe}
+        </Text>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
@@ -373,8 +402,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
 
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
-  headerSub: { fontSize: 13, marginBottom: 2 },
-  headerTitle: { fontSize: 26, fontWeight: '700' },
+  headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
 
   searchWrap: { paddingHorizontal: 20, marginBottom: 20 },
   searchBar: {
