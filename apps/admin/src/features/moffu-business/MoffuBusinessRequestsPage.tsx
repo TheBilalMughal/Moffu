@@ -7,6 +7,7 @@ interface JoinRequest {
   submitted_at: string;
   reviewed_at: string | null;
   note: string | null;
+  google_location_id: string | null;
   org: {
     id: string;
     name: string;
@@ -41,7 +42,7 @@ export function MoffuBusinessRequestsPage() {
     let q = supabase
       .from('business_join_requests')
       .select(`
-        id, status, submitted_at, reviewed_at, note, member_id,
+        id, status, submitted_at, reviewed_at, note, member_id, google_location_id,
         org:org_id (id, name, ref_id, google_location:google_location_id (display_name, address))
       `)
       .order('submitted_at', { ascending: false });
@@ -63,7 +64,10 @@ export function MoffuBusinessRequestsPage() {
     if (!error && req.org?.id) {
       await supabase
         .from('organizations')
-        .update({ status: 'active' })
+        .update({
+          status: 'active',
+          ...(req.google_location_id ? { google_location_id: req.google_location_id } : {}),
+        })
         .eq('id', req.org.id);
     }
     setActing(null);
@@ -91,9 +95,14 @@ export function MoffuBusinessRequestsPage() {
   }
 
   function statusBadge(status: string) {
-    if (status === 'pending') return <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Pending</span>;
+    if (status === 'pending') return <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">Pending</span>;
     if (status === 'approved') return <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium bg-green-50 text-green-700 border border-green-200">Approved</span>;
     return <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-200">Rejected</span>;
+  }
+
+  function fmtDate(iso: string | null) {
+    if (!iso) return 'N/A';
+    return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
   }
 
   const filtered = requests.filter(r => {
@@ -166,7 +175,7 @@ export function MoffuBusinessRequestsPage() {
                     {r.note && <p className="text-xs text-[#9CA3AF] mt-0.5">Note: {r.note}</p>}
                   </td>
                   <td className="px-4 py-3">{statusBadge(r.status)}</td>
-                  <td className="px-4 py-3 text-[#6B7280]">{new Date(r.submitted_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-[#6B7280]">{fmtDate(r.submitted_at)}</td>
                   <td className="px-4 py-3 text-right">
                     {r.status === 'pending' && (
                       <div className="flex items-center justify-end gap-2">

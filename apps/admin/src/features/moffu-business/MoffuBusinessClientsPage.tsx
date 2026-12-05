@@ -18,9 +18,6 @@ interface BusinessClient {
       address: string | null;
     } | null;
   } | null;
-  member: {
-    id: string;
-  } | null;
 }
 
 export function MoffuBusinessClientsPage() {
@@ -36,8 +33,7 @@ export function MoffuBusinessClientsPage() {
       .from('business_join_requests')
       .select(`
         id, status, submitted_at, reviewed_at,
-        org:org_id (id, name, ref_id, status, google_location:google_location_id (display_name, address)),
-        member:member_id (id)
+        org:org_id (id, name, ref_id, status, google_location:google_location_id (display_name, address))
       `)
       .eq('status', 'approved')
       .order('reviewed_at', { ascending: false });
@@ -121,7 +117,9 @@ export function MoffuBusinessClientsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-[#6B7280]">
-                    {c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString() : 'N/A'}
+                    {c.reviewed_at
+                      ? new Date(c.reviewed_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')
+                      : 'N/A'}
                   </td>
                   <td className="px-4 py-3 text-right">
                     {c.org?.id && (

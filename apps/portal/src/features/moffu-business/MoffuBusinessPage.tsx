@@ -191,7 +191,8 @@ export function MoffuBusinessPage() {
   if (view === 'join') {
     return (
       <div className="p-6 md:p-8">
-        <h1 className="text-2xl font-semibold text-[#111827] mb-1">Moffu Business</h1>
+        <p className="text-xs font-medium text-[#9CA3AF] uppercase tracking-wide mb-1">Moffu Business</p>
+        <h1 className="text-2xl font-semibold text-[#111827] mb-1">Overview</h1>
         <p className="text-sm text-[#6B7280] mb-8">Join the Moffu platform to reach customers and manage your loyalty program.</p>
 
         {/* Rejected notice */}
@@ -255,24 +256,25 @@ export function MoffuBusinessPage() {
   if (view === 'pending') {
     return (
       <div className="p-6 md:p-8">
-        <h1 className="text-2xl font-semibold text-[#111827] mb-1">Moffu Business</h1>
+        <p className="text-xs font-medium text-[#9CA3AF] uppercase tracking-wide mb-1">Moffu Business</p>
+        <h1 className="text-2xl font-semibold text-[#111827] mb-1">Overview</h1>
         <p className="text-sm text-[#6B7280] mb-8">Your application is being reviewed by the Moffu team.</p>
 
-        <div className="max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6">
+        <div className="max-w-xl rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF] p-6">
           <div className="flex items-start gap-4">
-            <div className="w-11 h-11 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="w-11 h-11 rounded-xl bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
+              <svg className="w-5 h-5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-amber-800">Application under review</p>
-              <p className="text-xs text-amber-700 mt-1">
+              <p className="text-sm font-semibold text-[#4C1D95]">Application under review</p>
+              <p className="text-xs text-[#6D28D9] mt-1">
                 Our team is reviewing your request to join Moffu Business. We'll notify you once a decision is made.
               </p>
               {request?.submitted_at && (
-                <p className="text-xs text-amber-600 mt-2">
-                  Submitted {new Date(request.submitted_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                <p className="text-xs text-[#7C3AED] mt-2">
+                  Submitted {new Date(request.submitted_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')}
                 </p>
               )}
             </div>
@@ -304,7 +306,8 @@ export function MoffuBusinessPage() {
     <div className="p-6 md:p-8">
       <div className="flex items-start justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl font-semibold text-[#111827] mb-1">Moffu Business</h1>
+          <p className="text-xs font-medium text-[#9CA3AF] uppercase tracking-wide mb-1">Moffu Business</p>
+          <h1 className="text-2xl font-semibold text-[#111827] mb-1">Overview</h1>
           <p className="text-sm text-[#6B7280]">Your business is live on the Moffu platform.</p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-green-50 text-green-700 border border-green-200 flex-shrink-0">
