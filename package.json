@@ -17,6 +17,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\" --ignore-path .gitignore"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "expo-router": "~57.0.31",
     "prettier": "^3.3.3",
     "rimraf": "^6.0.1",

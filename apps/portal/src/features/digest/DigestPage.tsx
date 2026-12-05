@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { useOrgStore } from '@/features/onboarding/org.store';
@@ -121,7 +121,7 @@ function DigestCard({ digest, expanded, onToggle }: {
           {digest.summary_text && (
             <div>
               <p className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide mb-2">Summary</p>
-              <p className="text-sm text-[#374151] leading-relaxed">{digest.summary_text}</p>
+              <p className="text-sm text-[#374151] leading-relaxed">{digest.summary_text?.replace(/\b(\d+) reviews\b/g, (_, n) => `${n} ${+n === 1 ? 'review' : 'reviews'}`)}</p>
             </div>
           )}
 
@@ -219,6 +219,60 @@ function DigestCard({ digest, expanded, onToggle }: {
   );
 }
 
+// ── Month picker dropdown (custom — no native <select>) ───────────────────────
+function MonthDropdown({ value, onChange, options }: {
+  value: string;
+  onChange: (v: string) => void;
+  options: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const label = value ? monthLabel(value) : 'Previous month';
+
+  useEffect(() => {
+    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', fn);
+    return () => document.removeEventListener('mousedown', fn);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 text-sm border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#374151] hover:border-[#6C55E8] hover:text-[#6C55E8] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C55E8]"
+      >
+        <span>{label}</span>
+        <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute top-full mt-1.5 left-0 z-50 bg-white border border-[#E5E7EB] rounded-xl shadow-lg py-1.5 min-w-[180px]">
+          <button
+            key=""
+            type="button"
+            onClick={() => { onChange(''); setOpen(false); }}
+            className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${value === '' ? 'text-[#6C55E8] font-medium bg-[#EDE9FE]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}
+          >
+            Previous month
+          </button>
+          {options.map(m => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => { onChange(m); setOpen(false); }}
+              className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${value === m ? 'text-[#6C55E8] font-medium bg-[#EDE9FE]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}
+            >
+              {monthLabel(m)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main page ──────────────────────────────────────────────────────────────────
 
 export function DigestPage() {
@@ -295,16 +349,7 @@ export function DigestPage() {
 
           {/* Generate panel */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:flex-shrink-0">
-            <select
-              value={genMonth}
-              onChange={e => setGenMonth(e.target.value)}
-              className="text-sm border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#374151] focus:outline-none focus:border-[#6C55E8]"
-            >
-              <option value="">Previous month</option>
-              {monthOptions.map(m => (
-                <option key={m} value={m}>{monthLabel(m)}</option>
-              ))}
-            </select>
+            <MonthDropdown value={genMonth} onChange={setGenMonth} options={monthOptions} />
             <button
               onClick={handleGenerate}
               disabled={generating}

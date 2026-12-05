@@ -120,18 +120,18 @@ function FilterDropdown({ label, icon, options, value, onChange }: {
   }, []);
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative flex items-center" ref={ref}>
       <button onClick={() => setOpen(o => !o)}
-        className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${active ? 'border-[#6C55E8] bg-[#EDE9FE] text-[#6C55E8] font-medium' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}>
+        className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${active ? 'border-[#6C55E8] bg-[#EDE9FE] text-[#6C55E8] font-medium pr-1' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}>
         <span className="flex-shrink-0">{icon}</span>
         <span className="text-xs">{active ? selectedLabel : label}</span>
-        {active
-          ? <button type="button" aria-label="Clear filter" onClick={e => { e.stopPropagation(); onChange(''); setOpen(false); }} className="ml-0.5 hover:text-red-500 transition-colors focus-visible:outline-none focus-visible:text-red-500">
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-          : <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
-        }
+        {!active && <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>}
       </button>
+      {active && (
+        <button type="button" aria-label="Clear filter" onClick={e => { e.stopPropagation(); onChange(''); setOpen(false); }} className="ml-0.5 hover:text-red-500 transition-colors focus-visible:outline-none focus-visible:text-red-500 text-[#6C55E8]">
+          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      )}
       {open && (
         <div className="absolute top-full mt-1.5 left-0 z-50 bg-white border border-[#E5E7EB] rounded-xl shadow-lg py-1.5 min-w-[160px]">
           {options.map(opt => {
@@ -1383,7 +1383,11 @@ export function ReviewsPage() {
   // Stats bar computations
   const repliedCount = activeReviews.filter(r => r.status === 'PUBLISHED').length;
   const replyRate = activeReviews.length > 0 ? `${(repliedCount / activeReviews.length * 100).toFixed(0)}%` : '—';
-  const repliedWithTimes = activeReviews.filter(r => r.status === 'PUBLISHED' && r.reply_published_at && r.published_at);
+  // Exclude outliers > 365 days (data quality guard — backfilled replies skew the avg)
+  const repliedWithTimes = activeReviews.filter(r =>
+    r.status === 'PUBLISHED' && r.reply_published_at && r.published_at &&
+    (new Date(r.reply_published_at!).getTime() - new Date(r.published_at!).getTime()) <= 365 * 86400000
+  );
   const avgHours = repliedWithTimes.length > 0
     ? repliedWithTimes.reduce((s, r) => s + (new Date(r.reply_published_at!).getTime() - new Date(r.published_at!).getTime()), 0) / repliedWithTimes.length / 3600000
     : null;

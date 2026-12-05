@@ -455,6 +455,7 @@ function PaymentSuccessModal({ tx, planName, onClose }: {
             </svg>
           </div>
           <p className="text-white/80 text-sm font-semibold mb-1">Payment successful</p>
+          <h1 className="sr-only">Billing</h1>
           <h2 className="text-white text-2xl font-black tracking-tight">Welcome to {displayPlan}!</h2>
         </div>
 
@@ -820,7 +821,7 @@ export function BillingPage() {
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-[#111827]">{billingSubView === 'billing' ? 'Billing' : 'Plan'}</h2>
+          <h1 className="text-xl font-bold text-[#111827]">{billingSubView === 'billing' ? 'Billing' : 'Plan'}</h1>
           <p className="text-sm text-[#6B7280] mt-0.5">{billingSubView === 'billing' ? 'View your payment history and invoices.' : 'Manage your subscription and track feature usage.'}</p>
         </div>
 {billingSubView === 'plan' && (
