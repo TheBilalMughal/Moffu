@@ -130,13 +130,12 @@ export function MoffuBusinessPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSubmitError('Not authenticated'); setSubmitting(false); return; }
 
-    const { data: member } = await supabase
-      .from('platform_members')
-      .select('id, org_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    const [{ data: member }, { data: orgMember }] = await Promise.all([
+      supabase.from('platform_members').select('id').eq('user_id', user.id).maybeSingle(),
+      supabase.from('org_members').select('org_id').eq('user_id', user.id).maybeSingle(),
+    ]);
 
-    if (!member) { setSubmitError('Could not find your account'); setSubmitting(false); return; }
+    if (!member || !orgMember) { setSubmitError('Could not find your account'); setSubmitting(false); return; }
 
     const { error: orgErr } = await supabase
       .from('organizations')
@@ -145,14 +144,14 @@ export function MoffuBusinessPage() {
         submitted_by: user.id,
         status: 'pending',
       })
-      .eq('id', member.org_id);
+      .eq('id', orgMember.org_id);
 
     if (orgErr) { setSubmitError(orgErr.message); setSubmitting(false); return; }
 
     const { error: reqErr } = await supabase
       .from('business_join_requests')
       .upsert({
-        org_id: member.org_id,
+        org_id: orgMember.org_id,
         member_id: member.id,
         status: 'pending',
       }, { onConflict: 'org_id' });
@@ -171,25 +170,24 @@ export function MoffuBusinessPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSubmitError('Not authenticated'); setSubmitting(false); return; }
 
-    const { data: member } = await supabase
-      .from('platform_members')
-      .select('id, org_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    const [{ data: member }, { data: orgMember }] = await Promise.all([
+      supabase.from('platform_members').select('id').eq('user_id', user.id).maybeSingle(),
+      supabase.from('org_members').select('org_id').eq('user_id', user.id).maybeSingle(),
+    ]);
 
-    if (!member) { setSubmitError('Could not find your account'); setSubmitting(false); return; }
+    if (!member || !orgMember) { setSubmitError('Could not find your account'); setSubmitting(false); return; }
 
     const { error: orgErr } = await supabase
       .from('organizations')
       .update({ submitted_by: user.id, status: 'pending' })
-      .eq('id', member.org_id);
+      .eq('id', orgMember.org_id);
 
     if (orgErr) { setSubmitError(orgErr.message); setSubmitting(false); return; }
 
     const { error: reqErr } = await supabase
       .from('business_join_requests')
       .upsert({
-        org_id: member.org_id,
+        org_id: orgMember.org_id,
         member_id: member.id,
         status: 'pending',
         note: `New business: ${newName.trim()}${newCategory ? `, Category: ${newCategory}` : ''}${newAddress ? `, Address: ${newAddress}` : ''}`,
