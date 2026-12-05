@@ -21,7 +21,7 @@ Full vendor onboarding flow added across all three layers:
 
 **Admin** (`apps/admin/src/features/moffu-business/`):
 - `MoffuBusinessRequestsPage.tsx`: pending/approved/rejected filter, approve/reject with optional note, sets org status to active/onboarding
-- `MoffuBusinessClientsPage.tsx`: approved businesses list with link to client detail
+- `MoffuBusinessClientsPage.tsx`: approved businesses list — full-width table matching ClientsPage design; filters: Search (name/email), All plans, All statuses, GBP: All, Date range; short ref_id display via `formatId()`; URL `/moffu-business/clients/{slug}` using `refToSlug()`
 - Rail icon + sidebar section "Moffu Business" added to `AdminLayout.tsx`
 - Routes `moffu-business/requests` + `moffu-business/clients` added to admin `App.tsx` Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LIVE. 14-day free trial for Starter/Growth added (DB migration, paddle-webhook, edge functions, portal UI). Trial CTA ("Start free trial") shown in sidebar upgrade card and dashboard overview card for Starter/Growth next plans; `loadFeatureAccess` now accepts `trialing` status.
 
