@@ -396,10 +396,7 @@ export default function DiscoverPage() {
           </Text>
         </View>
 
-        {/* Banner carousel — inside the top section */}
-        {!search && <PromoBanner scrollX={bannerScrollX} />}
-
-        {/* Search bar — at the bottom of the top section */}
+        {/* Search bar */}
         <View style={styles.searchWrap}>
           <View style={[
             styles.searchBar,
@@ -421,6 +418,9 @@ export default function DiscoverPage() {
             )}
           </View>
         </View>
+
+        {/* Banner carousel — below search */}
+        {!search && <PromoBanner scrollX={bannerScrollX} />}
       </Animated.View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
 
-  searchWrap: { paddingHorizontal: 20, marginTop: 12, marginBottom: 16 },
+  searchWrap: { paddingHorizontal: 20, marginBottom: 12 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 16, paddingVertical: 14,
