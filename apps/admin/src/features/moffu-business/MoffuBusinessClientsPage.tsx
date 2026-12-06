@@ -47,12 +47,13 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
   const [allClients, setAllClients] = useState<OrgOption[]>([]);
 
-  // Pre-load all active clients on mount
+  // Pre-load all active non-business orgs (clients only)
   useEffect(() => {
     supabase
       .from('organizations')
       .select('id, ref_id, name')
       .eq('status', 'active')
+      .neq('is_moffu_business', true)
       .order('name')
       .limit(1000)
       .then(({ data }) => setAllClients(data ?? []));
@@ -197,6 +198,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
     const { error: reqErr } = await supabase.from('business_join_requests').insert({
       org_id: newOrg.id,
+      client_org_id: selectedClient.org.id,
       member_id: user?.id ?? null,
       status: 'approved',
       submitted_at: now,
@@ -215,8 +217,8 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6" onClick={e => e.stopPropagation()}>
-        <h2 className="text-base font-semibold text-[#111827] mb-1">Add Client to Moffu Business</h2>
-        <p className="text-sm text-[#6B7280] mb-5">Select a client, then choose which business to add.</p>
+        <h2 className="text-base font-semibold text-[#111827] mb-1">Add Business Client</h2>
+        <p className="text-sm text-[#6B7280] mb-5">Select a client, then choose their business location to add.</p>
 
         {/* ── Step 1: Select Client ── */}
         <div className="mb-4">
@@ -405,7 +407,7 @@ export function MoffuBusinessClientsPage() {
 
     const { data: requestRows } = await supabase
       .from('business_join_requests')
-      .select('id, status, submitted_at, reviewed_at, note, org_id, google_location_id, category')
+      .select('id, status, submitted_at, reviewed_at, note, org_id, google_location_id, category, client_org_id')
       .in('status', ['pending', 'approved'])
       .order('submitted_at', { ascending: false });
 
@@ -444,16 +446,11 @@ export function MoffuBusinessClientsPage() {
         .filter(Boolean) as string[],
     )];
 
-    // Fetch client org names: each business org's owner also owns a non-business org (the client)
-    const businessOrgIdSet = new Set(orgIds);
-    const { data: clientMemberRows } = ownerIds.length > 0
-      ? await supabase.from('org_members').select('user_id, org_id').in('user_id', ownerIds).eq('role', 'owner')
-      : { data: [] as { user_id: string; org_id: string }[] };
-
+    // Collect unique client org IDs directly from the join requests
     const clientOrgIds = [...new Set(
-      (clientMemberRows ?? [])
-        .map((m: { org_id: string }) => m.org_id)
-        .filter((id: string) => !businessOrgIdSet.has(id)),
+      requestRows
+        .map((r: { client_org_id: string | null }) => r.client_org_id)
+        .filter(Boolean) as string[],
     )];
 
     const [plansRes, subsRes, emailRes, locRes, clientOrgRes] = await Promise.all([
@@ -468,7 +465,7 @@ export function MoffuBusinessClientsPage() {
         ? supabase.from('google_locations').select('id, display_name').in('id', locationIds)
         : Promise.resolve({ data: [] }),
       clientOrgIds.length > 0
-        ? supabase.from('organizations').select('id, ref_id, name').in('id', clientOrgIds).neq('is_moffu_business', true)
+        ? supabase.from('organizations').select('id, ref_id, name').in('id', clientOrgIds)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -488,29 +485,24 @@ export function MoffuBusinessClientsPage() {
     const clientOrgById = new Map<string, { name: string; ref_id: string | null }>(
       (clientOrgRes.data ?? []).map((o: { id: string; ref_id: string | null; name: string }) => [o.id, { name: o.name, ref_id: o.ref_id }]),
     );
-    // Map owner user_id → { client_name, client_ref_id } (take first match)
-    const clientByUser = new Map<string, { name: string; ref_id: string | null }>();
-    (clientMemberRows ?? []).forEach((m: { user_id: string; org_id: string }) => {
-      if (!clientByUser.has(m.user_id) && clientOrgById.has(m.org_id)) {
-        clientByUser.set(m.user_id, clientOrgById.get(m.org_id)!);
-      }
-    });
 
     const enriched: BusinessEntry[] = requestRows.map((r: {
       id: string; status: 'pending' | 'approved' | 'rejected'; submitted_at: string;
-      reviewed_at: string | null; note: string | null; org_id: string; google_location_id: string | null; category: string | null;
+      reviewed_at: string | null; note: string | null; org_id: string;
+      google_location_id: string | null; category: string | null; client_org_id: string | null;
     }) => {
       const org = orgMap.get(r.org_id);
       const ownerUserId = ownerByOrg.get(r.org_id);
       const plan = ownerUserId ? (subByOwner.get(ownerUserId) ?? 'free') : 'free';
       const locId = r.google_location_id ?? org?.google_location_id ?? null;
+      const clientOrg = r.client_org_id ? clientOrgById.get(r.client_org_id) : null;
       return {
         request_id: r.id,
         org_id: r.org_id,
         ref_id: org?.ref_id ?? null,
         name: org?.name ?? 'Unknown',
-        client_name: ownerUserId ? (clientByUser.get(ownerUserId)?.name ?? null) : null,
-        client_ref_id: ownerUserId ? (clientByUser.get(ownerUserId)?.ref_id ?? null) : null,
+        client_name: clientOrg?.name ?? null,
+        client_ref_id: clientOrg?.ref_id ?? null,
         owner_email: ownerUserId ? (emailByUser.get(ownerUserId) ?? null) : null,
         plan,
         location_name: locId ? (locationNameById.get(locId) ?? null) : null,
@@ -640,7 +632,7 @@ export function MoffuBusinessClientsPage() {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
           </svg>
-          Add Client
+          Add Business Client
         </button>
       </div>
 
