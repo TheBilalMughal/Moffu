@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
-  ActivityIndicator, Platform, StyleSheet, Image, Dimensions,
+  ActivityIndicator, Platform, StyleSheet, Image, Dimensions, Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -139,8 +139,8 @@ const BANNERS = [
   },
 ];
 
-function PromoBanner({ onColorChange }: { onColorChange: (color: string) => void }) {
-  const scrollRef = useRef<ScrollView>(null);
+function PromoBanner({ scrollX }: { scrollX: Animated.Value }) {
+  const scrollRef = useRef<any>(null);
   const [active, setActive] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const BANNER_W = SCREEN_W;
@@ -148,16 +148,13 @@ function PromoBanner({ onColorChange }: { onColorChange: (color: string) => void
   const goTo = (idx: number) => {
     scrollRef.current?.scrollTo({ x: idx * BANNER_W, animated: true });
     setActive(idx);
-    onColorChange(BANNERS[idx].bg);
   };
 
   useEffect(() => {
-    onColorChange(BANNERS[0].bg);
     timerRef.current = setInterval(() => {
       setActive(prev => {
         const next = (prev + 1) % BANNERS.length;
         scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
-        onColorChange(BANNERS[next].bg);
         return next;
       });
     }, 3500);
@@ -167,13 +164,11 @@ function PromoBanner({ onColorChange }: { onColorChange: (color: string) => void
   const onScrollEnd = (e: any) => {
     const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_W);
     setActive(idx);
-    onColorChange(BANNERS[idx].bg);
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setActive(prev => {
         const next = (prev + 1) % BANNERS.length;
         scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
-        onColorChange(BANNERS[next].bg);
         return next;
       });
     }, 3500);
@@ -181,7 +176,7 @@ function PromoBanner({ onColorChange }: { onColorChange: (color: string) => void
 
   return (
     <View style={bannerStyles.wrap}>
-      <ScrollView
+      <Animated.ScrollView
         ref={scrollRef}
         horizontal
         pagingEnabled={false}
@@ -189,6 +184,10 @@ function PromoBanner({ onColorChange }: { onColorChange: (color: string) => void
         decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+          { useNativeDriver: false },
+        )}
         contentContainerStyle={{ gap: 0 }}
         scrollEventThrottle={16}
       >
@@ -217,7 +216,7 @@ function PromoBanner({ onColorChange }: { onColorChange: (color: string) => void
             </View>
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Dot indicators */}
       <View style={bannerStyles.dots}>
@@ -286,7 +285,13 @@ export default function DiscoverPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [firstName, setFirstName] = useState<string>('');
-  const [topBg, setTopBg] = useState(BANNERS[0].bg);
+
+  const bannerScrollX = useRef(new Animated.Value(0)).current;
+  const topBgColor = bannerScrollX.interpolate({
+    inputRange: BANNERS.map((_, i) => i * SCREEN_W),
+    outputRange: BANNERS.map(b => b.bg),
+    extrapolate: 'clamp',
+  });
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -375,8 +380,8 @@ export default function DiscoverPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      {/* ── Sticky header: color changes with active banner ── */}
-      <View style={[styles.stickyTop, { paddingTop: insets.top, backgroundColor: topBg }]}>
+      {/* ── Sticky header: color interpolates with banner scroll ── */}
+      <Animated.View style={[styles.stickyTop, { paddingTop: insets.top, backgroundColor: topBgColor }]}>
         <View style={styles.header}>
           <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
             {greeting}{firstName ? ` ${firstName}` : ''}
@@ -408,14 +413,14 @@ export default function DiscoverPage() {
             )}
           </View>
         </View>
-      </View>
+      </Animated.View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* ── Promo banner (scrolls away) — bg matches sticky header color ── */}
+        {/* ── Promo banner (scrolls away) — bg interpolates with scroll ── */}
         {!search && (
-          <View style={[styles.bannerSection, { backgroundColor: topBg }]}>
-            <PromoBanner onColorChange={setTopBg} />
-          </View>
+          <Animated.View style={[styles.bannerSection, { backgroundColor: topBgColor }]}>
+            <PromoBanner scrollX={bannerScrollX} />
+          </Animated.View>
         )}
 
         {/* Category Cards */}
