@@ -596,7 +596,7 @@ export function MoffuBusinessClientsPage() {
     if (search.trim() !== '') {
       const q = search.toLowerCase();
       if (
-        !e.name.toLowerCase().includes(q) &&
+        !(e.location_name ?? e.name).toLowerCase().includes(q) &&
         !(e.client_name ?? '').toLowerCase().includes(q) &&
         !(e.owner_email ?? '').toLowerCase().includes(q)
       ) return false;
@@ -724,7 +724,6 @@ export function MoffuBusinessClientsPage() {
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Client</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Email</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Plan</th>
-                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Location</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">GBP Status</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Status</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Request Date</th>
@@ -736,7 +735,7 @@ export function MoffuBusinessClientsPage() {
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <tr key={i}>
-                      {Array.from({ length: 11 }).map((_, j) => (
+                      {Array.from({ length: 10 }).map((_, j) => (
                         <td key={j} className="px-5 py-1.5">
                           <div className="h-3.5 bg-[#E5E7EB] rounded animate-pulse w-20" />
                         </td>
@@ -745,7 +744,7 @@ export function MoffuBusinessClientsPage() {
                   ))
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
+                    <td colSpan={10} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
                       {hasFilters ? 'No clients match your filters.' : 'No business join requests yet.'}
                     </td>
                   </tr>
@@ -756,7 +755,7 @@ export function MoffuBusinessClientsPage() {
                         <span className="font-mono text-xs text-[#6B7280]">{formatId(e.ref_id)}</span>
                       </td>
                       <td className="px-5 py-1.5">
-                        <span className="font-medium text-[#111827]">{e.name}</span>
+                        <span className="font-medium text-[#111827]">{e.location_name ?? e.name}</span>
                       </td>
                       <td className="px-5 py-1.5">
                         {e.client_name != null && e.client_ref_id != null ? (
@@ -776,11 +775,6 @@ export function MoffuBusinessClientsPage() {
                       <td className="px-5 py-1.5">
                         <span className={`text-xs font-semibold ${PLAN_COLOR[e.plan] ?? 'text-[#374151]'}`}>
                           {e.plan.charAt(0).toUpperCase() + e.plan.slice(1)}
-                        </span>
-                      </td>
-                      <td className="px-5 py-1.5 max-w-[160px]">
-                        <span className="text-xs text-[#374151] truncate block">
-                          {e.location_name ?? '—'}
                         </span>
                       </td>
                       <td className="px-5 py-1.5">
