@@ -398,6 +398,7 @@ export function MoffuBusinessClientsPage() {
   const [acting, setActing] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<BusinessEntry | null>(null);
   const [rejectNote, setRejectNote] = useState('');
+  const [revokeTarget, setRevokeTarget] = useState<BusinessEntry | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
 
   useEffect(() => { load(); }, []);
@@ -555,6 +556,20 @@ export function MoffuBusinessClientsPage() {
       .eq('id', entry.org_id);
 
     setActing(null);
+    await load();
+  }
+
+  async function revoke(entry: BusinessEntry) {
+    setActing(entry.request_id);
+    const { data: { user } } = await supabase.auth.getUser();
+    await supabase
+      .from('business_join_requests')
+      .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: user?.id ?? null, note: 'Access revoked by admin' })
+      .eq('id', entry.request_id);
+
+    await supabase.from('organizations').update({ status: 'inactive' }).eq('id', entry.org_id);
+    setActing(null);
+    setRevokeTarget(null);
     await load();
   }
 
@@ -816,14 +831,26 @@ export function MoffuBusinessClientsPage() {
                               Reject
                             </button>
                           </div>
-                        ) : e.ref_id != null ? (
-                          <Link
-                            to={`/clients/${refToSlug(e.ref_id)}`}
-                            className="text-xs font-medium text-[#6C55E8] hover:underline"
-                          >
-                            View
-                          </Link>
-                        ) : null}
+                        ) : (
+                          <div className="flex items-center justify-end gap-3">
+                            {e.ref_id != null && (
+                              <Link
+                                to={`/clients/${refToSlug(e.ref_id)}`}
+                                className="text-xs font-medium text-[#6C55E8] hover:underline"
+                              >
+                                View
+                              </Link>
+                            )}
+                            {e.ref_id != null && <span className="text-[#E5E7EB]">|</span>}
+                            <button
+                              onClick={() => setRevokeTarget(e)}
+                              disabled={acting === e.request_id}
+                              className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -868,6 +895,33 @@ export function MoffuBusinessClientsPage() {
                 className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
               >
                 {acting === rejectTarget.request_id ? 'Rejecting…' : 'Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Revoke modal */}
+      {revokeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setRevokeTarget(null)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="text-base font-semibold text-[#111827] mb-1">Revoke access</h2>
+            <p className="text-sm text-[#6B7280] mb-4">
+              This will remove <span className="font-medium text-[#111827]">{revokeTarget.location_name ?? revokeTarget.name}</span> from Moffu Business. The business will no longer appear in the mobile app.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setRevokeTarget(null)}
+                className="px-4 py-2 text-sm font-medium text-[#374151] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => revoke(revokeTarget)}
+                disabled={acting === revokeTarget.request_id}
+                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {acting === revokeTarget.request_id ? 'Revoking…' : 'Revoke'}
               </button>
             </div>
           </div>
