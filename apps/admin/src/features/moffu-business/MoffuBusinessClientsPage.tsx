@@ -340,6 +340,7 @@ interface BusinessEntry {
   name: string;
   owner_email: string | null;
   plan: string;
+  location_name: string | null;
   org_status: string | null;
   request_status: 'pending' | 'approved' | 'rejected';
   gbp_configured: boolean;
@@ -413,13 +414,22 @@ export function MoffuBusinessClientsPage() {
 
     const ownerIds = [...new Set(ownerByOrg.values())];
 
-    const [plansRes, subsRes, emailRes] = await Promise.all([
+    const locationIds = [...new Set(
+      requestRows
+        .map((r: { google_location_id: string | null }) => r.google_location_id)
+        .filter(Boolean) as string[],
+    )];
+
+    const [plansRes, subsRes, emailRes, locRes] = await Promise.all([
       supabase.from('plans').select('id, slug'),
       ownerIds.length > 0
         ? supabase.from('subscriptions').select('user_id, plan_id').in('user_id', ownerIds)
         : Promise.resolve({ data: [] }),
       ownerIds.length > 0
         ? supabase.rpc('get_users_email', { user_ids: ownerIds })
+        : Promise.resolve({ data: [] }),
+      locationIds.length > 0
+        ? supabase.from('google_locations').select('id, display_name').in('id', locationIds)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -433,6 +443,9 @@ export function MoffuBusinessClientsPage() {
     const emailByUser = new Map<string, string>(
       (emailRes.data ?? []).map((e: { user_id: string; email: string }) => [e.user_id, e.email]),
     );
+    const locationNameById = new Map<string, string>(
+      (locRes.data ?? []).map((l: { id: string; display_name: string }) => [l.id, l.display_name]),
+    );
 
     const enriched: BusinessEntry[] = requestRows.map((r: {
       id: string; status: 'pending' | 'approved' | 'rejected'; submitted_at: string;
@@ -441,6 +454,7 @@ export function MoffuBusinessClientsPage() {
       const org = orgMap.get(r.org_id);
       const ownerUserId = ownerByOrg.get(r.org_id);
       const plan = ownerUserId ? (subByOwner.get(ownerUserId) ?? 'free') : 'free';
+      const locId = r.google_location_id ?? org?.google_location_id ?? null;
       return {
         request_id: r.id,
         org_id: r.org_id,
@@ -448,6 +462,7 @@ export function MoffuBusinessClientsPage() {
         name: org?.name ?? 'Unknown',
         owner_email: ownerUserId ? (emailByUser.get(ownerUserId) ?? null) : null,
         plan,
+        location_name: locId ? (locationNameById.get(locId) ?? null) : null,
         org_status: org?.status ?? null,
         request_status: r.status,
         gbp_configured: !!(r.status === 'approved' ? org?.google_location_id : r.google_location_id),
@@ -653,6 +668,7 @@ export function MoffuBusinessClientsPage() {
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Business Name</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Email</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Plan</th>
+                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Location</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">GBP Status</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Status</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Request Date</th>
@@ -664,7 +680,7 @@ export function MoffuBusinessClientsPage() {
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <tr key={i}>
-                      {Array.from({ length: 9 }).map((_, j) => (
+                      {Array.from({ length: 10 }).map((_, j) => (
                         <td key={j} className="px-5 py-1.5">
                           <div className="h-3.5 bg-[#E5E7EB] rounded animate-pulse w-20" />
                         </td>
@@ -673,7 +689,7 @@ export function MoffuBusinessClientsPage() {
                   ))
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
+                    <td colSpan={10} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
                       {hasFilters ? 'No clients match your filters.' : 'No business join requests yet.'}
                     </td>
                   </tr>
@@ -699,6 +715,11 @@ export function MoffuBusinessClientsPage() {
                       <td className="px-5 py-1.5">
                         <span className={`text-xs font-semibold ${PLAN_COLOR[e.plan] ?? 'text-[#374151]'}`}>
                           {e.plan.charAt(0).toUpperCase() + e.plan.slice(1)}
+                        </span>
+                      </td>
+                      <td className="px-5 py-1.5 max-w-[160px]">
+                        <span className="text-xs text-[#374151] truncate block">
+                          {e.location_name ?? '—'}
                         </span>
                       </td>
                       <td className="px-5 py-1.5">
