@@ -121,16 +121,16 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
       const locList = locRows ?? [];
 
-      // Check which location IDs are already in an approved Moffu Business org
+      // Check which location IDs already have an approved business_join_request
       if (locList.length > 0) {
         const locIds = locList.map((l: { id: string }) => l.id);
-        const { data: addedOrgs } = await supabase
-          .from('organizations')
+        const { data: addedReqs } = await supabase
+          .from('business_join_requests')
           .select('google_location_id')
           .in('google_location_id', locIds)
-          .eq('is_moffu_business', true);
+          .eq('status', 'approved');
 
-        const addedLocIds = new Set((addedOrgs ?? []).map((o: { google_location_id: string }) => o.google_location_id));
+        const addedLocIds = new Set((addedReqs ?? []).map((r: { google_location_id: string }) => r.google_location_id));
 
         const locations: GBPLocation[] = locList.map((l: { id: string; display_name: string; address: string | null }) => ({
           id: l.id,
@@ -165,8 +165,38 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
     const { data: { user } } = await supabase.auth.getUser();
     const now = new Date().toISOString();
 
+    // Each location gets its own org row (mobile app queries organizations WHERE is_moffu_business = true)
+    const baseSlug = selectedLocation.display_name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 50);
+    const slug = `${baseSlug}-${Date.now().toString(36).slice(-5)}`;
+
+    const { data: newOrg, error: orgCreateErr } = await supabase
+      .from('organizations')
+      .insert({
+        name: selectedLocation.display_name,
+        slug,
+        status: 'active',
+        is_moffu_business: true,
+        google_location_id: selectedLocation.id,
+        category,
+      })
+      .select('id')
+      .single();
+    if (orgCreateErr) { setError(orgCreateErr.message); setSaving(false); return; }
+
+    if (selectedClient.ownerUserId) {
+      await supabase.from('org_members').insert({
+        org_id: newOrg.id,
+        user_id: selectedClient.ownerUserId,
+        role: 'owner',
+      });
+    }
+
     const { error: reqErr } = await supabase.from('business_join_requests').insert({
-      org_id: selectedClient.org.id,
+      org_id: newOrg.id,
       member_id: user?.id ?? null,
       status: 'approved',
       submitted_at: now,
@@ -177,14 +207,6 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       note: 'Added directly by admin',
     });
     if (reqErr) { setError(reqErr.message); setSaving(false); return; }
-
-    const { error: orgErr } = await supabase.from('organizations').update({
-      is_moffu_business: true,
-      status: 'active',
-      category,
-      google_location_id: selectedLocation.id,
-    }).eq('id', selectedClient.org.id);
-    if (orgErr) { setError(orgErr.message); setSaving(false); return; }
 
     setSaving(false);
     onAdded();
