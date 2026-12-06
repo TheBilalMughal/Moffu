@@ -38,6 +38,19 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
   const [error, setError] = useState('');
   const clientSearchRef = useRef<HTMLDivElement>(null);
 
+  const [allClients, setAllClients] = useState<OrgOption[]>([]);
+
+  // Pre-load all active clients on mount
+  useEffect(() => {
+    supabase
+      .from('organizations')
+      .select('id, ref_id, name')
+      .eq('status', 'active')
+      .order('name')
+      .limit(500)
+      .then(({ data }) => setAllClients(data ?? []));
+  }, []);
+
   // Close dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -48,22 +61,19 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Debounced client search
+  // Filter clients from pre-loaded list
+  const filteredClients = clientQuery.trim()
+    ? allClients.filter(o =>
+        o.name.toLowerCase().includes(clientQuery.toLowerCase()) ||
+        (o.ref_id ?? '').includes(clientQuery),
+      )
+    : allClients;
+
+  // Keep clientResults in sync for display (no debounce needed — filtering is local)
   useEffect(() => {
-    if (!clientQuery.trim() || selectedClient) { setClientResults([]); return; }
-    const t = setTimeout(async () => {
-      const { data } = await supabase
-        .from('organizations')
-        .select('id, ref_id, name')
-        .ilike('name', `%${clientQuery.trim()}%`)
-        .eq('status', 'active')
-        .order('name')
-        .limit(8);
-      setClientResults(data ?? []);
-      setShowClientDrop(true);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [clientQuery, selectedClient]);
+    if (selectedClient) return;
+    setClientResults(filteredClients.slice(0, 20));
+  }, [filteredClients.length, clientQuery, selectedClient]);
 
   // When a client org is selected, fetch the owner user_id + email + their other businesses
   async function pickClient(org: OrgOption) {
@@ -189,25 +199,26 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
                 placeholder="Search client by name…"
                 value={clientQuery}
                 onChange={e => { setClientQuery(e.target.value); setShowClientDrop(true); }}
-                onFocus={() => clientResults.length > 0 && setShowClientDrop(true)}
+                onFocus={() => setShowClientDrop(true)}
                 className="w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8]"
                 autoFocus
               />
             )}
-            {showClientDrop && clientResults.length > 0 && !selectedClient && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-10 max-h-44 overflow-y-auto">
-                {clientResults.map(o => (
-                  <button key={o.id} onClick={() => pickClient(o)}
-                    className="w-full text-left px-3 py-2.5 hover:bg-[#F9FAFB] flex items-center gap-2">
-                    <span className="text-sm font-medium text-[#111827]">{o.name}</span>
-                    {o.ref_id && <span className="font-mono text-xs text-[#9CA3AF]">{formatId(o.ref_id)}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-            {showClientDrop && clientQuery.trim().length > 1 && clientResults.length === 0 && !selectedClient && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-10 px-3 py-3 text-sm text-[#9CA3AF]">
-                No clients found.
+            {showClientDrop && !selectedClient && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-10 max-h-52 overflow-y-auto">
+                {clientResults.length === 0 ? (
+                  <div className="px-3 py-3 text-sm text-[#9CA3AF]">
+                    {allClients.length === 0 ? 'Loading…' : 'No clients found.'}
+                  </div>
+                ) : (
+                  clientResults.map(o => (
+                    <button key={o.id} onClick={() => pickClient(o)}
+                      className="w-full text-left px-3 py-2.5 hover:bg-[#F9FAFB] flex items-center gap-3 border-b border-[#F3F4F6] last:border-0">
+                      <span className="font-mono text-xs text-[#9CA3AF] w-12 flex-shrink-0">({formatId(o.ref_id)})</span>
+                      <span className="text-sm font-medium text-[#111827]">{o.name}</span>
+                    </button>
+                  ))
+                )}
               </div>
             )}
           </div>
