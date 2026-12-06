@@ -360,6 +360,8 @@ interface BusinessEntry {
   org_id: string;
   ref_id: string | null;
   name: string;
+  client_name: string | null;
+  client_ref_id: string | null;
   owner_email: string | null;
   plan: string;
   location_name: string | null;
@@ -442,7 +444,19 @@ export function MoffuBusinessClientsPage() {
         .filter(Boolean) as string[],
     )];
 
-    const [plansRes, subsRes, emailRes, locRes] = await Promise.all([
+    // Fetch client org names: each business org's owner also owns a non-business org (the client)
+    const businessOrgIdSet = new Set(orgIds);
+    const { data: clientMemberRows } = ownerIds.length > 0
+      ? await supabase.from('org_members').select('user_id, org_id').in('user_id', ownerIds).eq('role', 'owner')
+      : { data: [] as { user_id: string; org_id: string }[] };
+
+    const clientOrgIds = [...new Set(
+      (clientMemberRows ?? [])
+        .map((m: { org_id: string }) => m.org_id)
+        .filter((id: string) => !businessOrgIdSet.has(id)),
+    )];
+
+    const [plansRes, subsRes, emailRes, locRes, clientOrgRes] = await Promise.all([
       supabase.from('plans').select('id, slug'),
       ownerIds.length > 0
         ? supabase.from('subscriptions').select('user_id, plan_id').in('user_id', ownerIds)
@@ -452,6 +466,9 @@ export function MoffuBusinessClientsPage() {
         : Promise.resolve({ data: [] }),
       locationIds.length > 0
         ? supabase.from('google_locations').select('id, display_name').in('id', locationIds)
+        : Promise.resolve({ data: [] }),
+      clientOrgIds.length > 0
+        ? supabase.from('organizations').select('id, ref_id, name').in('id', clientOrgIds).neq('is_moffu_business', true)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -468,6 +485,16 @@ export function MoffuBusinessClientsPage() {
     const locationNameById = new Map<string, string>(
       (locRes.data ?? []).map((l: { id: string; display_name: string }) => [l.id, l.display_name]),
     );
+    const clientOrgById = new Map<string, { name: string; ref_id: string | null }>(
+      (clientOrgRes.data ?? []).map((o: { id: string; ref_id: string | null; name: string }) => [o.id, { name: o.name, ref_id: o.ref_id }]),
+    );
+    // Map owner user_id → { client_name, client_ref_id } (take first match)
+    const clientByUser = new Map<string, { name: string; ref_id: string | null }>();
+    (clientMemberRows ?? []).forEach((m: { user_id: string; org_id: string }) => {
+      if (!clientByUser.has(m.user_id) && clientOrgById.has(m.org_id)) {
+        clientByUser.set(m.user_id, clientOrgById.get(m.org_id)!);
+      }
+    });
 
     const enriched: BusinessEntry[] = requestRows.map((r: {
       id: string; status: 'pending' | 'approved' | 'rejected'; submitted_at: string;
@@ -482,6 +509,8 @@ export function MoffuBusinessClientsPage() {
         org_id: r.org_id,
         ref_id: org?.ref_id ?? null,
         name: org?.name ?? 'Unknown',
+        client_name: ownerUserId ? (clientByUser.get(ownerUserId)?.name ?? null) : null,
+        client_ref_id: ownerUserId ? (clientByUser.get(ownerUserId)?.ref_id ?? null) : null,
         owner_email: ownerUserId ? (emailByUser.get(ownerUserId) ?? null) : null,
         plan,
         location_name: locId ? (locationNameById.get(locId) ?? null) : null,
@@ -566,7 +595,11 @@ export function MoffuBusinessClientsPage() {
   const filtered = entries.filter((e) => {
     if (search.trim() !== '') {
       const q = search.toLowerCase();
-      if (!e.name.toLowerCase().includes(q) && !(e.owner_email ?? '').toLowerCase().includes(q)) return false;
+      if (
+        !e.name.toLowerCase().includes(q) &&
+        !(e.client_name ?? '').toLowerCase().includes(q) &&
+        !(e.owner_email ?? '').toLowerCase().includes(q)
+      ) return false;
     }
     if (planFilter !== '' && e.plan !== planFilter) return false;
     if (statusFilter !== '' && e.request_status !== statusFilter) return false;
@@ -688,6 +721,7 @@ export function MoffuBusinessClientsPage() {
                 <tr>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">ID</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Business Name</th>
+                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Client</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Email</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Plan</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Location</th>
@@ -702,7 +736,7 @@ export function MoffuBusinessClientsPage() {
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <tr key={i}>
-                      {Array.from({ length: 10 }).map((_, j) => (
+                      {Array.from({ length: 11 }).map((_, j) => (
                         <td key={j} className="px-5 py-1.5">
                           <div className="h-3.5 bg-[#E5E7EB] rounded animate-pulse w-20" />
                         </td>
@@ -711,7 +745,7 @@ export function MoffuBusinessClientsPage() {
                   ))
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
+                    <td colSpan={11} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
                       {hasFilters ? 'No clients match your filters.' : 'No business join requests yet.'}
                     </td>
                   </tr>
@@ -722,15 +756,20 @@ export function MoffuBusinessClientsPage() {
                         <span className="font-mono text-xs text-[#6B7280]">{formatId(e.ref_id)}</span>
                       </td>
                       <td className="px-5 py-1.5">
-                        {e.ref_id != null ? (
+                        <span className="font-medium text-[#111827]">{e.name}</span>
+                      </td>
+                      <td className="px-5 py-1.5">
+                        {e.client_name != null && e.client_ref_id != null ? (
                           <Link
-                            to={`/clients/${refToSlug(e.ref_id)}`}
-                            className="font-medium text-[#111827] hover:text-[#6C55E8] hover:underline"
+                            to={`/clients/${refToSlug(e.client_ref_id)}`}
+                            className="text-sm text-[#374151] hover:text-[#6C55E8] hover:underline"
                           >
-                            {e.name}
+                            {e.client_name}
                           </Link>
+                        ) : e.client_name != null ? (
+                          <span className="text-sm text-[#374151]">{e.client_name}</span>
                         ) : (
-                          <p className="font-medium text-[#111827]">{e.name}</p>
+                          <span className="text-sm text-[#9CA3AF]">—</span>
                         )}
                       </td>
                       <td className="px-5 py-1.5 text-[#374151] text-xs">{e.owner_email ?? '—'}</td>
