@@ -139,7 +139,7 @@ const BANNERS = [
   },
 ];
 
-function PromoBanner() {
+function PromoBanner({ onColorChange }: { onColorChange: (color: string) => void }) {
   const scrollRef = useRef<ScrollView>(null);
   const [active, setActive] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -148,13 +148,16 @@ function PromoBanner() {
   const goTo = (idx: number) => {
     scrollRef.current?.scrollTo({ x: idx * BANNER_W, animated: true });
     setActive(idx);
+    onColorChange(BANNERS[idx].bg);
   };
 
   useEffect(() => {
+    onColorChange(BANNERS[0].bg);
     timerRef.current = setInterval(() => {
       setActive(prev => {
         const next = (prev + 1) % BANNERS.length;
         scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
+        onColorChange(BANNERS[next].bg);
         return next;
       });
     }, 3500);
@@ -164,11 +167,13 @@ function PromoBanner() {
   const onScrollEnd = (e: any) => {
     const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_W);
     setActive(idx);
+    onColorChange(BANNERS[idx].bg);
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setActive(prev => {
         const next = (prev + 1) % BANNERS.length;
         scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
+        onColorChange(BANNERS[next].bg);
         return next;
       });
     }, 3500);
@@ -191,11 +196,7 @@ function PromoBanner() {
           <TouchableOpacity
             key={b.id}
             activeOpacity={0.95}
-            style={[
-              bannerStyles.card,
-              { width: BANNER_W, backgroundColor: b.bg },
-              i < BANNERS.length - 1 && { marginRight: 0 },
-            ]}
+            style={[bannerStyles.card, { width: BANNER_W }]}
           >
             {/* Tag pill */}
             <View style={[bannerStyles.tag, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
@@ -285,6 +286,7 @@ export default function DiscoverPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [firstName, setFirstName] = useState<string>('');
+  const [topBg, setTopBg] = useState(BANNERS[0].bg);
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -373,8 +375,8 @@ export default function DiscoverPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      {/* ── Sticky purple header: extends behind status bar ── */}
-      <View style={[styles.stickyTop, { paddingTop: insets.top }]}>
+      {/* ── Sticky header: color changes with active banner ── */}
+      <View style={[styles.stickyTop, { paddingTop: insets.top, backgroundColor: topBg }]}>
         <View style={styles.header}>
           <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
             {greeting}{firstName ? ` ${firstName}` : ''}
@@ -409,10 +411,10 @@ export default function DiscoverPage() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* ── Promo banner on purple (scrolls away) — visually continues sticky header ── */}
+        {/* ── Promo banner (scrolls away) — bg matches sticky header color ── */}
         {!search && (
-          <View style={styles.bannerSection}>
-            <PromoBanner />
+          <View style={[styles.bannerSection, { backgroundColor: topBg }]}>
+            <PromoBanner onColorChange={setTopBg} />
           </View>
         )}
 
@@ -514,7 +516,7 @@ export default function DiscoverPage() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  stickyTop: { zIndex: 10, backgroundColor: '#6C55E8' },
+  stickyTop: { zIndex: 10 },
   bannerSection: { paddingBottom: 16 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
