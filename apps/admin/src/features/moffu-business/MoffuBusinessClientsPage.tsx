@@ -11,6 +11,7 @@ interface OrgOption {
   id: string;
   ref_id: string | null;
   name: string;
+  is_moffu_business?: boolean;
 }
 
 interface SelectedClient {
@@ -47,7 +48,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       .select('id, ref_id, name')
       .eq('status', 'active')
       .order('name')
-      .limit(500)
+      .limit(1000)
       .then(({ data }) => setAllClients(data ?? []));
   }, []);
 
@@ -61,18 +62,22 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Filter clients from pre-loaded list
+  // Filter clients from pre-loaded list — name OR formatted/raw ID
   const filteredClients = clientQuery.trim()
-    ? allClients.filter(o =>
-        o.name.toLowerCase().includes(clientQuery.toLowerCase()) ||
-        (o.ref_id ?? '').includes(clientQuery),
-      )
+    ? allClients.filter(o => {
+        const q = clientQuery.toLowerCase();
+        return (
+          o.name.toLowerCase().includes(q) ||
+          (o.ref_id ?? '').toLowerCase().includes(q) ||
+          formatId(o.ref_id).includes(q)
+        );
+      })
     : allClients;
 
-  // Keep clientResults in sync for display (no debounce needed — filtering is local)
+  // Keep clientResults in sync — no cap when searching, first 100 when idle
   useEffect(() => {
     if (selectedClient) return;
-    setClientResults(filteredClients.slice(0, 20));
+    setClientResults(clientQuery.trim() ? filteredClients : filteredClients.slice(0, 100));
   }, [filteredClients.length, clientQuery, selectedClient]);
 
   // When a client org is selected, fetch the owner user_id + email + their other businesses
@@ -113,14 +118,19 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       if (orgIds.length > 0) {
         const { data: bizRows } = await supabase
           .from('organizations')
-          .select('id, ref_id, name')
+          .select('id, ref_id, name, is_moffu_business')
           .in('id', orgIds)
-          .neq('is_moffu_business', true)
           .order('name');
 
-        const bizList: OrgOption[] = bizRows ?? [];
+        const bizList: OrgOption[] = (bizRows ?? []).map((b: { id: string; ref_id: string | null; name: string; is_moffu_business: boolean | null }) => ({
+          id: b.id,
+          ref_id: b.ref_id,
+          name: b.name,
+          is_moffu_business: b.is_moffu_business === true,
+        }));
         setClientBusinesses(bizList);
-        if (bizList.length === 1) setSelectedBusiness(bizList[0] ?? null);
+        const eligible = bizList.filter(b => !b.is_moffu_business);
+        if (eligible.length === 1) setSelectedBusiness(eligible[0] ?? null);
       }
     }
 
@@ -196,7 +206,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
             ) : (
               <input
                 type="text"
-                placeholder="Search client by name…"
+                placeholder="Search by name or ID…"
                 value={clientQuery}
                 onChange={e => { setClientQuery(e.target.value); setShowClientDrop(true); }}
                 onFocus={() => setShowClientDrop(true)}
@@ -233,17 +243,40 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
           {loadingBiz ? (
             <div className="border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#9CA3AF]">Loading businesses…</div>
           ) : clientBusinesses.length === 0 && selectedClient ? (
-            <div className="border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#9CA3AF]">
-              No eligible businesses. All businesses are already on Moffu Business.
-            </div>
+            <div className="border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#9CA3AF]">No businesses found for this client.</div>
           ) : (
-            <Dropdown
-              fullWidth
-              placeholder="Select business…"
-              value={selectedBusiness?.id ?? ''}
-              onChange={v => { const biz = clientBusinesses.find(b => b.id === v); setSelectedBusiness(biz ?? null); }}
-              options={clientBusinesses.map(b => ({ value: b.id, label: b.name }))}
-            />
+            <div className="border border-[#E5E7EB] rounded-xl max-h-44 overflow-y-auto">
+              {clientBusinesses.map((b, idx) => {
+                const alreadyAdded = b.is_moffu_business === true;
+                const isSelected = selectedBusiness?.id === b.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => !alreadyAdded && setSelectedBusiness(b)}
+                    disabled={alreadyAdded}
+                    className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-3
+                      border-b border-[#F3F4F6] last:border-0
+                      ${alreadyAdded ? 'opacity-60 cursor-default' : isSelected ? 'bg-[#F3F0FE]' : 'hover:bg-[#F9FAFB]'}
+                      ${idx === 0 ? 'rounded-t-xl' : ''} ${idx === clientBusinesses.length - 1 ? 'rounded-b-xl' : ''}`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isSelected && !alreadyAdded && (
+                        <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                        </svg>
+                      )}
+                      <span className={`text-sm font-medium truncate ${isSelected && !alreadyAdded ? 'text-[#6C55E8]' : 'text-[#111827]'}`}>{b.name}</span>
+                    </div>
+                    {alreadyAdded && (
+                      <span className="flex-shrink-0 text-[10px] font-semibold text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded-lg">
+                        Already Added
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
 
@@ -270,7 +303,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
             Cancel
           </button>
           <button onClick={handleAdd}
-            disabled={!selectedBusiness || !category || saving}
+            disabled={!selectedBusiness || selectedBusiness.is_moffu_business === true || !category || saving}
             className="px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] rounded-lg hover:bg-[#5A42D1] disabled:opacity-50 transition-colors">
             {saving ? 'Adding…' : 'Add to Moffu Business'}
           </button>
