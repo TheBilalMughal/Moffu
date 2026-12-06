@@ -1,9 +1,181 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { Dropdown } from '@/components/Dropdown';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { formatDate, formatId, refToSlug } from '@/lib/format';
+
+const CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops', 'Health', 'Travel'];
+
+interface OrgSearchResult {
+  id: string;
+  ref_id: string | null;
+  name: string;
+}
+
+function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+  const [orgQuery, setOrgQuery] = useState('');
+  const [orgResults, setOrgResults] = useState<OrgSearchResult[]>([]);
+  const [selectedOrg, setSelectedOrg] = useState<OrgSearchResult | null>(null);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [category, setCategory] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  useEffect(() => {
+    if (!orgQuery.trim() || selectedOrg) { setOrgResults([]); return; }
+    const timer = setTimeout(async () => {
+      const { data } = await supabase
+        .from('organizations')
+        .select('id, ref_id, name')
+        .ilike('name', `%${orgQuery.trim()}%`)
+        .neq('is_moffu_business', true)
+        .eq('status', 'active')
+        .order('name')
+        .limit(8);
+      setOrgResults(data ?? []);
+      setShowDropdown(true);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [orgQuery, selectedOrg]);
+
+  async function handleAdd() {
+    if (!selectedOrg || !category) return;
+    setSaving(true);
+    setError('');
+    const { data: { user } } = await supabase.auth.getUser();
+    const now = new Date().toISOString();
+
+    const { error: reqErr } = await supabase.from('business_join_requests').insert({
+      org_id: selectedOrg.id,
+      member_id: user?.id ?? null,
+      status: 'approved',
+      submitted_at: now,
+      reviewed_at: now,
+      reviewed_by: user?.id ?? null,
+      category,
+      note: 'Added directly by admin',
+    });
+
+    if (reqErr) { setError(reqErr.message); setSaving(false); return; }
+
+    const { error: orgErr } = await supabase.from('organizations').update({
+      is_moffu_business: true,
+      status: 'active',
+      category,
+    }).eq('id', selectedOrg.id);
+
+    if (orgErr) { setError(orgErr.message); setSaving(false); return; }
+
+    setSaving(false);
+    onAdded();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6" onClick={e => e.stopPropagation()}>
+        <h2 className="text-base font-semibold text-[#111827] mb-1">Add Client to Moffu Business</h2>
+        <p className="text-sm text-[#6B7280] mb-5">Search for an existing active client and assign them as a Moffu Business.</p>
+
+        {/* Org search */}
+        <div className="mb-4">
+          <label className="block text-xs font-medium text-[#374151] mb-1.5">Client</label>
+          <div className="relative" ref={searchRef}>
+            {selectedOrg ? (
+              <div className="flex items-center justify-between w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 bg-[#F9FAFB]">
+                <div>
+                  <span className="text-sm font-medium text-[#111827]">{selectedOrg.name}</span>
+                  {selectedOrg.ref_id && (
+                    <span className="ml-2 font-mono text-xs text-[#9CA3AF]">{formatId(selectedOrg.ref_id)}</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => { setSelectedOrg(null); setOrgQuery(''); }}
+                  className="text-[#9CA3AF] hover:text-[#374151] ml-2"
+                  aria-label="Clear selection"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            ) : (
+              <input
+                type="text"
+                placeholder="Search by business name…"
+                value={orgQuery}
+                onChange={e => { setOrgQuery(e.target.value); setShowDropdown(true); }}
+                onFocus={() => orgResults.length > 0 && setShowDropdown(true)}
+                className="w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8]"
+                autoFocus
+              />
+            )}
+            {showDropdown && orgResults.length > 0 && !selectedOrg && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-10 max-h-48 overflow-y-auto">
+                {orgResults.map(o => (
+                  <button
+                    key={o.id}
+                    className="w-full text-left px-3 py-2.5 text-sm hover:bg-[#F9FAFB] flex items-center gap-2"
+                    onClick={() => { setSelectedOrg(o); setOrgQuery(o.name); setShowDropdown(false); }}
+                  >
+                    <span className="font-medium text-[#111827]">{o.name}</span>
+                    {o.ref_id && <span className="font-mono text-xs text-[#9CA3AF]">{formatId(o.ref_id)}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+            {showDropdown && orgQuery.trim().length > 1 && orgResults.length === 0 && !selectedOrg && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-10 px-3 py-3 text-sm text-[#9CA3AF]">
+                No active clients found.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Category */}
+        <div className="mb-5">
+          <label className="block text-xs font-medium text-[#374151] mb-1.5">Category</label>
+          <Dropdown
+            fullWidth
+            placeholder="Select category…"
+            value={category}
+            onChange={setCategory}
+            options={CATEGORIES.map(c => ({ value: c, label: c }))}
+          />
+        </div>
+
+        {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
+
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium text-[#374151] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleAdd}
+            disabled={!selectedOrg || !category || saving}
+            className="px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] rounded-lg hover:bg-[#5A42D1] disabled:opacity-50 transition-colors"
+          >
+            {saving ? 'Adding…' : 'Add to Moffu Business'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface BusinessEntry {
   request_id: string;
@@ -43,6 +215,7 @@ export function MoffuBusinessClientsPage() {
   const [acting, setActing] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<BusinessEntry | null>(null);
   const [rejectNote, setRejectNote] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
 
   useEffect(() => { load(); }, []);
 
@@ -229,9 +402,20 @@ export function MoffuBusinessClientsPage() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex-shrink-0 px-8 pt-6 pb-4">
-        <h1 className="text-2xl font-bold text-[#111827]">Business Clients</h1>
-        <p className="text-sm text-[#6B7280] mt-0.5">{entries.length} request{entries.length !== 1 ? 's' : ''}.</p>
+      <div className="flex-shrink-0 px-8 pt-6 pb-4 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#111827]">Business Clients</h1>
+          <p className="text-sm text-[#6B7280] mt-0.5">{entries.length} request{entries.length !== 1 ? 's' : ''}.</p>
+        </div>
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="flex-shrink-0 flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] rounded-lg hover:bg-[#5A42D1] transition-colors"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          Add Client
+        </button>
       </div>
 
       {/* Filter bar */}
@@ -425,6 +609,14 @@ export function MoffuBusinessClientsPage() {
           </div>
         </div>
       </div>
+
+      {/* Add Client modal */}
+      {showAddModal && (
+        <AddClientModal
+          onClose={() => setShowAddModal(false)}
+          onAdded={() => { setShowAddModal(false); load(); }}
+        />
+      )}
 
       {/* Reject modal */}
       {rejectTarget && (
