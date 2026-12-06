@@ -61,6 +61,7 @@ export function ClientsPage() {
     const { data: orgRows, error: orgErr } = await supabase
       .from('organizations')
       .select('id, ref_id, name, created_at, status')
+      .neq('is_moffu_business', true)
       .order('created_at', { ascending: false });
 
     if (orgErr || !orgRows || orgRows.length === 0) {
