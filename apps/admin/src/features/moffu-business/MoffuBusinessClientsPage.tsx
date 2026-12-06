@@ -174,6 +174,12 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       .slice(0, 50);
     const slug = `${baseSlug}-${Date.now().toString(36).slice(-5)}`;
 
+    const { data: locRow } = await supabase
+      .from('google_locations')
+      .select('display_name, address')
+      .eq('id', selectedLocation.id)
+      .maybeSingle();
+
     const { data: newOrg, error: orgCreateErr } = await supabase
       .from('organizations')
       .insert({
@@ -183,6 +189,8 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         is_moffu_business: true,
         google_location_id: selectedLocation.id,
         category,
+        gbp_name: locRow?.display_name ?? selectedLocation.display_name,
+        gbp_address: locRow?.address ?? null,
       })
       .select('id')
       .single();
@@ -567,7 +575,7 @@ export function MoffuBusinessClientsPage() {
       .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: user?.id ?? null, note: 'Access revoked by admin' })
       .eq('id', entry.request_id);
 
-    await supabase.from('organizations').update({ status: 'inactive', is_moffu_business: false }).eq('id', entry.org_id);
+    await supabase.from('organizations').update({ status: 'suspended', is_moffu_business: false }).eq('id', entry.org_id);
     setActing(null);
     setRevokeTarget(null);
     await load();
