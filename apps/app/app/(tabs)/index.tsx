@@ -143,35 +143,39 @@ function PromoBanner({ scrollX }: { scrollX: Animated.Value }) {
   const scrollRef = useRef<any>(null);
   const [active, setActive] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const BANNER_W = SCREEN_W;
+  const mountedRef = useRef(false);
+
+  const startTimer = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      if (!mountedRef.current) return;
+      setActive(prev => {
+        const next = (prev + 1) % BANNERS.length;
+        scrollRef.current?.scrollTo({ x: next * SCREEN_W, animated: true });
+        return next;
+      });
+    }, 3500);
+  };
 
   const goTo = (idx: number) => {
-    scrollRef.current?.scrollTo({ x: idx * BANNER_W, animated: true });
+    scrollRef.current?.scrollTo({ x: idx * SCREEN_W, animated: true });
     setActive(idx);
   };
 
   useEffect(() => {
-    timerRef.current = setInterval(() => {
-      setActive(prev => {
-        const next = (prev + 1) % BANNERS.length;
-        scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
-        return next;
-      });
-    }, 3500);
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [BANNER_W]);
+    mountedRef.current = true;
+    startTimer();
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const onScrollEnd = (e: any) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_W);
+    if (!mountedRef.current) return;
+    const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
     setActive(idx);
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      setActive(prev => {
-        const next = (prev + 1) % BANNERS.length;
-        scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
-        return next;
-      });
-    }, 3500);
+    startTimer();
   };
 
   return (
@@ -180,7 +184,7 @@ function PromoBanner({ scrollX }: { scrollX: Animated.Value }) {
         ref={scrollRef}
         horizontal
         pagingEnabled={false}
-        snapToInterval={BANNER_W}
+        snapToInterval={SCREEN_W}
         decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
@@ -195,7 +199,7 @@ function PromoBanner({ scrollX }: { scrollX: Animated.Value }) {
           <TouchableOpacity
             key={b.id}
             activeOpacity={0.95}
-            style={[bannerStyles.card, { width: BANNER_W }]}
+            style={[bannerStyles.card, { width: SCREEN_W }]}
           >
             {/* Tag pill */}
             <View style={[bannerStyles.tag, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
