@@ -384,8 +384,9 @@ export default function DiscoverPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      {/* ── Sticky header: color interpolates with banner scroll ── */}
-      <Animated.View style={[styles.stickyTop, { paddingTop: insets.top, backgroundColor: topBgColor }]}>
+      {/* ── ONE unified sticky top section: greeting + banner + search ── */}
+      <Animated.View style={[styles.topSection, { paddingTop: insets.top, backgroundColor: topBgColor }]}>
+        {/* Greeting */}
         <View style={styles.header}>
           <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
             {greeting}{firstName ? ` ${firstName}` : ''}
@@ -395,7 +396,10 @@ export default function DiscoverPage() {
           </Text>
         </View>
 
-        {/* Search — design unchanged, floats on purple */}
+        {/* Banner carousel — inside the top section */}
+        {!search && <PromoBanner scrollX={bannerScrollX} />}
+
+        {/* Search bar — at the bottom of the top section */}
         <View style={styles.searchWrap}>
           <View style={[
             styles.searchBar,
@@ -420,14 +424,7 @@ export default function DiscoverPage() {
       </Animated.View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* ── Promo banner (scrolls away) — bg interpolates with scroll ── */}
-        {!search && (
-          <Animated.View style={[styles.bannerSection, { backgroundColor: topBgColor }]}>
-            <PromoBanner scrollX={bannerScrollX} />
-          </Animated.View>
-        )}
-
-        {/* Category Cards */}
+        {/* ── Category Cards — now part of the scrollable page ── */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -525,13 +522,12 @@ export default function DiscoverPage() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  stickyTop: { zIndex: 10 },
-  bannerSection: { paddingBottom: 16 },
+  topSection: { zIndex: 10 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
 
-  searchWrap: { paddingHorizontal: 20, marginBottom: 16 },
+  searchWrap: { paddingHorizontal: 20, marginTop: 12, marginBottom: 16 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 16, paddingVertical: 14,
