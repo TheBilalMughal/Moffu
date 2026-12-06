@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
 
   stickyTop: { zIndex: 10, backgroundColor: '#6C55E8' },
-  bannerSection: { backgroundColor: '#6C55E8', paddingBottom: 16 },
+  bannerSection: { paddingBottom: 16 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
