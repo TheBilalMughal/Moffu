@@ -432,7 +432,7 @@ export function ClientsPage() {
                         </td>
                         <td className="px-5 py-1.5">
                           {c.ref_id != null ? (
-                            <Link to={`/clients/${refToSlug(c.ref_id)}`} className="font-medium text-[#111827] hover:text-[#6C55E8] hover:underline">
+                            <Link to={`/clients/${formatId(c.ref_id)}`} className="font-medium text-[#111827] hover:text-[#6C55E8] hover:underline">
                               {c.name}
                             </Link>
                           ) : (
@@ -501,7 +501,7 @@ export function ClientsPage() {
                         <td className="px-5 py-1.5 text-right">
                           <div className="flex items-center justify-end gap-3">
                             {c.ref_id != null ? (
-                              <Link to={`/clients/${refToSlug(c.ref_id)}`} className="text-xs font-medium text-[#6C55E8] hover:underline">View</Link>
+                              <Link to={`/clients/${formatId(c.ref_id)}`} className="text-xs font-medium text-[#6C55E8] hover:underline">View</Link>
                             ) : (
                               <span className="text-xs text-[#9CA3AF]">View</span>
                             )}
