@@ -118,27 +118,24 @@ const BANNERS = [
     tag: 'Loyalty',
     title: 'Earn points\nat every visit',
     sub: 'Scan at checkout to collect rewards',
-    bg: ['#6C55E8', '#9B8AF4'],
+    bg: '#92400E',
     icon: '⭐',
-    accent: '#A78BFA',
   },
   {
     id: '2',
     tag: 'New',
     title: 'Fresh businesses\njoining weekly',
     sub: 'Discover new spots in your city',
-    bg: ['#1E3A5F', '#2563EB'],
+    bg: '#1E3A5F',
     icon: '🏪',
-    accent: '#60A5FA',
   },
   {
     id: '3',
     tag: 'Business',
     title: 'Grow with\nMoffu Business',
     sub: 'Get listed and reach more customers',
-    bg: ['#064E3B', '#059669'],
+    bg: '#064E3B',
     icon: '📈',
-    accent: '#34D399',
   },
 ];
 
@@ -196,7 +193,7 @@ function PromoBanner() {
             activeOpacity={0.95}
             style={[
               bannerStyles.card,
-              { width: BANNER_W, backgroundColor: b.bg[0] },
+              { width: BANNER_W, backgroundColor: b.bg },
               i < BANNERS.length - 1 && { marginRight: 0 },
             ]}
           >
@@ -272,8 +269,8 @@ const bannerStyles = StyleSheet.create({
   iconText: { fontSize: 26 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
   dot: { height: 6, borderRadius: 3 },
-  dotActive: { width: 20, backgroundColor: '#6C55E8' },
-  dotInactive: { width: 6, backgroundColor: '#D1D5DB' },
+  dotActive: { width: 20, backgroundColor: '#fff' },
+  dotInactive: { width: 6, backgroundColor: 'rgba(255,255,255,0.4)' },
 });
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
@@ -375,19 +372,19 @@ export default function DiscoverPage() {
   const showStrips = !search && !loading && businesses.length > 0;
 
   return (
-    <View style={[styles.root, { backgroundColor: bg, paddingTop: insets.top }]}>
-      {/* ── Sticky top: header + search ── */}
-      <View style={[styles.stickyTop, { backgroundColor: bg }]}>
+    <View style={[styles.root, { backgroundColor: bg }]}>
+      {/* ── Sticky purple header: extends behind status bar ── */}
+      <View style={[styles.stickyTop, { paddingTop: insets.top }]}>
         <View style={styles.header}>
-          <Text style={[styles.headerGreeting, { color: isDark ? '#A78BFA' : '#7C5CFA' }]}>
+          <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
             {greeting}{firstName ? ` ${firstName}` : ''}
           </Text>
-          <Text style={[styles.headerTitle, { color: isDark ? '#fff' : '#111827' }]}>
+          <Text style={[styles.headerTitle, { color: '#fff' }]}>
             {vibe}
           </Text>
         </View>
 
-        {/* Search — design unchanged, now sticky */}
+        {/* Search — design unchanged, floats on purple */}
         <View style={styles.searchWrap}>
           <View style={[
             styles.searchBar,
@@ -412,8 +409,12 @@ export default function DiscoverPage() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* ── Promo banner (scrolls away) ── */}
-        {!search && <PromoBanner />}
+        {/* ── Promo banner on purple (scrolls away) — visually continues sticky header ── */}
+        {!search && (
+          <View style={styles.bannerSection}>
+            <PromoBanner />
+          </View>
+        )}
 
         {/* Category Cards */}
         <ScrollView
@@ -513,7 +514,8 @@ export default function DiscoverPage() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  stickyTop: { zIndex: 10 },
+  stickyTop: { zIndex: 10, backgroundColor: '#6C55E8' },
+  bannerSection: { backgroundColor: '#6C55E8', paddingBottom: 16 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
