@@ -143,7 +143,7 @@ function PromoBanner() {
   const scrollRef = useRef<ScrollView>(null);
   const [active, setActive] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const BANNER_W = SCREEN_W - 40; // 20px padding each side
+  const BANNER_W = SCREEN_W;
 
   const goTo = (idx: number) => {
     scrollRef.current?.scrollTo({ x: idx * BANNER_W, animated: true });
@@ -234,10 +234,10 @@ function PromoBanner() {
 }
 
 const bannerStyles = StyleSheet.create({
-  wrap: { paddingHorizontal: 20, marginBottom: 4 },
+  wrap: { marginBottom: 4 },
   card: {
     height: 140,
-    borderRadius: 20,
+    borderRadius: 0,
     padding: 20,
     overflow: 'hidden',
     justifyContent: 'flex-end',
