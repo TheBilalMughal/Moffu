@@ -567,7 +567,7 @@ export function MoffuBusinessClientsPage() {
       .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: user?.id ?? null, note: 'Access revoked by admin' })
       .eq('id', entry.request_id);
 
-    await supabase.from('organizations').update({ status: 'inactive' }).eq('id', entry.org_id);
+    await supabase.from('organizations').update({ status: 'inactive', is_moffu_business: false }).eq('id', entry.org_id);
     setActing(null);
     setRevokeTarget(null);
     await load();
