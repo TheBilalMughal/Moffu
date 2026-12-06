@@ -11,7 +11,13 @@ interface OrgOption {
   id: string;
   ref_id: string | null;
   name: string;
-  is_moffu_business?: boolean;
+}
+
+interface GBPLocation {
+  id: string;
+  display_name: string;
+  address: string | null;
+  alreadyAdded: boolean;
 }
 
 interface SelectedClient {
@@ -27,10 +33,10 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
   const [showClientDrop, setShowClientDrop] = useState(false);
   const [selectedClient, setSelectedClient] = useState<SelectedClient | null>(null);
 
-  // Step 2 — business list for that client
-  const [clientBusinesses, setClientBusinesses] = useState<OrgOption[]>([]);
-  const [loadingBiz, setLoadingBiz] = useState(false);
-  const [selectedBusiness, setSelectedBusiness] = useState<OrgOption | null>(null);
+  // Step 2 — GBP locations for that client's owner
+  const [gbpLocations, setGbpLocations] = useState<GBPLocation[]>([]);
+  const [loadingLoc, setLoadingLoc] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState<GBPLocation | null>(null);
 
   // Step 3 — category
   const [category, setCategory] = useState('');
@@ -80,17 +86,17 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
     setClientResults(clientQuery.trim() ? filteredClients : filteredClients.slice(0, 100));
   }, [filteredClients.length, clientQuery, selectedClient]);
 
-  // When a client org is selected, fetch the owner user_id + email + their other businesses
+  // When a client org is selected, fetch owner + their GBP locations
   async function pickClient(org: OrgOption) {
     setShowClientDrop(false);
-    setSelectedBusiness(null);
-    setClientBusinesses([]);
-    setLoadingBiz(true);
+    setSelectedLocation(null);
+    setGbpLocations([]);
+    setLoadingLoc(true);
 
     // Get owner user_id for this org
     const { data: memberRows } = await supabase
       .from('org_members')
-      .select('user_id, role')
+      .select('user_id')
       .eq('org_id', org.id)
       .eq('role', 'owner')
       .limit(1);
@@ -105,62 +111,69 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
     setSelectedClient({ org, ownerUserId: ownerUserId ?? '', ownerEmail });
 
-    // Fetch all orgs owned by same user, not already Moffu Business
+    // Fetch GBP locations for this owner user
     if (ownerUserId) {
-      const { data: ownerMemberships } = await supabase
-        .from('org_members')
-        .select('org_id')
+      const { data: locRows } = await supabase
+        .from('google_locations')
+        .select('id, display_name, address')
         .eq('user_id', ownerUserId)
-        .eq('role', 'owner');
+        .order('display_name');
 
-      const orgIds = (ownerMemberships ?? []).map((m: { org_id: string }) => m.org_id);
+      const locList = locRows ?? [];
 
-      if (orgIds.length > 0) {
-        const { data: bizRows } = await supabase
+      // Check which location IDs are already in an approved Moffu Business org
+      if (locList.length > 0) {
+        const locIds = locList.map((l: { id: string }) => l.id);
+        const { data: addedOrgs } = await supabase
           .from('organizations')
-          .select('id, ref_id, name, is_moffu_business')
-          .in('id', orgIds)
-          .order('name');
+          .select('google_location_id')
+          .in('google_location_id', locIds)
+          .eq('is_moffu_business', true);
 
-        const bizList: OrgOption[] = (bizRows ?? []).map((b: { id: string; ref_id: string | null; name: string; is_moffu_business: boolean | null }) => ({
-          id: b.id,
-          ref_id: b.ref_id,
-          name: b.name,
-          is_moffu_business: b.is_moffu_business === true,
+        const addedLocIds = new Set((addedOrgs ?? []).map((o: { google_location_id: string }) => o.google_location_id));
+
+        const locations: GBPLocation[] = locList.map((l: { id: string; display_name: string; address: string | null }) => ({
+          id: l.id,
+          display_name: l.display_name,
+          address: l.address,
+          alreadyAdded: addedLocIds.has(l.id),
         }));
-        setClientBusinesses(bizList);
-        const eligible = bizList.filter(b => !b.is_moffu_business);
-        if (eligible.length === 1) setSelectedBusiness(eligible[0] ?? null);
+
+        setGbpLocations(locations);
+        // Auto-select if only 1 eligible location
+        const eligible = locations.filter(l => !l.alreadyAdded);
+        if (eligible.length === 1) setSelectedLocation(eligible[0] ?? null);
       }
     }
 
-    setLoadingBiz(false);
+    setLoadingLoc(false);
   }
 
   function clearClient() {
     setSelectedClient(null);
     setClientQuery('');
-    setClientBusinesses([]);
-    setSelectedBusiness(null);
+    setGbpLocations([]);
+    setSelectedLocation(null);
     setCategory('');
     setError('');
   }
 
   async function handleAdd() {
-    if (!selectedBusiness || !category) return;
+    if (!selectedClient || !selectedLocation || !category) return;
     setSaving(true);
     setError('');
     const { data: { user } } = await supabase.auth.getUser();
     const now = new Date().toISOString();
 
     const { error: reqErr } = await supabase.from('business_join_requests').insert({
-      org_id: selectedBusiness.id,
+      org_id: selectedClient.org.id,
       member_id: user?.id ?? null,
       status: 'approved',
       submitted_at: now,
       reviewed_at: now,
       reviewed_by: user?.id ?? null,
       category,
+      google_location_id: selectedLocation.id,
       note: 'Added directly by admin',
     });
     if (reqErr) { setError(reqErr.message); setSaving(false); return; }
@@ -169,7 +182,8 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       is_moffu_business: true,
       status: 'active',
       category,
-    }).eq('id', selectedBusiness.id);
+      google_location_id: selectedLocation.id,
+    }).eq('id', selectedClient.org.id);
     if (orgErr) { setError(orgErr.message); setSaving(false); return; }
 
     setSaving(false);
@@ -234,41 +248,47 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
           </div>
         </div>
 
-        {/* ── Step 2: Select Business ── */}
+        {/* ── Step 2: Select Location ── */}
         <div className={`mb-4 transition-opacity ${selectedClient ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           <label className="block text-xs font-medium text-[#374151] mb-1.5">
             <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#6C55E8] text-white text-[10px] font-bold mr-1.5">2</span>
-            Business
+            Location
           </label>
-          {loadingBiz ? (
-            <div className="border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#9CA3AF]">Loading businesses…</div>
-          ) : clientBusinesses.length === 0 && selectedClient ? (
-            <div className="border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#9CA3AF]">No businesses found for this client.</div>
+          {loadingLoc ? (
+            <div className="border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#9CA3AF]">Loading locations…</div>
+          ) : gbpLocations.length === 0 && selectedClient ? (
+            <div className="border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#9CA3AF]">No Google Business locations found for this client.</div>
           ) : (
-            <div className="border border-[#E5E7EB] rounded-xl max-h-44 overflow-y-auto">
-              {clientBusinesses.map((b, idx) => {
-                const alreadyAdded = b.is_moffu_business === true;
-                const isSelected = selectedBusiness?.id === b.id;
+            <div className="border border-[#E5E7EB] rounded-xl max-h-48 overflow-y-auto">
+              {gbpLocations.map((loc, idx) => {
+                const isSelected = selectedLocation?.id === loc.id;
                 return (
                   <button
-                    key={b.id}
+                    key={loc.id}
                     type="button"
-                    onClick={() => !alreadyAdded && setSelectedBusiness(b)}
-                    disabled={alreadyAdded}
+                    onClick={() => !loc.alreadyAdded && setSelectedLocation(loc)}
+                    disabled={loc.alreadyAdded}
                     className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-3
                       border-b border-[#F3F4F6] last:border-0
-                      ${alreadyAdded ? 'opacity-60 cursor-default' : isSelected ? 'bg-[#F3F0FE]' : 'hover:bg-[#F9FAFB]'}
-                      ${idx === 0 ? 'rounded-t-xl' : ''} ${idx === clientBusinesses.length - 1 ? 'rounded-b-xl' : ''}`}
+                      ${loc.alreadyAdded ? 'opacity-60 cursor-default' : isSelected ? 'bg-[#F3F0FE]' : 'hover:bg-[#F9FAFB]'}
+                      ${idx === 0 ? 'rounded-t-xl' : ''} ${idx === gbpLocations.length - 1 ? 'rounded-b-xl' : ''}`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      {isSelected && !alreadyAdded && (
+                      {isSelected && !loc.alreadyAdded && (
                         <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                         </svg>
                       )}
-                      <span className={`text-sm font-medium truncate ${isSelected && !alreadyAdded ? 'text-[#6C55E8]' : 'text-[#111827]'}`}>{b.name}</span>
+                      <div className="min-w-0">
+                        <span className={`text-sm font-medium block truncate ${isSelected && !loc.alreadyAdded ? 'text-[#6C55E8]' : 'text-[#111827]'}`}>
+                          {loc.display_name}
+                        </span>
+                        {loc.address && (
+                          <span className="text-xs text-[#9CA3AF] block truncate">{loc.address}</span>
+                        )}
+                      </div>
                     </div>
-                    {alreadyAdded && (
+                    {loc.alreadyAdded && (
                       <span className="flex-shrink-0 text-[10px] font-semibold text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded-lg">
                         Already Added
                       </span>
@@ -281,7 +301,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         </div>
 
         {/* ── Step 3: Category ── */}
-        <div className={`mb-5 transition-opacity ${selectedBusiness ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+        <div className={`mb-5 transition-opacity ${selectedLocation ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           <label className="block text-xs font-medium text-[#374151] mb-1.5">
             <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#6C55E8] text-white text-[10px] font-bold mr-1.5">3</span>
             Category
@@ -303,7 +323,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
             Cancel
           </button>
           <button onClick={handleAdd}
-            disabled={!selectedBusiness || selectedBusiness.is_moffu_business === true || !category || saving}
+            disabled={!selectedLocation || selectedLocation.alreadyAdded || !category || saving}
             className="px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] rounded-lg hover:bg-[#5A42D1] disabled:opacity-50 transition-colors">
             {saving ? 'Adding…' : 'Add to Moffu Business'}
           </button>
