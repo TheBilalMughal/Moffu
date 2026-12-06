@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
-  ActivityIndicator, Platform, StyleSheet, Image,
+  ActivityIndicator, Platform, StyleSheet, Image, Dimensions,
 } from 'react-native';
-// Image kept for CategoryCard
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
@@ -12,6 +11,8 @@ import { supabase } from '@/lib/supabase';
 import { getNativeBannerAd, getNativeBannerAdSize } from '@/lib/ads-safe';
 import { AD_UNIT_IDS } from '@/lib/ads';
 import { Business, BusinessCard, StripCard } from '@/components/BusinessCard';
+
+const SCREEN_W = Dimensions.get('window').width;
 
 const BannerAd = getNativeBannerAd();
 const BannerAdSize = getNativeBannerAdSize();
@@ -108,6 +109,172 @@ function SectionHeader({ title, isDark }: { title: string; isDark: boolean }) {
     <Text style={[styles.sectionTitle, { color: isDark ? '#fff' : '#111827' }]}>{title}</Text>
   );
 }
+
+// ─── Promo Banner Carousel ────────────────────────────────────────────────────
+
+const BANNERS = [
+  {
+    id: '1',
+    tag: 'Loyalty',
+    title: 'Earn points\nat every visit',
+    sub: 'Scan at checkout to collect rewards',
+    bg: ['#6C55E8', '#9B8AF4'],
+    icon: '⭐',
+    accent: '#A78BFA',
+  },
+  {
+    id: '2',
+    tag: 'New',
+    title: 'Fresh businesses\njoining weekly',
+    sub: 'Discover new spots in your city',
+    bg: ['#1E3A5F', '#2563EB'],
+    icon: '🏪',
+    accent: '#60A5FA',
+  },
+  {
+    id: '3',
+    tag: 'Business',
+    title: 'Grow with\nMoffu Business',
+    sub: 'Get listed and reach more customers',
+    bg: ['#064E3B', '#059669'],
+    icon: '📈',
+    accent: '#34D399',
+  },
+];
+
+function PromoBanner() {
+  const scrollRef = useRef<ScrollView>(null);
+  const [active, setActive] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const BANNER_W = SCREEN_W - 40; // 20px padding each side
+
+  const goTo = (idx: number) => {
+    scrollRef.current?.scrollTo({ x: idx * BANNER_W, animated: true });
+    setActive(idx);
+  };
+
+  useEffect(() => {
+    timerRef.current = setInterval(() => {
+      setActive(prev => {
+        const next = (prev + 1) % BANNERS.length;
+        scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
+        return next;
+      });
+    }, 3500);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [BANNER_W]);
+
+  const onScrollEnd = (e: any) => {
+    const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_W);
+    setActive(idx);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setActive(prev => {
+        const next = (prev + 1) % BANNERS.length;
+        scrollRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
+        return next;
+      });
+    }, 3500);
+  };
+
+  return (
+    <View style={bannerStyles.wrap}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled={false}
+        snapToInterval={BANNER_W}
+        decelerationRate="fast"
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={onScrollEnd}
+        contentContainerStyle={{ gap: 0 }}
+        scrollEventThrottle={16}
+      >
+        {BANNERS.map((b, i) => (
+          <TouchableOpacity
+            key={b.id}
+            activeOpacity={0.95}
+            style={[
+              bannerStyles.card,
+              { width: BANNER_W, backgroundColor: b.bg[0] },
+              i < BANNERS.length - 1 && { marginRight: 0 },
+            ]}
+          >
+            {/* Tag pill */}
+            <View style={[bannerStyles.tag, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+              <Text style={bannerStyles.tagText}>{b.tag}</Text>
+            </View>
+
+            {/* Text */}
+            <Text style={bannerStyles.title}>{b.title}</Text>
+            <Text style={bannerStyles.sub}>{b.sub}</Text>
+
+            {/* Decorative circles */}
+            <View style={[bannerStyles.circle1, { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
+            <View style={[bannerStyles.circle2, { backgroundColor: 'rgba(255,255,255,0.06)' }]} />
+
+            {/* Icon */}
+            <View style={[bannerStyles.iconWrap, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
+              <Text style={bannerStyles.iconText}>{b.icon}</Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* Dot indicators */}
+      <View style={bannerStyles.dots}>
+        {BANNERS.map((_, i) => (
+          <TouchableOpacity key={i} onPress={() => goTo(i)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <View style={[
+              bannerStyles.dot,
+              i === active ? bannerStyles.dotActive : bannerStyles.dotInactive,
+            ]} />
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const bannerStyles = StyleSheet.create({
+  wrap: { paddingHorizontal: 20, marginBottom: 4 },
+  card: {
+    height: 140,
+    borderRadius: 20,
+    padding: 20,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  tag: {
+    position: 'absolute',
+    top: 16,
+    left: 20,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  tagText: { color: '#fff', fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
+  title: { color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 26, marginBottom: 4 },
+  sub: { color: 'rgba(255,255,255,0.75)', fontSize: 13 },
+  circle1: {
+    position: 'absolute', width: 130, height: 130, borderRadius: 65,
+    top: -30, right: 60,
+  },
+  circle2: {
+    position: 'absolute', width: 90, height: 90, borderRadius: 45,
+    top: 20, right: -20,
+  },
+  iconWrap: {
+    position: 'absolute', width: 56, height: 56, borderRadius: 28,
+    top: 42, right: 24,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  iconText: { fontSize: 26 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
+  dot: { height: 6, borderRadius: 3 },
+  dotActive: { width: 20, backgroundColor: '#6C55E8' },
+  dotInactive: { width: 6, backgroundColor: '#D1D5DB' },
+});
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
@@ -209,18 +376,18 @@ export default function DiscoverPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: bg, paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={[styles.headerGreeting, { color: isDark ? '#A78BFA' : '#7C5CFA' }]}>
-          {greeting}{firstName ? ` ${firstName}` : ''}
-        </Text>
-        <Text style={[styles.headerTitle, { color: isDark ? '#fff' : '#111827' }]}>
-          {vibe}
-        </Text>
-      </View>
+      {/* ── Sticky top: header + search ── */}
+      <View style={[styles.stickyTop, { backgroundColor: bg }]}>
+        <View style={styles.header}>
+          <Text style={[styles.headerGreeting, { color: isDark ? '#A78BFA' : '#7C5CFA' }]}>
+            {greeting}{firstName ? ` ${firstName}` : ''}
+          </Text>
+          <Text style={[styles.headerTitle, { color: isDark ? '#fff' : '#111827' }]}>
+            {vibe}
+          </Text>
+        </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* Search */}
+        {/* Search — design unchanged, now sticky */}
         <View style={styles.searchWrap}>
           <View style={[
             styles.searchBar,
@@ -242,6 +409,11 @@ export default function DiscoverPage() {
             )}
           </View>
         </View>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+        {/* ── Promo banner (scrolls away) ── */}
+        {!search && <PromoBanner />}
 
         {/* Category Cards */}
         <ScrollView
@@ -341,11 +513,12 @@ export default function DiscoverPage() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
+  stickyTop: { zIndex: 10 },
+  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
 
-  searchWrap: { paddingHorizontal: 20, marginBottom: 20 },
+  searchWrap: { paddingHorizontal: 20, marginBottom: 16 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 16, paddingVertical: 14,
