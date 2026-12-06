@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
   ActivityIndicator, Platform, StyleSheet, Image, Dimensions, Animated,
+  RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -118,7 +119,7 @@ const BANNERS = [
     tag: 'Loyalty',
     title: 'Earn points\nat every visit',
     sub: 'Scan at checkout to collect rewards',
-    bg: '#92400E',
+    bg: '#B45309',
     icon: '⭐',
   },
   {
@@ -126,7 +127,7 @@ const BANNERS = [
     tag: 'New',
     title: 'Fresh businesses\njoining weekly',
     sub: 'Discover new spots in your city',
-    bg: '#1E3A5F',
+    bg: '#1D4ED8',
     icon: '🏪',
   },
   {
@@ -134,7 +135,7 @@ const BANNERS = [
     tag: 'Business',
     title: 'Grow with\nMoffu Business',
     sub: 'Get listed and reach more customers',
-    bg: '#064E3B',
+    bg: '#047857',
     icon: '📈',
   },
 ];
@@ -271,7 +272,7 @@ const bannerStyles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   iconText: { fontSize: 26 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
   dot: { height: 6, borderRadius: 3 },
   dotActive: { width: 20, backgroundColor: '#fff' },
   dotInactive: { width: 6, backgroundColor: 'rgba(255,255,255,0.4)' },
@@ -288,6 +289,7 @@ export default function DiscoverPage() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [firstName, setFirstName] = useState<string>('');
 
   const bannerScrollX = useRef(new Animated.Value(0)).current;
@@ -296,6 +298,29 @@ export default function DiscoverPage() {
     outputRange: BANNERS.map(b => b.bg),
     extrapolate: 'clamp',
   });
+
+  // Banner collapse on page scroll
+  const BANNER_SECTION_H = 160;
+  const bannerAnim = useRef(new Animated.Value(1)).current;
+  const lastPageScrollY = useRef(0);
+  const bannerVisibleRef = useRef(true);
+  const bannerHeight = bannerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, BANNER_SECTION_H],
+  });
+
+  const onPageScroll = useCallback((e: any) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const dy = y - lastPageScrollY.current;
+    lastPageScrollY.current = y;
+    if (dy > 5 && y > 30 && bannerVisibleRef.current) {
+      bannerVisibleRef.current = false;
+      Animated.timing(bannerAnim, { toValue: 0, duration: 200, useNativeDriver: false }).start();
+    } else if (dy < -5 && !bannerVisibleRef.current) {
+      bannerVisibleRef.current = true;
+      Animated.timing(bannerAnim, { toValue: 1, duration: 200, useNativeDriver: false }).start();
+    }
+  }, [bannerAnim]);
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -331,39 +356,44 @@ export default function DiscoverPage() {
     });
   }, []);
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      const [orgsRes, featuredRes] = await Promise.all([
-        supabase
-          .from('organizations')
-          .select('id, name, logo_url, created_at, category, gbp_name, gbp_address, avg_rating, review_count')
-          .eq('is_moffu_business', true)
-          .eq('status', 'active')
-          .order('name')
-          .limit(200),
-        supabase.from('featured_listings').select('business_id').eq('status', 'active'),
-      ]);
-      const featuredIds = new Set((featuredRes.data ?? []).map((f: any) => f.business_id));
-      const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
-        id: o.id, name: o.name, logo_url: o.logo_url,
-        featured: featuredIds.has(o.id), created_at: o.created_at,
-        category: o.category ?? null,
-        gbp_name: o.gbp_name ?? null,
-        gbp_address: o.gbp_address ?? null,
-        avg_rating: o.avg_rating ?? null,
-        review_count: o.review_count ?? 0,
-      }));
-      orgs.sort((a, b) => {
-        if (a.featured && !b.featured) return -1;
-        if (!a.featured && b.featured) return 1;
-        return a.name.localeCompare(b.name);
-      });
-      setBusinesses(orgs);
-      setLoading(false);
-    }
-    load();
+  const loadBusinesses = useCallback(async () => {
+    setLoading(true);
+    const [orgsRes, featuredRes] = await Promise.all([
+      supabase
+        .from('organizations')
+        .select('id, name, logo_url, created_at, category, gbp_name, gbp_address, avg_rating, review_count')
+        .eq('is_moffu_business', true)
+        .eq('status', 'active')
+        .order('name')
+        .limit(200),
+      supabase.from('featured_listings').select('business_id').eq('status', 'active'),
+    ]);
+    const featuredIds = new Set((featuredRes.data ?? []).map((f: any) => f.business_id));
+    const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
+      id: o.id, name: o.name, logo_url: o.logo_url,
+      featured: featuredIds.has(o.id), created_at: o.created_at,
+      category: o.category ?? null,
+      gbp_name: o.gbp_name ?? null,
+      gbp_address: o.gbp_address ?? null,
+      avg_rating: o.avg_rating ?? null,
+      review_count: o.review_count ?? 0,
+    }));
+    orgs.sort((a, b) => {
+      if (a.featured && !b.featured) return -1;
+      if (!a.featured && b.featured) return 1;
+      return a.name.localeCompare(b.name);
+    });
+    setBusinesses(orgs);
+    setLoading(false);
   }, []);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadBusinesses();
+    setRefreshing(false);
+  }, [loadBusinesses]);
+
+  useEffect(() => { loadBusinesses(); }, [loadBusinesses]);
 
   const filtered = businesses.filter(b =>
     !search.trim() || b.name.toLowerCase().includes(search.toLowerCase()),
@@ -403,27 +433,35 @@ export default function DiscoverPage() {
             { backgroundColor: isDark ? '#1E1A2E' : '#EDE9FE' },
             !isDark && styles.searchShadow,
           ]}>
-            <Feather name="search" size={17} color={isDark ? '#A78BFA' : '#7C5CFA'} />
+            <Feather name="search" size={17} color={isDark ? '#9CA3AF' : '#6B7280'} />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Restaurants, cafes, hotels..."
-              placeholderTextColor={isDark ? '#7C6FAA' : '#A78BFA'}
-              style={[styles.searchInput, { color: isDark ? '#fff' : '#1F2937' }]}
+              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
+              style={[styles.searchInput, { color: isDark ? '#fff' : '#111827' }]}
             />
             {search.length > 0 && (
               <TouchableOpacity onPress={() => setSearch('')}>
-                <Feather name="x" size={16} color={isDark ? '#A78BFA' : '#7C5CFA'} />
+                <Feather name="x" size={16} color={isDark ? '#9CA3AF' : '#6B7280'} />
               </TouchableOpacity>
             )}
           </View>
         </View>
 
-        {/* Banner carousel — below search */}
-        {!search && <PromoBanner scrollX={bannerScrollX} />}
+        {/* Banner carousel — collapses on page scroll-down */}
+        <Animated.View style={{ height: search ? 0 : bannerHeight, overflow: 'hidden' }}>
+          <PromoBanner scrollX={bannerScrollX} />
+        </Animated.View>
       </Animated.View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100 }}
+        onScroll={onPageScroll}
+        scrollEventThrottle={16}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         {/* ── Category Cards — now part of the scrollable page ── */}
         <ScrollView
           horizontal
@@ -525,7 +563,7 @@ const styles = StyleSheet.create({
   topSection: { zIndex: 10 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
-  headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
+  headerTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
 
   searchWrap: { paddingHorizontal: 20, marginBottom: 12 },
   searchBar: {
@@ -542,7 +580,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 15 },
 
   // Category scroll
-  catScroll: { paddingHorizontal: 20, paddingBottom: 4, gap: 10 },
+  catScroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4, gap: 10 },
   catWrap: { alignItems: 'center' },
   catCard: {
     width: 126,
