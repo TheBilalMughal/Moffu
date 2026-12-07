@@ -327,6 +327,7 @@ export default function BusinessDetailPage() {
 
         {/* ── Profile strip (logo overlaps cover) ─────────────────────────── */}
         <View style={[styles.profileStrip, { backgroundColor: card, borderColor: border }]}>
+          {/* Logo — left aligned, overlaps cover */}
           <View style={[styles.logoContainer, { marginTop: -(LOGO_SIZE / 2 + LOGO_OVERLAP) }]}>
             {hasLogo ? (
               <Image source={{ uri: biz.logo_url! }} style={styles.logo} />
@@ -337,26 +338,24 @@ export default function BusinessDetailPage() {
             )}
           </View>
 
-          {/* Name + category */}
-          <Text style={[styles.bizName, { color: ink }]} numberOfLines={2}>{displayName}</Text>
-          {biz.category ? (
-            <View style={[styles.categoryBadge, { backgroundColor: purpleLight }]}>
-              <Text style={[styles.categoryText, { color: purpleText }]}>{biz.category}</Text>
-            </View>
-          ) : null}
-
-          {/* Rating row */}
-          {biz.avg_rating ? (
-            <View style={styles.ratingRow}>
-              <Stars rating={biz.avg_rating} size={16} />
-              <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
-              {biz.review_count ? (
-                <Text style={[styles.ratingCount, { color: subInk }]}>
-                  ({formatReviewCount(biz.review_count)}+ ratings)
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
+          {/* Name + rating + category */}
+          <View style={styles.profileInfo}>
+            <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
+            {biz.avg_rating ? (
+              <View style={styles.ratingRow}>
+                <Stars rating={biz.avg_rating} size={13} />
+                <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
+                {biz.review_count ? (
+                  <Text style={[styles.ratingCount, { color: subInk }]}>
+                    ({formatReviewCount(biz.review_count)}+)
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {biz.category ? (
+              <Text style={[styles.categoryFlat, { color: subInk }]}>{biz.category}</Text>
+            ) : null}
+          </View>
         </View>
 
         {/* ── Info card ────────────────────────────────────────────────────── */}
@@ -388,38 +387,6 @@ export default function BusinessDetailPage() {
             </>
           ) : null}
 
-          {biz.category ? (
-            <>
-              <View style={[styles.divider, { backgroundColor: border }]} />
-              <View style={styles.infoRow}>
-                <View style={[styles.infoIconWrap, { backgroundColor: purpleLight }]}>
-                  <Feather name="tag" size={15} color={purpleText} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.infoLabel, { color: ink }]}>{biz.category}</Text>
-                  <Text style={[styles.infoSub, { color: subInk }]}>Category</Text>
-                </View>
-              </View>
-            </>
-          ) : null}
-
-          {biz.avg_rating ? (
-            <>
-              <View style={[styles.divider, { backgroundColor: border }]} />
-              <View style={styles.infoRow}>
-                <View style={[styles.infoIconWrap, { backgroundColor: '#FEF3C7' }]}>
-                  <Feather name="star" size={15} color="#D97706" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.infoLabel, { color: ink }]}>
-                    {biz.avg_rating.toFixed(1)} stars
-                    {biz.review_count ? ` from ${biz.review_count} reviews` : ''}
-                  </Text>
-                  <Text style={[styles.infoSub, { color: subInk }]}>Google rating</Text>
-                </View>
-              </View>
-            </>
-          ) : null}
         </View>
 
         {/* ── Loyalty points banner ────────────────────────────────────────── */}
@@ -516,37 +483,39 @@ export default function BusinessDetailPage() {
       </Animated.ScrollView>
 
       {/* ── Floating header buttons (always on top of cover) ─────────────── */}
-      <TouchableOpacity
-        onPress={() => router.back()}
-        style={[styles.floatBtn, { top: insets.top + 12, left: 16, backgroundColor: 'rgba(0,0,0,0.38)' }]}
-        activeOpacity={0.8}
-      >
-        <Feather name="arrow-left" size={18} color="#fff" />
-      </TouchableOpacity>
-
-      <View style={[styles.floatGroup, { top: insets.top + 12, right: 16 }]}>
-        <Animated.View style={{ transform: [{ scale: heartScale }] }}>
-          <TouchableOpacity
-            onPress={toggleSaved}
-            style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
-            activeOpacity={0.8}
-            disabled={savingToggle}
-          >
-            <Feather
-              name="heart"
-              size={18}
-              color={saved ? '#EF4444' : '#fff'}
-              style={saved ? { opacity: 1 } : { opacity: 0.9 }}
-            />
-          </TouchableOpacity>
-        </Animated.View>
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <TouchableOpacity
-          onPress={handleShare}
-          style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+          onPress={() => router.back()}
+          style={[styles.floatBtn, { top: insets.top + 12, left: 16, backgroundColor: 'rgba(0,0,0,0.38)' }]}
           activeOpacity={0.8}
         >
-          <Feather name="share-2" size={18} color="#fff" />
+          <Feather name="arrow-left" size={18} color="#fff" />
         </TouchableOpacity>
+
+        <View style={[styles.floatGroup, { top: insets.top + 12, right: 16 }]}>
+          <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+            <TouchableOpacity
+              onPress={toggleSaved}
+              style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+              activeOpacity={0.8}
+              disabled={savingToggle}
+            >
+              <Feather
+                name="heart"
+                size={18}
+                color={saved ? '#EF4444' : '#fff'}
+                style={saved ? { opacity: 1 } : { opacity: 0.9 }}
+              />
+            </TouchableOpacity>
+          </Animated.View>
+          <TouchableOpacity
+            onPress={handleShare}
+            style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+            activeOpacity={0.8}
+          >
+            <Feather name="share-2" size={18} color="#fff" />
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -567,13 +536,16 @@ const styles = StyleSheet.create({
     marginTop: -LOGO_OVERLAP,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    alignItems: 'center',
-    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    paddingTop: 10,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
   },
   logoContainer: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    flexShrink: 0,
   },
   logo: {
     width: LOGO_SIZE,
@@ -591,12 +563,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoInitials: { fontSize: 22, fontWeight: '800' },
-  bizName: { fontSize: 22, fontWeight: '800', textAlign: 'center', lineHeight: 28 },
-  categoryBadge: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
-  categoryText: { fontSize: 13, fontWeight: '600' },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  ratingNum: { fontSize: 17, fontWeight: '700' },
-  ratingCount: { fontSize: 13 },
+  profileInfo: { flex: 1, minWidth: 0, paddingTop: 6, gap: 5 },
+  bizName: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  ratingNum: { fontSize: 14, fontWeight: '700' },
+  ratingCount: { fontSize: 12 },
+  categoryFlat: { fontSize: 13 },
 
   card: {
     marginHorizontal: 16,
