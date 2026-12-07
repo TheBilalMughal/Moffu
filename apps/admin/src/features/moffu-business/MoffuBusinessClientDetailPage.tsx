@@ -147,9 +147,9 @@ export function MoffuBusinessClientDetailPage() {
     setError('');
     const ext = file.name.split('.').pop() ?? 'jpg';
     const path = `${org.id}/logo.${ext}`;
-    const { error: upErr } = await supabase.storage.from('avatars').upload(path, file, { upsert: true });
+    const { error: upErr } = await supabase.storage.from('business-covers').upload(path, file, { upsert: true });
     if (upErr) { setError('Logo upload failed: ' + upErr.message); setUploadingLogo(false); return; }
-    const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path);
+    const { data: { publicUrl } } = supabase.storage.from('business-covers').getPublicUrl(path);
     const url = `${publicUrl}?t=${Date.now()}`;
     await supabase.from('organizations').update({ logo_url: url }).eq('id', org.id);
     setOrg(o => o ? { ...o, logo_url: url } : o);
