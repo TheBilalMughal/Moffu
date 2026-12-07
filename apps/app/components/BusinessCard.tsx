@@ -72,13 +72,22 @@ export function BusinessCard({
         !isDark && styles.bizShadow,
       ]}
     >
-      {biz.featured && (
-        <View style={styles.featuredBadge}>
-          <Text style={styles.featuredText}>Featured</Text>
-        </View>
-      )}
+      {/* Cover banner */}
+      <View style={styles.bizCoverWrap}>
+        {biz.cover_url ? (
+          <Image source={{ uri: biz.cover_url }} style={styles.bizCoverImg} resizeMode="cover" />
+        ) : (
+          <View style={[styles.bizCoverFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]} />
+        )}
+        {biz.featured && (
+          <View style={styles.featuredBadge}>
+            <Text style={styles.featuredText}>Featured</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Info row — original layout */}
       <View style={styles.bizRow}>
-        {/* Round logo / avatar */}
         <View style={[styles.bizAvatar, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
           {biz.logo_url ? (
             <Image source={{ uri: biz.logo_url }} style={styles.bizLogoImg} />
@@ -89,19 +98,12 @@ export function BusinessCard({
           )}
         </View>
 
-        {/* GBP name + address */}
         <View style={styles.bizNameWrap}>
-          <Text
-            style={[styles.bizName, { color: isDark ? '#fff' : '#111827' }]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.bizName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={1}>
             {displayName}
           </Text>
           {biz.gbp_address ? (
-            <Text
-              style={[styles.bizAddr, { color: isDark ? '#6B7280' : '#9CA3AF' }]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.bizAddr, { color: isDark ? '#6B7280' : '#9CA3AF' }]} numberOfLines={1}>
               {biz.gbp_address}
             </Text>
           ) : null}
@@ -112,7 +114,6 @@ export function BusinessCard({
           ) : null}
         </View>
 
-        {/* Points badge or rating badge on right */}
         {rating === null && (
           <View style={styles.ptsBadge}>
             <Text style={styles.ptsText}>+10 pts</Text>
@@ -240,19 +241,22 @@ const styles = StyleSheet.create({
   featuredMeta: { fontSize: 11 },
   featuredRating: { color: '#B45309', fontSize: 11, fontWeight: '700', marginTop: 2 },
   // Full list card
-  bizCard: { borderRadius: 16, borderWidth: 1, padding: 14 },
+  bizCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   bizShadow: {
     ...Platform.select({
       ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6 },
       android: { elevation: 2 },
     }),
   },
+  bizCoverWrap: { height: 120, width: '100%', position: 'relative' },
+  bizCoverImg: { width: '100%', height: '100%' },
+  bizCoverFallback: { flex: 1 },
   featuredBadge: {
-    backgroundColor: '#6C55E8', borderRadius: 8, paddingHorizontal: 8,
-    paddingVertical: 2, alignSelf: 'flex-start', marginBottom: 8,
+    position: 'absolute', top: 10, left: 10,
+    backgroundColor: '#6C55E8', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3,
   },
   featuredText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  bizRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bizRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   bizAvatar: {
     width: 46, height: 46, borderRadius: 23,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
