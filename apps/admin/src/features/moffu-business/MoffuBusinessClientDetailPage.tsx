@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { formatDate, formatId, refToSlug } from '@/lib/format';
+import { useAdminPageTitle } from '@/features/admin/AdminPageTitleContext';
 
 interface BizOrg {
   id: string;
@@ -70,6 +71,7 @@ export function MoffuBusinessClientDetailPage() {
   const navigate = useNavigate();
 
   const [org, setOrg] = useState<BizOrg | null>(null);
+  useAdminPageTitle(org?.name ?? null);
   const [request, setRequest] = useState<JoinRequest | null>(null);
   const [client, setClient] = useState<ClientOrg | null>(null);
   const [featured, setFeatured] = useState<FeaturedListing | null>(null);
@@ -142,16 +144,31 @@ export function MoffuBusinessClientDetailPage() {
 
   async function load(orgId: string) {
     setLoading(true);
-    const [orgRes, reqRes, featRes] = await Promise.all([
-      supabase
-        .from('organizations')
-        .select('id, ref_id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
-        .eq('id', orgId)
-        .single(),
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId);
+    const businessRef = `ORG-${String(parseInt(orgId, 10)).padStart(5, '0')}`;
+    const { data: orgRow } = await supabase
+      .from('organizations')
+      .select('id, ref_id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
+      .eq(isUuid ? 'id' : 'ref_id', isUuid ? orgId : businessRef)
+      .maybeSingle();
+
+    const orgData = orgRow as BizOrg | null;
+    if (!orgData) {
+      setOrg(null);
+      setRequest(null);
+      setClient(null);
+      setFeatured(null);
+      setLoading(false);
+      return;
+    }
+    const businessId = orgData.ref_id ? refToSlug(orgData.ref_id) : orgId;
+    if (orgId !== businessId) navigate(`/moffu-business/clients/${businessId}`, { replace: true });
+
+    const [reqRes, featRes] = await Promise.all([
       supabase
         .from('business_join_requests')
         .select('id, status, submitted_at, reviewed_at, note, client_org_id')
-        .eq('org_id', orgId)
+        .eq('org_id', orgData.id)
         .in('status', ['pending', 'approved'])
         .order('submitted_at', { ascending: false })
         .limit(1)
@@ -159,12 +176,11 @@ export function MoffuBusinessClientDetailPage() {
       supabase
         .from('featured_listings')
         .select('id, type, amount, fee_discount, customer_offer, start_at, end_at, status')
-        .eq('business_id', orgId)
+        .eq('business_id', orgData.id)
         .eq('status', 'active')
         .maybeSingle(),
     ]);
 
-    const orgData = orgRes.data as BizOrg | null;
     setOrg(orgData);
 
     const reqData = reqRes.data as JoinRequest | null;
@@ -276,7 +292,7 @@ export function MoffuBusinessClientDetailPage() {
   // ── Render ──────────────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="flex flex-col h-full bg-[#F9FAFB]">
+      <div className="flex flex-col h-full bg-[#F3F4F6]">
         <div className="flex items-center gap-3 px-8 py-4">
           <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-[#F3F4F6] text-[#374151]">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
@@ -292,7 +308,7 @@ export function MoffuBusinessClientDetailPage() {
 
   if (!org) {
     return (
-      <div className="flex flex-col h-full bg-[#F9FAFB]">
+      <div className="flex flex-col h-full bg-[#F3F4F6]">
         <div className="flex items-center gap-3 px-8 py-4">
           <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-[#F3F4F6]">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
@@ -307,15 +323,12 @@ export function MoffuBusinessClientDetailPage() {
   const isFeatured = !!featured;
 
   return (
-    <div className="flex flex-col min-h-full bg-[#F9FAFB]">
+    <div className="flex flex-col h-full overflow-y-auto bg-[#F3F4F6]">
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3 px-8 py-4">
         <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-[#F3F4F6] text-[#374151]">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <span className="text-xs text-[#6B7280]">Business Clients</span>
-        <span className="text-xs text-[#9CA3AF]">/</span>
-        <span className="text-xs font-medium text-[#374151]">{org.name}</span>
       </div>
 
       <div className="w-full px-8 pb-8">

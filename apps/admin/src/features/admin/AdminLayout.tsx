@@ -4,6 +4,7 @@ import { useAdminAuthStore } from '@/features/auth/auth.store';
 import { adminAuthService } from '@/features/auth/auth.service';
 import { supabase } from '@/lib/supabase';
 import { ToastContainer } from '@/components/ToastContainer';
+import { AdminPageTitleContext } from '@/features/admin/AdminPageTitleContext';
 
 // -- Nav Items -----------------------------------------------------------------
 
@@ -993,6 +994,9 @@ export function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { platformRole } = useAdminAuthStore();
+  const [pageTitle, setPageTitle] = useState<string | null>(null);
+
+  useEffect(() => { setPageTitle(null); }, [location.pathname]);
 
   const visibleRailGroups = RAIL_GROUPS.filter(g => !g.allowedRoles || g.allowedRoles.includes(platformRole ?? ''));
   const activeGroup = visibleRailGroups.find(g => g.test(location.pathname)) ?? visibleRailGroups[0]!;
@@ -1093,7 +1097,7 @@ export function AdminLayout() {
                 <svg className="w-3 h-3 text-[#D1D5DB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7"/>
                 </svg>
-                <span className="text-sm text-[#6B7280] truncate">{currentPage}</span>
+                <span className="text-sm text-[#6B7280] truncate">{pageTitle ?? currentPage}</span>
               </>
             )}
           </div>
@@ -1107,7 +1111,9 @@ export function AdminLayout() {
 
         {/* Page area */}
         <div className="flex-1 overflow-hidden min-h-0">
-          <Outlet />
+          <AdminPageTitleContext.Provider value={setPageTitle}>
+            <Outlet />
+          </AdminPageTitleContext.Provider>
         </div>
       </main>
     </div>

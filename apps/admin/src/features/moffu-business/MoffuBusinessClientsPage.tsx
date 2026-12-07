@@ -949,7 +949,7 @@ export function MoffuBusinessClientsPage() {
                           <div className="flex items-center justify-end gap-3">
                             {e.ref_id != null && (
                               <Link
-                                to={`/moffu-business/clients/${e.org_id}`}
+                                to={`/moffu-business/clients/${refToSlug(e.ref_id)}`}
                                 className="text-xs font-medium text-[#6C55E8] hover:underline"
                               >
                                 View
