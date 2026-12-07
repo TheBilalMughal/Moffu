@@ -260,7 +260,7 @@ export function StripCard({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  featuredCard: { width: 270, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E5E7EB' },
+  featuredCard: { width: 282, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E5E7EB' },
   featuredImageWrap: { height: 148, position: 'relative', backgroundColor: '#EDE9FE' },
   featuredImage: { width: '100%', height: '100%', resizeMode: 'cover' },
   featuredImageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   ptsText: { color: '#6C55E8', fontSize: 12, fontWeight: '700' },
 
   // Strip card
-  stripCard: { width: 148, borderRadius: 18, overflow: 'hidden' },
+  stripCard: { width: 158, borderRadius: 18, overflow: 'hidden' },
   stripShadow: {
     ...Platform.select({
       ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 8 },
