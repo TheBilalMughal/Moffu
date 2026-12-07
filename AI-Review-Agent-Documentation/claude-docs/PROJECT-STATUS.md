@@ -1,5 +1,10 @@
 # Project Status
 
+## Data source map (2026-12-08)
+- Added `DATA-SOURCES-AND-FETCH-FLOWS.md` with code-verified fetch/write paths for the consumer app, customer portal, Admin, website, and Supabase Edge Functions. See it before diagnosing where a screen's values originate.
+- Important: consumer business cards read stored `organizations.avg_rating/review_count`; they do not fetch GBP live. Google sync writes review rows keyed by `reviews.location_id`.
+- Correction to the Moffu Business rating note below: migration `20261205000005` contains a stale `reviews.org_id` trigger reference. Local corrective migration `20261207202815_sync_business_rating_stats_by_location.sql` uses `reviews.location_id → organizations.google_location_id`; its live application remains unverified.
+
 ## Featured placements — implementation in progress (2026-12-07)
 - Consumer Discover now has a dedicated Featured carousel immediately above Trending; only listings inside their start/end window are shown there.
 - Featured card tag now reads only `Featured` and uses a compact, square-corner label on the image.
@@ -42,7 +47,7 @@ Full vendor onboarding flow added across all three layers:
 
 **Consumer app — Moffu Business display** (2026-12-05):
 - RLS fix: `organizations_read_moffu_business` policy added — authenticated role can SELECT where `is_moffu_business=true AND status=active`
-- DB migration `20261205000005`: `gbp_name text`, `gbp_address text`, `avg_rating numeric(3,1)`, `review_count int` columns added to `organizations`; back-filled from `google_locations`/`reviews`; trigger `trg_reviews_update_org_rating` keeps them in sync
+- DB migration `20261205000005`: `gbp_name text`, `gbp_address text`, `avg_rating numeric(3,1)`, `review_count int` columns added to `organizations`; GBP fields were back-filled from `google_locations`. Its original review aggregate/trigger used `reviews.org_id`, which does not exist in the current sync model. Corrective migration `20261207202815_sync_business_rating_stats_by_location.sql` aggregates `reviews.location_id` through `organizations.google_location_id`; live application must be confirmed before claiming production sync is fixed.
 - `apps/app/app/(tabs)/index.tsx`: query uses `is_moffu_business=true` direct flag (no two-step); BusinessCard shows round GBP logo, GBP name, address, Google rating (★); clicking navigates to `/business/{id}`; Travel category added
 - `apps/app/app/category/[name].tsx`: category page rewritten with same BusinessCard design + navigation
 - `apps/app/app/business/[id].tsx`: business detail page — round logo, full name, category badge, star rating, address, review count, Earn Loyalty Points banner

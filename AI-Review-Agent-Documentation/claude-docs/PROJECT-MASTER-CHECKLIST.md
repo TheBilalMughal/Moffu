@@ -238,11 +238,11 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | APP-004 | Floating WhatsApp-style navbar | IMPLEMENTED | - | `apps/app/app/(tabs)/_layout.tsx`; borderRadius 60, spring indicator, scan bubble, onLayout centering |
 | APP-005 | Profile page — flat design + avatar upload | IMPLEMENTED | - | `apps/app/app/(tabs)/profile.tsx`; expo-image-picker; Supabase avatars bucket; RLS policies applied |
 | APP-006 | Avatar in navbar profile tab | IMPLEMENTED | - | `_layout.tsx`; 32px ring, 1.5px purple border when active; falls back to Feather user icon |
-| APP-007 | Discover tab | IMPLEMENTED | - | Real orgs from `organizations`; featured badge from `featured_listings`; sorted featured first; collapsing banner header + rounded page edge (2026-12-07, device check pending) |
+| APP-007 | Discover tab | IMPLEMENTED | - | `apps/app/app/(tabs)/index.tsx`: active Moffu organizations from `organizations`; featured data from `featured_listings` with start/end checks; stored org rating/count; Trending is currently first 8 name-sorted rows, New Arrivals uses `created_at`; see `DATA-SOURCES-AND-FETCH-FLOWS.md` |
 | APP-015 | Business detail page — profile strip + back navigation | IMPLEMENTED | 2026-12-08 | Rounded top corners on both scrollable and sticky strips; cross-fade animation; address tap opens Google Maps (place_id or encoded address); root `_layout.tsx` Slot→Stack restores iOS swipe-back + Android back |
 | APP-008 | Rewards tab | IMPLEMENTED | - | Real `consumer_users.total_points` + tier + `points_transactions` history; tier progress bar |
 | APP-009 | Scan tab + app-award-points Edge Function | IMPLEMENTED | - | QR scan → `app-award-points`; rate-limited 1/business/day; animated scan line |
-| APP-010 | Nearby tab | IMPLEMENTED | 2026-11-29 | Full-screen MapView + expo-location GPS; org lat/lng migration applied; re-center to user position; denied banner |
+| APP-010 | Nearby tab | IMPLEMENTED | 2026-11-29 | Full-screen MapView; business markers read `organizations.latitude/longitude` (linked `google_locations` coordinate sync); device GPS via expo-location; no runtime address geocoding; see `DATA-SOURCES-AND-FETCH-FLOWS.md` |
 | APP-011 | Business portal QR generation | IMPLEMENTED | 2026-11-29 | /loyalty page in portal: QRCodeSVG display, PNG download, print, copy; sidebar Loyalty group; route wired |
 | APP-012 | Redemption flow (consumer + business portal) | IMPLEMENTED | app-redeem-points EF + scan.tsx mode toggle + portal RedemptionsPage | Phase 3 |
 | APP-013 | AdMob integration | IMPLEMENTED | react-native-google-mobile-ads 14.0.1; BannerAd on Discover; RewardedAd+app-reward-ad EF on Rewards; test IDs; prod via env vars | Phase 4 |

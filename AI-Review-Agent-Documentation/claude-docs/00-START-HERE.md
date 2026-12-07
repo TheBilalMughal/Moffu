@@ -19,3 +19,5 @@ A multi-tenant SaaS reputation agent. V1 integrates Google Business Profile only
 - Testing/deployment/observability -> 17.
 
 Before work, consult `PROJECT-STATUS.md`, `PROJECT-MASTER-CHECKLIST.md`, `EXTERNAL-ACTIONS.md`, and `TBD-DECISIONS.md` only as needed.
+
+For verified local data sources and fetch/write paths across the consumer app, customer portal, Admin portal, public website, and Supabase Edge Functions, see `DATA-SOURCES-AND-FETCH-FLOWS.md`. It distinguishes direct table reads, derived values, provider sync, and live-state caveats.
