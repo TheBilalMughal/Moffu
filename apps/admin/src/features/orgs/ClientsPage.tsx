@@ -9,6 +9,7 @@ import { formatDate, formatId, refToSlug } from '@/lib/format';
 interface Client {
   id: string;
   ref_id: string | null;
+  client_ref_id: string | null;
   name: string;
   client_name: string | null;
   created_at: string;
@@ -80,18 +81,35 @@ export function ClientsPage() {
       .select('org_id, user_id, role')
       .in('org_id', orgIds);
 
-    const memberCountByOrg = new Map<string, number>();
     const userToOrg = new Map<string, string>();
     const ownerUserIdByOrg = new Map<string, string>();
 
     (memberRows ?? []).forEach((m: { org_id: string; user_id: string; role: string }) => {
-      memberCountByOrg.set(m.org_id, (memberCountByOrg.get(m.org_id) ?? 0) + 1);
       if (!userToOrg.has(m.user_id)) userToOrg.set(m.user_id, m.org_id);
       if (m.role === 'owner') ownerUserIdByOrg.set(m.org_id, m.user_id);
     });
 
     const ownerIds = [...new Set(ownerUserIdByOrg.values())];
     const allMemberIds = [...userToOrg.keys()];
+    const clientOrgsByOwner = new Map<string, typeof orgRows>();
+    (orgRows ?? []).forEach((org: { id: string; ref_id: string | null; name: string; created_at: string; status: string | null }) => {
+      const ownerId = ownerUserIdByOrg.get(org.id);
+      if (!ownerId) return;
+      const rows = clientOrgsByOwner.get(ownerId) ?? [];
+      rows.push(org);
+      clientOrgsByOwner.set(ownerId, rows);
+    });
+
+    const membersByOwner = new Map<string, Set<string>>();
+    const ownerByMember = new Map<string, string>();
+    (memberRows ?? []).forEach((member: { org_id: string; user_id: string }) => {
+      const ownerId = ownerUserIdByOrg.get(member.org_id);
+      if (!ownerId) return;
+      const members = membersByOwner.get(ownerId) ?? new Set<string>();
+      members.add(member.user_id);
+      membersByOwner.set(ownerId, members);
+      if (!ownerByMember.has(member.user_id)) ownerByMember.set(member.user_id, ownerId);
+    });
 
     // Fetch GBP configured orgs:
     // google_locations → connection_id → google_connections → user_id → userToOrg → org_id
@@ -100,14 +118,14 @@ export function ClientsPage() {
       .select('id, user_id')
       .in('user_id', allMemberIds);
 
-    const connToOrg = new Map<string, string>();
+    const connToOwner = new Map<string, string>();
     (connRows ?? []).forEach((c: { id: string; user_id: string }) => {
-      const orgId = userToOrg.get(c.user_id);
-      if (orgId) connToOrg.set(c.id, orgId);
+      const ownerId = ownerByMember.get(c.user_id);
+      if (ownerId) connToOwner.set(c.id, ownerId);
     });
 
-    const connIds = [...connToOrg.keys()];
-    let gbpConfiguredOrgs = new Set<string>();
+    const connIds = [...connToOwner.keys()];
+    const gbpConfiguredOwners = new Set<string>();
     if (connIds.length > 0) {
       const { data: locRows } = await supabase
         .from('google_locations')
@@ -115,8 +133,8 @@ export function ClientsPage() {
         .eq('is_selected', true)
         .in('connection_id', connIds);
       (locRows ?? []).forEach((l: { connection_id: string }) => {
-        const orgId = connToOrg.get(l.connection_id);
-        if (orgId) gbpConfiguredOrgs.add(orgId);
+        const ownerId = connToOwner.get(l.connection_id);
+        if (ownerId) gbpConfiguredOwners.add(ownerId);
       });
     }
 
@@ -129,7 +147,7 @@ export function ClientsPage() {
         ? supabase.rpc('get_users_email', { user_ids: ownerIds })
         : Promise.resolve({ data: [] }),
       ownerIds.length > 0
-        ? supabase.from('profiles').select('id, display_name').in('id', ownerIds)
+        ? supabase.from('profiles').select('id, ref_id, display_name, created_at').in('id', ownerIds)
         : Promise.resolve({ data: [] }),
       allMemberIds.length > 0
         ? supabase.from('usage_events').select('user_id').in('user_id', allMemberIds).eq('event_type', 'ai_draft').gte('created_at', monthStart)
@@ -153,23 +171,23 @@ export function ClientsPage() {
     const emailByUser = new Map<string, string>(
       (emailRes.data ?? []).map((e: { user_id: string; email: string }) => [e.user_id, e.email]),
     );
-    const clientNameByUser = new Map<string, string>(
-      (profilesRes.data ?? [])
-        .map((profile: { id: string; display_name: string | null }) => [profile.id, profile.display_name?.trim() ?? ''] as const)
-        .filter(([, displayName]) => displayName.length > 0),
+    const profileByUser = new Map<string, { ref_id: string | null; display_name: string | null; created_at: string }>(
+      (profilesRes.data ?? []).map((profile: { id: string; ref_id: string | null; display_name: string | null; created_at: string }) => [profile.id, profile]),
     );
 
-    const usageByOrg = new Map<string, number>();
+    const usageByOwner = new Map<string, number>();
     (usageRes.data ?? []).forEach((r: { user_id: string }) => {
-      const orgId = userToOrg.get(r.user_id);
-      if (orgId) usageByOrg.set(orgId, (usageByOrg.get(orgId) ?? 0) + 1);
+      const ownerId = ownerByMember.get(r.user_id);
+      if (ownerId) usageByOwner.set(ownerId, (usageByOwner.get(ownerId) ?? 0) + 1);
     });
 
-    const enriched: Client[] = orgRows.map((o: { id: string; ref_id: string | null; name: string; created_at: string; status: string | null }) => {
-      const ownerUserId = ownerUserIdByOrg.get(o.id);
-      const sub = ownerUserId ? subByOwner.get(ownerUserId) : null;
+    const enriched: Client[] = [...clientOrgsByOwner.entries()].flatMap(([ownerUserId, orgs]) => {
+      const primaryOrg = [...orgs].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+      const profile = profileByUser.get(ownerUserId);
+      if (!primaryOrg) return [];
+      const sub = subByOwner.get(ownerUserId);
       const plan = sub?.plan ?? 'free';
-      const ov = overrideByOrg.get(o.id);
+      const ov = overrideByOrg.get(primaryOrg.id);
       let planLimit = PLAN_LIMIT[plan] ?? 50;
       let planLimitUnlimited = false;
       if (ov?.ai_drafts_per_month === -1) {
@@ -178,21 +196,20 @@ export function ClientsPage() {
         planLimit = ov.ai_drafts_per_month;
       }
       return {
-        id: o.id,
-        ref_id: o.ref_id ?? null,
-        name: o.name,
-        client_name: ownerUserId
-          ? (clientNameByUser.get(ownerUserId) ?? emailByUser.get(ownerUserId)?.split('@')[0] ?? null)
-          : null,
-        created_at: o.created_at,
+        id: primaryOrg.id,
+        ref_id: primaryOrg.ref_id ?? null,
+        client_ref_id: profile?.ref_id ?? null,
+        name: primaryOrg.name,
+        client_name: profile?.display_name?.trim() || emailByUser.get(ownerUserId)?.split('@')[0] || null,
+        created_at: profile?.created_at ?? primaryOrg.created_at,
         plan,
         plan_limit: planLimit,
         plan_limit_unlimited: planLimitUnlimited,
-        status: o.status ?? null,
-        owner_email: ownerUserId ? (emailByUser.get(ownerUserId) ?? null) : null,
-        member_count: memberCountByOrg.get(o.id) ?? 0,
-        usage: usageByOrg.get(o.id) ?? 0,
-        gbp_configured: gbpConfiguredOrgs.has(o.id),
+        status: primaryOrg.status ?? null,
+        owner_email: emailByUser.get(ownerUserId) ?? null,
+        member_count: membersByOwner.get(ownerUserId)?.size ?? 0,
+        usage: usageByOwner.get(ownerUserId) ?? 0,
+        gbp_configured: gbpConfiguredOwners.has(ownerUserId),
       };
     });
 
@@ -296,7 +313,7 @@ export function ClientsPage() {
   const filtered = clients.filter((c) => {
     if (search.trim() !== '') {
       const q = search.toLowerCase();
-      if (!c.name.toLowerCase().includes(q) && !(c.owner_email ?? '').toLowerCase().includes(q)) return false;
+      if (!(c.client_name ?? '').toLowerCase().includes(q) && !(c.owner_email ?? '').toLowerCase().includes(q)) return false;
     }
     if (planFilter !== '' && c.plan !== planFilter) return false;
     if (statusFilter === 'active' && c.status === 'suspended') return false;
@@ -440,7 +457,7 @@ export function ClientsPage() {
                     return (
                       <tr key={c.id} className="hover:bg-[#FAFAF7] transition-colors">
                         <td className="px-5 py-1.5">
-                          <span className="font-mono text-xs text-[#6B7280]">{formatId(c.ref_id)}</span>
+                          <span className="font-mono text-xs text-[#6B7280]">{formatId(c.client_ref_id)}</span>
                         </td>
                         <td className="px-5 py-1.5">
                           {c.ref_id != null ? (

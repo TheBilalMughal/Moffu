@@ -385,7 +385,7 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 
 **Pages built and routed in `apps/admin`:**
 - `DashboardPage` — real KPIs (orgs, users, MRR, active subs, reviews, AI drafts, Google connections), daily/monthly charts, plan distribution, top orgs, live audit feed
-- `ClientsPage` + `ClientDetailPage` — org list (search/filter/sort); Clients table's Client Name cell uses the owner's profile display name (email username fallback), while organization/business name remains available on organization details. Org 360 view includes subscription + members + impersonation + Google status + usage.
+- `ClientsPage` + `ClientDetailPage` — Clients list is grouped by signup owner account: one client row per profile, showing signup display name/email and aggregating that owner's organization usage, team members and GBP connection state. Actual business locations remain in the separate Moffu Business section. Client details retain the primary organization as the existing admin detail target.
 - `PlatformMembersPage` + `TeamMemberDetailPage` — platform team management; invite/create via `admin-create-user` Edge Function; bulk delete via `admin-delete-member`
 - `RolesPage` — role/permission reference view
 - `AuditPage` — full audit_events log with filters
