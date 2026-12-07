@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState, View, Text, ScrollView, TouchableOpacity, Image,
-  ActivityIndicator, Platform, StyleSheet,
+  ActivityIndicator, Platform, StyleSheet, Share, Linking,
+  Animated,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +11,10 @@ import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
 import { trackFeaturedEvent } from '@/lib/featuredAnalytics';
 import { getDisplayName, getInitials } from '@/components/BusinessCard';
+
+const COVER_H = 220;
+const LOGO_SIZE = 76;
+const LOGO_OVERLAP = 36;
 
 interface BusinessDetail {
   id: string;
@@ -21,26 +26,64 @@ interface BusinessDetail {
   avg_rating: number | null;
   review_count: number | null;
   status: string;
-  website?: string | null;
+  google_location_id: string | null;
 }
 
-function StarRating({ rating, isDark }: { rating: number; isDark: boolean }) {
-  const full = Math.floor(rating);
-  const half = rating - full >= 0.5;
-  const stars = Array.from({ length: 5 }, (_, i) => {
-    if (i < full) return 'full';
-    if (i === full && half) return 'half';
-    return 'empty';
-  });
+interface Review {
+  id: string;
+  reviewer_name: string;
+  reviewer_photo_url: string | null;
+  rating: number;
+  body: string | null;
+  published_at: string;
+}
+
+function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 2 }}>
-      {stars.map((s, i) => (
-        <Text key={i} style={{ fontSize: 16, color: s === 'empty' ? (isDark ? '#374151' : '#D1D5DB') : '#F59E0B' }}>
-          {s === 'half' ? '½' : '★'}
-        </Text>
-      ))}
+      {Array.from({ length: 5 }, (_, i) => {
+        const filled = i < Math.floor(rating);
+        const half = !filled && i === Math.floor(rating) && rating % 1 >= 0.5;
+        return (
+          <Feather
+            key={i}
+            name="star"
+            size={size}
+            color={filled || half ? '#F59E0B' : '#D1D5DB'}
+          />
+        );
+      })}
     </View>
   );
+}
+
+function ReviewerAvatar({ name, photoUrl, isDark }: { name: string; photoUrl: string | null; isDark: boolean }) {
+  const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  if (photoUrl) {
+    return <Image source={{ uri: photoUrl }} style={styles.reviewerPhoto} />;
+  }
+  return (
+    <View style={[styles.reviewerInitialsBg, { backgroundColor: isDark ? '#2D2D2D' : '#EDE9FE' }]}>
+      <Text style={[styles.reviewerInitialsText, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{initials}</Text>
+    </View>
+  );
+}
+
+function formatDate(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
+  if (diff < 60) return 'Just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 31536000) return `${Math.floor(diff / 2592000)}mo ago`;
+  return `${Math.floor(diff / 31536000)}y ago`;
+}
+
+function formatReviewCount(n: number) {
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return `${n}`;
 }
 
 export default function BusinessDetailPage() {
@@ -52,8 +95,23 @@ export default function BusinessDetailPage() {
   const isDark = colorScheme === 'dark';
 
   const [biz, setBiz] = useState<BusinessDetail | null>(null);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saved, setSaved] = useState(false);
+  const [savingToggle, setSavingToggle] = useState(false);
+  const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
+  const heartScale = useRef(new Animated.Value(1)).current;
 
+  // ── theme ──────────────────────────────────────────────────────────────────
+  const bg         = isDark ? '#111111' : '#F5F5F7';
+  const card       = isDark ? '#1C1C1E' : '#FFFFFF';
+  const border     = isDark ? '#2A2A2A' : '#E5E7EB';
+  const ink        = isDark ? '#FFFFFF' : '#111827';
+  const subInk     = isDark ? '#9CA3AF' : '#6B7280';
+  const purpleLight = isDark ? '#2D2460' : '#EDE9FE';
+  const purpleText  = isDark ? '#A78BFA' : '#6C55E8';
+
+  // ── featured dwell tracking ────────────────────────────────────────────────
   useFocusEffect(useCallback(() => {
     if (!featuredPlacementId) return;
     let foregroundStartedAt: number | null = Date.now();
@@ -66,52 +124,113 @@ export default function BusinessDetailPage() {
         foregroundStartedAt = null;
       }
     };
-    const resume = () => {
-      if (foregroundStartedAt === null) foregroundStartedAt = Date.now();
-    };
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') resume(); else pause();
-    });
+    const resume = () => { if (foregroundStartedAt === null) foregroundStartedAt = Date.now(); };
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') resume(); else pause(); });
     return () => {
       pause();
-      subscription.remove();
-      if (!sent && elapsedMs >= 1000) {
-        sent = true;
-        void trackFeaturedEvent(featuredPlacementId, 'detail_dwell', elapsedMs);
-      }
+      sub.remove();
+      if (!sent && elapsedMs >= 1000) { sent = true; void trackFeaturedEvent(featuredPlacementId, 'detail_dwell', elapsedMs); }
     };
   }, [featuredPlacementId]));
 
-  const bg = isDark ? '#111111' : '#F8F9FA';
-  const card = isDark ? '#1A1A1A' : '#FFFFFF';
-  const border = isDark ? '#2A2A2A' : '#E5E7EB';
-  const textPrimary = isDark ? '#fff' : '#111827';
-  const textSecondary = isDark ? '#9CA3AF' : '#6B7280';
-
+  // ── data loading ───────────────────────────────────────────────────────────
   useEffect(() => {
     if (!id) return;
-    supabase
-      .from('organizations')
-      .select('id, name, logo_url, category, gbp_name, gbp_address, avg_rating, review_count, status')
-      .eq('id', id)
-      .single()
-      .then(({ data }) => {
-        if (data) setBiz(data as BusinessDetail);
-        setLoading(false);
-      });
+
+    async function load() {
+      const [bizRes, userRes] = await Promise.all([
+        supabase
+          .from('organizations')
+          .select('id, name, logo_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
+          .eq('id', id)
+          .single(),
+        supabase.auth.getUser(),
+      ]);
+
+      if (!bizRes.data) { setLoading(false); return; }
+      const bizData = bizRes.data as BusinessDetail;
+      setBiz(bizData);
+
+      // Load reviews and saved state in parallel
+      const [revRes, savedRes] = await Promise.all([
+        bizData.google_location_id
+          ? supabase
+              .from('reviews')
+              .select('id, reviewer_name, reviewer_photo_url, rating, body, published_at')
+              .eq('location_id', bizData.google_location_id)
+              .order('published_at', { ascending: false })
+              .limit(20)
+          : Promise.resolve({ data: [] }),
+        userRes.data?.user
+          ? supabase
+              .from('app_saved_businesses')
+              .select('id')
+              .eq('org_id', id)
+              .eq('user_id', userRes.data.user.id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+
+      if (revRes.data) setReviews(revRes.data as Review[]);
+      setSaved(!!savedRes.data);
+      setLoading(false);
+    }
+
+    void load();
   }, [id]);
 
+  // ── save / unsave ──────────────────────────────────────────────────────────
+  async function toggleSaved() {
+    if (savingToggle || !biz) return;
+    setSavingToggle(true);
+
+    Animated.sequence([
+      Animated.spring(heartScale, { toValue: 1.35, useNativeDriver: true, speed: 30 }),
+      Animated.spring(heartScale, { toValue: 1, useNativeDriver: true, speed: 20 }),
+    ]).start();
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setSavingToggle(false); return; }
+
+    if (saved) {
+      await supabase.from('app_saved_businesses').delete().eq('org_id', biz.id).eq('user_id', user.id);
+      setSaved(false);
+    } else {
+      await supabase.from('app_saved_businesses').insert({ org_id: biz.id, user_id: user.id });
+      setSaved(true);
+    }
+    setSavingToggle(false);
+  }
+
+  // ── share ──────────────────────────────────────────────────────────────────
+  async function handleShare() {
+    if (!biz) return;
+    const name = getDisplayName({ ...biz, featured: false });
+    await Share.share({
+      message: `Check out ${name} on Moffu!`,
+      title: name,
+    });
+  }
+
+  // ── directions ────────────────────────────────────────────────────────────
+  function openDirections() {
+    if (!biz?.gbp_address) return;
+    const encoded = encodeURIComponent(biz.gbp_address);
+    const url = Platform.OS === 'ios'
+      ? `maps://maps.apple.com/?q=${encoded}`
+      : `geo:0,0?q=${encoded}`;
+    Linking.openURL(url).catch(() =>
+      Linking.openURL(`https://maps.google.com/?q=${encoded}`)
+    );
+  }
+
+  // ── loading / not found ───────────────────────────────────────────────────
   if (loading) {
     return (
-      <View style={[styles.root, { backgroundColor: bg, paddingTop: insets.top }]}>
-        <View style={[styles.header, { borderBottomColor: border }]}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-            <Feather name="arrow-left" size={20} color={textPrimary} />
-          </TouchableOpacity>
-          <View style={styles.headerFlex} />
-        </View>
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator color="#6C55E8" />
+      <View style={[styles.root, { backgroundColor: bg }]}>
+        <View style={[styles.loadingCover, { height: COVER_H + insets.top, backgroundColor: purpleLight }]} />
+        <View style={styles.loadingCenter}>
+          <ActivityIndicator color="#6C55E8" size="large" />
         </View>
       </View>
     );
@@ -119,15 +238,16 @@ export default function BusinessDetailPage() {
 
   if (!biz) {
     return (
-      <View style={[styles.root, { backgroundColor: bg, paddingTop: insets.top }]}>
-        <View style={[styles.header, { borderBottomColor: border }]}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-            <Feather name="arrow-left" size={20} color={textPrimary} />
-          </TouchableOpacity>
-          <View style={styles.headerFlex} />
-        </View>
-        <View style={styles.loadingWrap}>
-          <Text style={{ color: textSecondary }}>Business not found.</Text>
+      <View style={[styles.root, { backgroundColor: bg }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={[styles.floatBtn, { top: insets.top + 12, left: 16, backgroundColor: card }]}
+          activeOpacity={0.8}
+        >
+          <Feather name="arrow-left" size={18} color={ink} />
+        </TouchableOpacity>
+        <View style={styles.loadingCenter}>
+          <Text style={{ color: subInk, fontSize: 16 }}>Business not found.</Text>
         </View>
       </View>
     );
@@ -135,66 +255,128 @@ export default function BusinessDetailPage() {
 
   const displayName = getDisplayName({ ...biz, featured: false });
   const initials = getInitials(displayName);
+  const hasLogo = !!biz.logo_url;
 
   return (
-    <View style={[styles.root, { backgroundColor: bg, paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={[styles.header, { borderBottomColor: border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-          <Feather name="arrow-left" size={20} color={textPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textPrimary }]} numberOfLines={1}>
-          {displayName}
-        </Text>
-        <View style={styles.backBtn} />
-      </View>
+    <View style={[styles.root, { backgroundColor: bg }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100 }}
+      >
+        {/* ── Cover section ───────────────────────────────────────────────── */}
+        <View style={{ height: COVER_H + insets.top }}>
+          {hasLogo ? (
+            <Image
+              source={{ uri: biz.logo_url! }}
+              style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[StyleSheet.absoluteFill, styles.coverGradient]} />
+          )}
+          {/* gradient overlay */}
+          <View style={[StyleSheet.absoluteFill, styles.coverOverlay]} />
+        </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* Hero card */}
-        <View style={[styles.heroCard, { backgroundColor: card, borderColor: border }, !isDark && styles.cardShadow]}>
-          {/* Logo */}
-          <View style={[styles.logoWrap, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
-            {biz.logo_url ? (
-              <Image source={{ uri: biz.logo_url }} style={styles.logoImg} />
+        {/* ── Profile strip (logo overlaps cover) ─────────────────────────── */}
+        <View style={[styles.profileStrip, { backgroundColor: card, borderColor: border }]}>
+          <View style={[styles.logoContainer, { marginTop: -(LOGO_SIZE / 2 + LOGO_OVERLAP) }]}>
+            {hasLogo ? (
+              <Image source={{ uri: biz.logo_url! }} style={styles.logo} />
             ) : (
-              <Text style={[styles.logoInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{initials}</Text>
+              <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
+                <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
+              </View>
             )}
           </View>
 
           {/* Name + category */}
-          <Text style={[styles.bizName, { color: textPrimary }]}>{displayName}</Text>
+          <Text style={[styles.bizName, { color: ink }]} numberOfLines={2}>{displayName}</Text>
           {biz.category ? (
-            <View style={[styles.catBadge, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
-              <Text style={[styles.catBadgeText, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{biz.category}</Text>
+            <View style={[styles.categoryBadge, { backgroundColor: purpleLight }]}>
+              <Text style={[styles.categoryText, { color: purpleText }]}>{biz.category}</Text>
             </View>
           ) : null}
 
           {/* Rating row */}
-          {biz.avg_rating !== null && biz.avg_rating !== undefined ? (
+          {biz.avg_rating ? (
             <View style={styles.ratingRow}>
-              <StarRating rating={biz.avg_rating} isDark={isDark} />
-              <Text style={[styles.ratingNum, { color: textPrimary }]}>{biz.avg_rating.toFixed(1)}</Text>
+              <Stars rating={biz.avg_rating} size={16} />
+              <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
               {biz.review_count ? (
-                <Text style={[styles.reviewCount, { color: textSecondary }]}>
-                  ({biz.review_count} reviews)
+                <Text style={[styles.ratingCount, { color: subInk }]}>
+                  ({formatReviewCount(biz.review_count)}+ ratings)
                 </Text>
               ) : null}
             </View>
           ) : null}
+        </View>
 
-          {/* Address */}
-          {biz.gbp_address ? (
-            <View style={styles.addressRow}>
-              <Feather name="map-pin" size={14} color={textSecondary} />
-              <Text style={[styles.address, { color: textSecondary }]} numberOfLines={2}>
-                {biz.gbp_address}
-              </Text>
+        {/* ── Info card ────────────────────────────────────────────────────── */}
+        <View style={[styles.card, { backgroundColor: card, borderColor: border }, !isDark && styles.shadow]}>
+          {/* Verified */}
+          <View style={styles.infoRow}>
+            <View style={[styles.infoIconWrap, { backgroundColor: '#D1FAE5' }]}>
+              <Feather name="check-circle" size={15} color="#059669" />
             </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.infoLabel, { color: ink }]}>Verified Business</Text>
+              <Text style={[styles.infoSub, { color: subInk }]}>Listed on Moffu</Text>
+            </View>
+          </View>
+
+          {biz.gbp_address ? (
+            <>
+              <View style={[styles.divider, { backgroundColor: border }]} />
+              <TouchableOpacity style={styles.infoRow} onPress={openDirections} activeOpacity={0.7}>
+                <View style={[styles.infoIconWrap, { backgroundColor: isDark ? '#1E2A3A' : '#EFF6FF' }]}>
+                  <Feather name="map-pin" size={15} color="#3B82F6" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.infoLabel, { color: ink }]} numberOfLines={2}>{biz.gbp_address}</Text>
+                  <Text style={[styles.infoSub, { color: '#3B82F6' }]}>Get directions</Text>
+                </View>
+                <Feather name="chevron-right" size={16} color={subInk} />
+              </TouchableOpacity>
+            </>
+          ) : null}
+
+          {biz.category ? (
+            <>
+              <View style={[styles.divider, { backgroundColor: border }]} />
+              <View style={styles.infoRow}>
+                <View style={[styles.infoIconWrap, { backgroundColor: purpleLight }]}>
+                  <Feather name="tag" size={15} color={purpleText} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.infoLabel, { color: ink }]}>{biz.category}</Text>
+                  <Text style={[styles.infoSub, { color: subInk }]}>Category</Text>
+                </View>
+              </View>
+            </>
+          ) : null}
+
+          {biz.avg_rating ? (
+            <>
+              <View style={[styles.divider, { backgroundColor: border }]} />
+              <View style={styles.infoRow}>
+                <View style={[styles.infoIconWrap, { backgroundColor: '#FEF3C7' }]}>
+                  <Feather name="star" size={15} color="#D97706" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.infoLabel, { color: ink }]}>
+                    {biz.avg_rating.toFixed(1)} stars
+                    {biz.review_count ? ` from ${biz.review_count} reviews` : ''}
+                  </Text>
+                  <Text style={[styles.infoSub, { color: subInk }]}>Google rating</Text>
+                </View>
+              </View>
+            </>
           ) : null}
         </View>
 
-        {/* Loyalty points banner */}
-        <View style={[styles.loyaltyCard, { backgroundColor: '#6C55E8' }]}>
+        {/* ── Loyalty points banner ────────────────────────────────────────── */}
+        <View style={styles.loyaltyCard}>
           <View style={styles.loyaltyLeft}>
             <Text style={styles.loyaltyTitle}>Earn Loyalty Points</Text>
             <Text style={styles.loyaltySub}>Visit this business and scan to earn points</Text>
@@ -205,31 +387,111 @@ export default function BusinessDetailPage() {
           </View>
         </View>
 
-        {/* Info section */}
-        <View style={[styles.infoCard, { backgroundColor: card, borderColor: border }, !isDark && styles.cardShadow]}>
-          <Text style={[styles.infoTitle, { color: textPrimary }]}>About</Text>
-          <View style={styles.infoRow}>
-            <Feather name="tag" size={15} color={textSecondary} />
-            <Text style={[styles.infoText, { color: textSecondary }]}>
-              {biz.category ?? 'General'} business
-            </Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Feather name="check-circle" size={15} color="#10B981" />
-            <Text style={[styles.infoText, { color: textSecondary }]}>
-              Verified Moffu Business
-            </Text>
-          </View>
-          {biz.avg_rating !== null && biz.avg_rating !== undefined ? (
-            <View style={styles.infoRow}>
-              <Feather name="star" size={15} color="#F59E0B" />
-              <Text style={[styles.infoText, { color: textSecondary }]}>
-                {biz.avg_rating.toFixed(1)} Google rating{biz.review_count ? ` from ${biz.review_count} reviews` : ''}
-              </Text>
+        {/* ── Reviews ─────────────────────────────────────────────────────── */}
+        {reviews.length > 0 ? (
+          <View style={[styles.card, { backgroundColor: card, borderColor: border }, !isDark && styles.shadow]}>
+            <View style={styles.reviewsHeader}>
+              <Text style={[styles.sectionTitle, { color: ink }]}>Reviews</Text>
+              {biz.review_count ? (
+                <View style={[styles.reviewCountBadge, { backgroundColor: purpleLight }]}>
+                  <Text style={[styles.reviewCountBadgeText, { color: purpleText }]}>
+                    {formatReviewCount(biz.review_count)}+
+                  </Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
+
+            {reviews.map((r, idx) => {
+              const expanded = expandedReviews.has(r.id);
+              const longBody = (r.body?.length ?? 0) > 160;
+              return (
+                <View key={r.id}>
+                  {idx > 0 ? <View style={[styles.divider, { backgroundColor: border, marginVertical: 16 }]} /> : null}
+                  <View style={styles.reviewRow}>
+                    <ReviewerAvatar name={r.reviewer_name} photoUrl={r.reviewer_photo_url} isDark={isDark} />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <View style={styles.reviewMeta}>
+                        <Text style={[styles.reviewerName, { color: ink }]} numberOfLines={1}>
+                          {r.reviewer_name}
+                        </Text>
+                        <Text style={[styles.reviewDate, { color: subInk }]}>{formatDate(r.published_at)}</Text>
+                      </View>
+                      <Stars rating={r.rating} size={12} />
+                      {r.body ? (
+                        <>
+                          <Text
+                            style={[styles.reviewBody, { color: subInk }]}
+                            numberOfLines={expanded ? undefined : 4}
+                          >
+                            {r.body}
+                          </Text>
+                          {longBody ? (
+                            <TouchableOpacity
+                              onPress={() => {
+                                setExpandedReviews(prev => {
+                                  const next = new Set(prev);
+                                  expanded ? next.delete(r.id) : next.add(r.id);
+                                  return next;
+                                });
+                              }}
+                              activeOpacity={0.7}
+                            >
+                              <Text style={{ color: purpleText, fontSize: 13, fontWeight: '600', marginTop: 2 }}>
+                                {expanded ? 'Show less' : 'Read more'}
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {r.rating >= 1 && r.rating < 3 ? (
+                        <View style={[styles.ratingChip, { backgroundColor: '#FEE2E2' }]}>
+                          <Text style={{ color: '#DC2626', fontSize: 11, fontWeight: '600' }}>
+                            {r.rating === 1 ? '1 star' : '2 stars'}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
+
+      {/* ── Floating header buttons (always on top of cover) ─────────────── */}
+      <TouchableOpacity
+        onPress={() => router.back()}
+        style={[styles.floatBtn, { top: insets.top + 12, left: 16, backgroundColor: 'rgba(0,0,0,0.38)' }]}
+        activeOpacity={0.8}
+      >
+        <Feather name="arrow-left" size={18} color="#fff" />
+      </TouchableOpacity>
+
+      <View style={[styles.floatGroup, { top: insets.top + 12, right: 16 }]}>
+        <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+          <TouchableOpacity
+            onPress={toggleSaved}
+            style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+            activeOpacity={0.8}
+            disabled={savingToggle}
+          >
+            <Feather
+              name="heart"
+              size={18}
+              color={saved ? '#EF4444' : '#fff'}
+              style={saved ? { opacity: 1 } : { opacity: 0.9 }}
+            />
+          </TouchableOpacity>
+        </Animated.View>
+        <TouchableOpacity
+          onPress={handleShare}
+          style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+          activeOpacity={0.8}
+        >
+          <Feather name="share-2" size={18} color="#fff" />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -237,62 +499,79 @@ export default function BusinessDetailPage() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  coverGradient: {
+    backgroundColor: '#6C55E8',
   },
-  headerFlex: { flex: 1 },
-  backBtn: { width: 36, alignItems: 'flex-start' },
-  headerTitle: { flex: 1, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  coverOverlay: {
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
 
-  loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  profileStrip: {
+    marginHorizontal: 16,
+    marginTop: -LOGO_OVERLAP,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  logoContainer: {
+    alignItems: 'center',
+  },
+  logo: {
+    width: LOGO_SIZE,
+    height: LOGO_SIZE,
+    borderRadius: LOGO_SIZE / 2,
+    borderWidth: 3,
+    borderColor: '#fff',
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8 },
+      android: { elevation: 6 },
+    }),
+  },
+  logoFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoInitials: { fontSize: 22, fontWeight: '800' },
+  bizName: { fontSize: 22, fontWeight: '800', textAlign: 'center', lineHeight: 28 },
+  categoryBadge: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
+  categoryText: { fontSize: 13, fontWeight: '600' },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ratingNum: { fontSize: 17, fontWeight: '700' },
+  ratingCount: { fontSize: 13 },
 
-  cardShadow: {
+  card: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+  },
+  shadow: {
     ...Platform.select({
       ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 10 },
       android: { elevation: 3 },
     }),
   },
 
-  heroCard: {
-    margin: 20,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 24,
-    alignItems: 'center',
-    gap: 10,
-  },
-  logoWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    marginBottom: 4,
-  },
-  logoImg: { width: 80, height: 80, borderRadius: 40 },
-  logoInitials: { fontSize: 26, fontWeight: '800' },
-  bizName: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  catBadge: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
-  catBadgeText: { fontSize: 13, fontWeight: '600' },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  ratingNum: { fontSize: 16, fontWeight: '700' },
-  reviewCount: { fontSize: 13 },
-  addressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingHorizontal: 8 },
-  address: { flex: 1, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: -16 },
+
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  infoIconWrap: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  infoLabel: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
+  infoSub: { fontSize: 12, marginTop: 1 },
 
   loyaltyCard: {
-    marginHorizontal: 20,
-    marginBottom: 16,
+    marginHorizontal: 16,
+    marginTop: 12,
     borderRadius: 16,
     padding: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    backgroundColor: '#6C55E8',
   },
   loyaltyLeft: { flex: 1, gap: 4 },
   loyaltyTitle: { color: '#fff', fontSize: 16, fontWeight: '700' },
@@ -305,14 +584,37 @@ const styles = StyleSheet.create({
   loyaltyPts: { color: '#fff', fontSize: 18, fontWeight: '800' },
   loyaltyPtsLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 11 },
 
-  infoCard: {
-    marginHorizontal: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 18,
-    gap: 12,
+  reviewsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  sectionTitle: { fontSize: 18, fontWeight: '800' },
+  reviewCountBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3 },
+  reviewCountBadgeText: { fontSize: 12, fontWeight: '700' },
+
+  reviewRow: { flexDirection: 'row', gap: 12 },
+  reviewerPhoto: { width: 40, height: 40, borderRadius: 20 },
+  reviewerInitialsBg: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  reviewerInitialsText: { fontSize: 14, fontWeight: '700' },
+  reviewMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  reviewerName: { fontSize: 14, fontWeight: '700', flex: 1 },
+  reviewDate: { fontSize: 12 },
+  reviewBody: { fontSize: 14, lineHeight: 21, marginTop: 2 },
+  ratingChip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start', marginTop: 4 },
+
+  floatBtn: {
+    position: 'absolute',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
   },
-  infoTitle: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  infoText: { fontSize: 14, flex: 1 },
+  floatGroup: {
+    position: 'absolute',
+    flexDirection: 'row',
+    gap: 8,
+    zIndex: 10,
+  },
+
+  loadingCover: { width: '100%' },
+  loadingCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 60 },
 });
