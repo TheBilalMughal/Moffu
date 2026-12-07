@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { trackFeaturedEvent } from '@/lib/featuredAnalytics';
 import { getDisplayName, getInitials } from '@/components/BusinessCard';
 
-const COVER_H = 260;
+const COVER_H = 200;
 const LOGO_SIZE = 76;
 const LOGO_OVERLAP = 36;
 
@@ -285,7 +285,7 @@ export default function BusinessDetailPage() {
 
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        style={[styles.scrollView, { top: insets.top + ICONS_H }]}
+        style={[styles.scrollView, { top: insets.top + ICONS_H, backgroundColor: 'transparent' }]}
         contentContainerStyle={{ paddingTop: COVER_H - ICONS_H - OVERLAP, paddingBottom: 100 }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
