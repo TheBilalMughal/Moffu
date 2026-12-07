@@ -58,7 +58,6 @@ export function BusinessCard({
   const displayName = getDisplayName(biz);
   const initials = getInitials(displayName);
   const rating = biz.avg_rating ?? null;
-  const coverImage = biz.cover_url || biz.logo_url;
 
   return (
     <TouchableOpacity
@@ -73,10 +72,10 @@ export function BusinessCard({
         !isDark && styles.bizShadow,
       ]}
     >
-      {/* Cover banner */}
+      {/* Cover banner — uses cover_url only; gradient fallback if not set */}
       <View style={styles.bizCoverWrap}>
-        {coverImage ? (
-          <Image source={{ uri: coverImage }} style={styles.bizCoverImg} resizeMode="cover" />
+        {biz.cover_url ? (
+          <Image source={{ uri: biz.cover_url }} style={styles.bizCoverImg} resizeMode="cover" />
         ) : (
           <View style={[styles.bizCoverFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]}>
             <Text style={[styles.bizCoverInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{initials}</Text>
@@ -191,8 +190,6 @@ export function StripCard({
   const initials = getInitials(displayName);
   const badge = STRIP_BADGE[variant];
 
-  const coverImage = biz.cover_url || biz.logo_url;
-
   return (
     <TouchableOpacity
       activeOpacity={0.8}
@@ -203,10 +200,10 @@ export function StripCard({
         !isDark && styles.stripShadow,
       ]}
     >
-      {/* Cover image at top */}
+      {/* Cover image at top — uses cover_url only; gradient fallback if not set */}
       <View style={styles.stripCoverWrap}>
-        {coverImage ? (
-          <Image source={{ uri: coverImage }} style={styles.stripCoverImg} resizeMode="cover" />
+        {biz.cover_url ? (
+          <Image source={{ uri: biz.cover_url }} style={styles.stripCoverImg} resizeMode="cover" />
         ) : (
           <View style={[styles.stripCoverFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]}>
             <Text style={[styles.stripInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{initials}</Text>
