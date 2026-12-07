@@ -101,16 +101,7 @@ export default function BusinessDetailPage() {
   const [savingToggle, setSavingToggle] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
   const heartScale = useRef(new Animated.Value(1)).current;
-  const scrollY = useRef(new Animated.Value(0)).current;
-
-  // sticky name bar: fades in when profile strip scrolls up to icons area
-  // cover is now fixed, so threshold is relative to scroll position only
-  const STICKY_THRESHOLD = 96;
-  const stickyOpacity = scrollY.interpolate({
-    inputRange: [STICKY_THRESHOLD, STICKY_THRESHOLD + 24],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
+  const ICONS_H = 64; // height of back/heart/share buttons row (excluding safe area)
 
   // ── theme ──────────────────────────────────────────────────────────────────
   const bg         = isDark ? '#111111' : '#F5F5F7';
@@ -283,17 +274,13 @@ export default function BusinessDetailPage() {
         <View style={[StyleSheet.absoluteFill, styles.coverOverlay]} />
       </View>
 
-      <Animated.ScrollView
+      <ScrollView
         showsVerticalScrollIndicator={false}
-        style={{ backgroundColor: 'transparent' }}
-        contentContainerStyle={{ paddingTop: COVER_H + insets.top, paddingBottom: 100 }}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true },
-        )}
-        scrollEventThrottle={16}
+        stickyHeaderIndices={[0]}
+        style={[styles.scrollView, { top: insets.top + ICONS_H }]}
+        contentContainerStyle={{ paddingTop: COVER_H - ICONS_H - 24, paddingBottom: 100 }}
       >
-        {/* ── Profile strip ───────────────────────────────────────────────── */}
+        {/* ── Profile strip — sticky at top of scroll view (below icons) ── */}
         <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border }]}>
           {/* Logo + Name row */}
           <View style={styles.profileNameRow}>
@@ -446,43 +433,7 @@ export default function BusinessDetailPage() {
             })}
           </View>
         ) : null}
-      </Animated.ScrollView>
-
-      {/* ── Sticky name bar (appears below icons when profile scrolls up) ── */}
-      <Animated.View
-        style={[
-          styles.stickyNameBar,
-          {
-            opacity: stickyOpacity,
-            backgroundColor: card,
-            borderBottomColor: border,
-            top: insets.top + 64,
-          },
-        ]}
-        pointerEvents="none"
-      >
-        <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
-          {hasLogo ? (
-            <Image source={{ uri: biz.logo_url! }} style={StyleSheet.absoluteFill} />
-          ) : (
-            <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
-          )}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
-          {biz.avg_rating ? (
-            <View style={styles.ratingRow}>
-              <Stars rating={biz.avg_rating} size={11} />
-              <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
-              {biz.review_count ? (
-                <Text style={[styles.ratingCount, { color: subInk }]}>
-                  ({formatReviewCount(biz.review_count)}+)
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-      </Animated.View>
+      </ScrollView>
 
       {/* ── Header buttons bar (always on top) ───────────────────────────── */}
       <View style={[styles.headerBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
@@ -526,6 +477,7 @@ export default function BusinessDetailPage() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   coverFixed: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 0 },
+  scrollView: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 
   coverGradient: {
     backgroundColor: '#6C55E8',
@@ -652,20 +604,6 @@ const styles = StyleSheet.create({
 
   loadingCover: { width: '100%' },
   loadingCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 60 },
-
-  stickyNameBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    marginTop: 8,
-  },
 
   sectionSeparator: {
     flexDirection: 'row',
