@@ -435,7 +435,7 @@ export default function BusinessDetailPage() {
         style={[
           styles.profileStrip,
           styles.stickyStrip,
-          { opacity: stickyOpacity, top: insets.top + ICONS_H },
+          { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H },
         ]}
         pointerEvents="none"
       >
