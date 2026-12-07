@@ -99,14 +99,16 @@ export function BusinessCard({
         </View>
 
         <View style={styles.bizNameWrap}>
-          <Text style={[styles.bizName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={1}>
-            {displayName}
-          </Text>
-          {biz.gbp_address ? (
-            <Text style={[styles.bizAddr, { color: isDark ? '#6B7280' : '#9CA3AF' }]} numberOfLines={1}>
-              {biz.gbp_address}
+          <View>
+            <Text style={[styles.bizName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={1}>
+              {displayName}
             </Text>
-          ) : null}
+            {biz.gbp_address ? (
+              <Text style={[styles.bizAddr, { color: isDark ? '#6B7280' : '#9CA3AF' }]} numberOfLines={1}>
+                {biz.gbp_address}
+              </Text>
+            ) : null}
+          </View>
           {rating !== null ? (
             <Text style={styles.bizRating}>
               ★ {rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count} reviews` : ''}
@@ -210,7 +212,7 @@ export function StripCard({
             </Text>
           )}
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0, justifyContent: 'space-between', minHeight: 40 }}>
           <Text style={[styles.stripName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={2}>
             {displayName}
           </Text>
@@ -263,14 +265,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#6C55E8', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3,
   },
   featuredText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  bizRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  bizRow: { flexDirection: 'row', alignItems: 'stretch', gap: 12, padding: 14 },
   bizAvatar: {
     width: 46, height: 46, borderRadius: 23,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
   },
   bizLogoImg: { width: 46, height: 46, borderRadius: 23 },
   bizInitials: { fontSize: 15, fontWeight: '700' },
-  bizNameWrap: { flex: 1, minWidth: 0 },
+  bizNameWrap: { flex: 1, minWidth: 0, justifyContent: 'space-between', minHeight: 46 },
   bizName: { fontSize: 15, fontWeight: '600' },
   bizAddr: { fontSize: 12, marginTop: 2 },
   bizRating: { fontSize: 12, fontWeight: '600', color: '#B45309', marginTop: 2 },
