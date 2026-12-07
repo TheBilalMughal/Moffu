@@ -443,10 +443,12 @@ export default function BusinessDetailPage() {
         style={[
           styles.profileStrip,
           styles.stickyStrip,
-          { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+          { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H },
         ]}
         pointerEvents="none"
       >
+        {/* Solid rect behind rounded corners to block scrolling content */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: card, borderRadius: 0, top: 0, bottom: 0 }]} />
         <View style={styles.profileNameRow}>
           <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
             {hasLogo ? (
