@@ -27,6 +27,7 @@ interface BusinessDetail {
   review_count: number | null;
   status: string;
   google_location_id: string | null;
+  google_locations: { latitude: number | null; longitude: number | null } | null;
 }
 
 interface Review {
@@ -157,7 +158,7 @@ export default function BusinessDetailPage() {
       const [bizRes, userRes] = await Promise.all([
         supabase
           .from('organizations')
-          .select('id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
+          .select('id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id, google_locations(latitude, longitude)')
           .eq('id', id)
           .single(),
         supabase.auth.getUser(),
@@ -230,14 +231,26 @@ export default function BusinessDetailPage() {
 
   // ── directions ────────────────────────────────────────────────────────────
   function openDirections() {
-    if (!biz?.gbp_address) return;
-    const encoded = encodeURIComponent(biz.gbp_address);
-    const url = Platform.OS === 'ios'
-      ? `maps://maps.apple.com/?q=${encoded}`
-      : `geo:0,0?q=${encoded}`;
-    Linking.openURL(url).catch(() =>
-      Linking.openURL(`https://maps.google.com/?q=${encoded}`)
-    );
+    if (!biz) return;
+    const lat = biz.google_locations?.latitude;
+    const lng = biz.google_locations?.longitude;
+    const name = encodeURIComponent(biz.gbp_name ?? biz.name);
+    if (lat != null && lng != null) {
+      const url = Platform.OS === 'ios'
+        ? `maps://maps.apple.com/?ll=${lat},${lng}&q=${name}`
+        : `geo:${lat},${lng}?q=${lat},${lng}(${name})`;
+      Linking.openURL(url).catch(() =>
+        Linking.openURL(`https://maps.google.com/maps?q=${lat},${lng}`)
+      );
+    } else if (biz.gbp_address) {
+      const encoded = encodeURIComponent(biz.gbp_address);
+      const url = Platform.OS === 'ios'
+        ? `maps://maps.apple.com/?q=${encoded}`
+        : `geo:0,0?q=${encoded}`;
+      Linking.openURL(url).catch(() =>
+        Linking.openURL(`https://maps.google.com/?q=${encoded}`)
+      );
+    }
   }
 
   // ── loading / not found ───────────────────────────────────────────────────
@@ -438,12 +451,6 @@ export default function BusinessDetailPage() {
         ) : null}
       </Animated.ScrollView>
 
-      {/* Backing rect blocks scroll content from showing through sticky strip's transparent corners */}
-      <Animated.View
-        style={{ position: 'absolute', left: 0, right: 0, top: insets.top + ICONS_H, height: 200, backgroundColor: card, zIndex: 9, opacity: stickyOpacity }}
-        pointerEvents="none"
-      />
-
       {/* ── Sticky profile strip (fades in when scrollable one leaves view) */}
       <Animated.View
         style={[
@@ -451,7 +458,7 @@ export default function BusinessDetailPage() {
           styles.stickyStrip,
           { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H },
         ]}
-        pointerEvents="none"
+        pointerEvents="box-none"
       >
         <View style={styles.profileNameRow}>
           <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
@@ -483,11 +490,11 @@ export default function BusinessDetailPage() {
           </View>
         </View>
         {biz.gbp_address ? (
-          <View style={[styles.addressRow, { borderTopColor: border }]}>
+          <TouchableOpacity style={[styles.addressRow, { borderTopColor: border }]} onPress={openDirections} activeOpacity={0.7}>
             <Feather name="map-pin" size={13} color="#3B82F6" />
             <Text style={[styles.addressText, { color: subInk }]} numberOfLines={1}>{biz.gbp_address}</Text>
             <Feather name="chevron-right" size={13} color={subInk} />
-          </View>
+          </TouchableOpacity>
         ) : null}
       </Animated.View>
 
