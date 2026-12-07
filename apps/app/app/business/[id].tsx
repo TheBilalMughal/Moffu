@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState, View, Text, ScrollView, TouchableOpacity, Image,
-  ActivityIndicator, Platform, StyleSheet, Share, Linking,
-  Animated,
+  ActivityIndicator, Platform, StyleSheet, Share, Linking, Animated,
 } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -102,21 +101,6 @@ export default function BusinessDetailPage() {
   const [savingToggle, setSavingToggle] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
   const heartScale = useRef(new Animated.Value(1)).current;
-  const scrollY = useRef(new Animated.Value(0)).current;
-
-  // ── header opacity: fades in after COVER_H - 60 ───────────────────────────
-  const HEADER_IN  = COVER_H - 60;
-  const HEADER_OUT = COVER_H;
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [HEADER_IN, HEADER_OUT],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-  const headerNameTranslateY = scrollY.interpolate({
-    inputRange: [HEADER_IN, HEADER_OUT],
-    outputRange: [8, 0],
-    extrapolate: 'clamp',
-  });
 
   // ── theme ──────────────────────────────────────────────────────────────────
   const bg         = isDark ? '#111111' : '#F5F5F7';
@@ -275,40 +259,12 @@ export default function BusinessDetailPage() {
     <View style={[styles.root, { backgroundColor: bg }]}>
       <Stack.Screen options={{ gestureEnabled: false, headerShown: false }} />
 
-      {/* ── Sticky collapsing header ───────────────────────────────────────── */}
-      <Animated.View
-        style={[
-          styles.stickyHeader,
-          {
-            opacity: headerOpacity,
-            backgroundColor: card,
-            borderBottomColor: border,
-            paddingTop: insets.top,
-          },
-        ]}
-        pointerEvents="none"
-      >
-        <Animated.Text
-          style={[
-            styles.stickyHeaderName,
-            { color: ink, transform: [{ translateY: headerNameTranslateY }] },
-          ]}
-          numberOfLines={1}
-        >
-          {biz ? getDisplayName({ ...biz, featured: false }) : ''}
-        </Animated.Text>
-      </Animated.View>
-
-      <Animated.ScrollView
+      <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true },
-        )}
-        scrollEventThrottle={16}
+        stickyHeaderIndices={[1]}
       >
-        {/* ── Cover section ───────────────────────────────────────────────── */}
+        {/* ── Cover section (index 0) ──────────────────────────────────────── */}
         <View style={{ height: COVER_H + insets.top }}>
           {biz.cover_url ? (
             <Image
@@ -319,12 +275,11 @@ export default function BusinessDetailPage() {
           ) : (
             <View style={[StyleSheet.absoluteFill, styles.coverGradient]} />
           )}
-          {/* gradient overlay */}
           <View style={[StyleSheet.absoluteFill, styles.coverOverlay]} />
         </View>
 
-        {/* ── Profile strip ───────────────────────────────────────────────── */}
-        <View style={[styles.profileStrip, { backgroundColor: card, borderColor: border }]}>
+        {/* ── Profile strip (index 1 — sticky) ────────────────────────────── */}
+        <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border }]}>
           {/* Logo + Name row */}
           <View style={styles.profileNameRow}>
             <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
@@ -334,26 +289,24 @@ export default function BusinessDetailPage() {
                 <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
               )}
             </View>
-            <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
-          </View>
-
-          {/* Rating row */}
-          {biz.avg_rating ? (
-            <View style={styles.ratingRow}>
-              <Stars rating={biz.avg_rating} size={13} />
-              <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
-              {biz.review_count ? (
-                <Text style={[styles.ratingCount, { color: subInk }]}>
-                  ({formatReviewCount(biz.review_count)}+)
-                </Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
+              {biz.avg_rating ? (
+                <View style={styles.ratingRow}>
+                  <Stars rating={biz.avg_rating} size={12} />
+                  <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
+                  {biz.review_count ? (
+                    <Text style={[styles.ratingCount, { color: subInk }]}>
+                      ({formatReviewCount(biz.review_count)}+)
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {biz.category ? (
+                <Text style={[styles.categoryFlat, { color: subInk }]} numberOfLines={1}>{biz.category}</Text>
               ) : null}
             </View>
-          ) : null}
-
-          {/* Category */}
-          {biz.category ? (
-            <Text style={[styles.categoryFlat, { color: subInk }]}>{biz.category}</Text>
-          ) : null}
+          </View>
         </View>
 
         {/* ── Info card ────────────────────────────────────────────────────── */}
@@ -478,7 +431,7 @@ export default function BusinessDetailPage() {
             })}
           </View>
         ) : null}
-      </Animated.ScrollView>
+      </ScrollView>
 
       {/* ── Header buttons bar (always on top) ───────────────────────────── */}
       <View style={[styles.headerBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
@@ -530,18 +483,18 @@ const styles = StyleSheet.create({
   },
 
   profileStrip: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: -24,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
-    paddingVertical: 16,
-    gap: 8,
+    paddingTop: 18,
+    paddingBottom: 14,
   },
   profileNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   logo: {
     width: LOGO_SIZE,
@@ -557,11 +510,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoInitials: { fontSize: 22, fontWeight: '800' },
-  bizName: { fontSize: 17, fontWeight: '700', lineHeight: 22, flex: 1 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  ratingNum: { fontSize: 14, fontWeight: '700' },
+  bizName: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  ratingNum: { fontSize: 13, fontWeight: '700' },
   ratingCount: { fontSize: 12 },
-  categoryFlat: { fontSize: 13 },
+  categoryFlat: { fontSize: 12, marginTop: 2 },
 
   card: {
     marginHorizontal: 16,
@@ -647,23 +600,6 @@ const styles = StyleSheet.create({
 
   loadingCover: { width: '100%' },
   loadingCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 60 },
-
-  stickyHeader: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: 12,
-    paddingHorizontal: 60,
-    alignItems: 'center',
-  },
-  stickyHeaderName: {
-    fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
 
   sectionSeparator: {
     flexDirection: 'row',
