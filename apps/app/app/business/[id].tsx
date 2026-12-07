@@ -294,45 +294,45 @@ export default function BusinessDetailPage() {
         scrollEventThrottle={16}
       >
         {/* ── Profile strip — sticky at top of scroll view (below icons) ── */}
-        <View style={[styles.profileStrip, { backgroundColor: 'transparent', borderBottomColor: 'transparent' }]}>
+        <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border }]}>
           {/* Logo + Name row */}
           <View style={styles.profileNameRow}>
-            <View style={[styles.logo, styles.logoFallback, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+            <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
               {hasLogo ? (
                 <Image source={{ uri: biz.logo_url! }} style={StyleSheet.absoluteFill} />
               ) : (
-                <Text style={[styles.logoInitials, { color: '#fff' }]}>{initials}</Text>
+                <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
               )}
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               {/* Name + verified badge */}
               <View style={styles.nameVerifiedRow}>
-                <Text style={[styles.bizName, { color: '#fff', flex: 1 }]} numberOfLines={1}>{displayName}</Text>
-                <Feather name="check-circle" size={15} color="#34D399" style={{ marginLeft: 6 }} />
+                <Text style={[styles.bizName, { color: ink, flex: 1 }]} numberOfLines={1}>{displayName}</Text>
+                <Feather name="check-circle" size={15} color="#059669" style={{ marginLeft: 6 }} />
               </View>
               {biz.avg_rating ? (
                 <View style={styles.ratingRow}>
                   <Stars rating={biz.avg_rating} size={12} />
-                  <Text style={[styles.ratingNum, { color: '#fff' }]}>{biz.avg_rating.toFixed(1)}</Text>
+                  <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
                   {biz.review_count ? (
-                    <Text style={[styles.ratingCount, { color: 'rgba(255,255,255,0.7)' }]}>
+                    <Text style={[styles.ratingCount, { color: subInk }]}>
                       ({formatReviewCount(biz.review_count)}+)
                     </Text>
                   ) : null}
                 </View>
               ) : null}
               {biz.category ? (
-                <Text style={[styles.categoryFlat, { color: 'rgba(255,255,255,0.75)' }]} numberOfLines={1}>{biz.category}</Text>
+                <Text style={[styles.categoryFlat, { color: subInk }]} numberOfLines={1}>{biz.category}</Text>
               ) : null}
             </View>
           </View>
 
           {/* Address flat row */}
           {biz.gbp_address ? (
-            <TouchableOpacity style={[styles.addressRow, { borderTopColor: 'rgba(255,255,255,0.2)' }]} onPress={openDirections} activeOpacity={0.7}>
-              <Feather name="map-pin" size={13} color="rgba(255,255,255,0.8)" />
-              <Text style={[styles.addressText, { color: 'rgba(255,255,255,0.75)' }]} numberOfLines={1}>{biz.gbp_address}</Text>
-              <Feather name="chevron-right" size={13} color="rgba(255,255,255,0.5)" />
+            <TouchableOpacity style={[styles.addressRow, { borderTopColor: border }]} onPress={openDirections} activeOpacity={0.7}>
+              <Feather name="map-pin" size={13} color="#3B82F6" />
+              <Text style={[styles.addressText, { color: subInk }]} numberOfLines={1}>{biz.gbp_address}</Text>
+              <Feather name="chevron-right" size={13} color={subInk} />
             </TouchableOpacity>
           ) : null}
         </View>
