@@ -27,7 +27,6 @@ interface BusinessDetail {
   review_count: number | null;
   status: string;
   google_location_id: string | null;
-  google_locations: { latitude: number | null; longitude: number | null; dataforseo_place_id: string | null; } | null;
 }
 
 interface Review {
@@ -158,7 +157,7 @@ export default function BusinessDetailPage() {
       const [bizRes, userRes] = await Promise.all([
         supabase
           .from('organizations')
-          .select('id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id, google_locations(latitude, longitude, dataforseo_place_id)')
+          .select('id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
           .eq('id', id)
           .single(),
         supabase.auth.getUser(),
@@ -231,27 +230,9 @@ export default function BusinessDetailPage() {
 
   // ── directions ────────────────────────────────────────────────────────────
   function openDirections() {
-    if (!biz) return;
-    // dataforseo_place_id column stores Google BPG API's metadata.placeId
-    const googlePlaceId = biz.google_locations?.dataforseo_place_id;
-    const lat = biz.google_locations?.latitude;
-    const lng = biz.google_locations?.longitude;
-    const bizName = encodeURIComponent(biz.gbp_name ?? biz.name);
-
-    if (googlePlaceId) {
-      // Direct link to the Google Business Profile card
-      Linking.openURL(`https://maps.google.com/?q=place_id:${googlePlaceId}`);
-    } else if (lat != null && lng != null) {
-      const url = Platform.OS === 'ios'
-        ? `maps://maps.apple.com/?ll=${lat},${lng}&q=${bizName}`
-        : `geo:${lat},${lng}?q=${lat},${lng}(${bizName})`;
-      Linking.openURL(url).catch(() =>
-        Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${bizName}`)
-      );
-    } else if (biz.gbp_address) {
-      const encoded = encodeURIComponent(biz.gbp_address);
-      Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encoded}`);
-    }
+    if (!biz?.gbp_address) return;
+    const encoded = encodeURIComponent(biz.gbp_address);
+    Linking.openURL(`https://maps.google.com/?q=${encoded}`);
   }
 
   // ── loading / not found ───────────────────────────────────────────────────
