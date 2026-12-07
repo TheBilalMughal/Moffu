@@ -389,8 +389,6 @@ export default function DiscoverPage() {
     const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
       id: o.id, name: o.name, logo_url: o.logo_url, cover_url: o.cover_url ?? null,
       featured: featuredByBusiness.has(o.id), created_at: o.created_at,
-      featured_cover_url: featuredByBusiness.get(o.id)?.cover_image_url ?? null,
-      featured_label: featuredByBusiness.get(o.id)?.campaign_label ?? null,
       featured_placement_id: featuredByBusiness.get(o.id)?.id ?? null,
       category: o.category ?? null,
       gbp_name: o.gbp_name ?? null,

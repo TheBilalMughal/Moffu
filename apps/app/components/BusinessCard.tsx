@@ -24,8 +24,6 @@ export interface Business {
   gbp_address?: string | null;
   avg_rating?: number | null;
   review_count?: number | null;
-  featured_cover_url?: string | null;
-  featured_label?: string | null;
   featured_placement_id?: string | null;
 }
 
@@ -136,7 +134,7 @@ export function FeaturedBusinessCard({ biz, isDark, onPress }: {
   onPress: () => void;
 }) {
   const name = getDisplayName(biz);
-  const image = biz.featured_cover_url || biz.logo_url;
+  const image = biz.cover_url || biz.logo_url;
   return (
     <TouchableOpacity activeOpacity={0.86} onPress={onPress} style={[styles.featuredCard, { backgroundColor: isDark ? '#1A1A1A' : '#fff' }]}>
       <View style={styles.featuredImageWrap}>
