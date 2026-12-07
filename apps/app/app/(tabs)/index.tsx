@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, TextInput, TouchableOpacity,
+  View, Text, ScrollView, FlatList, TextInput, TouchableOpacity, type ViewToken,
   ActivityIndicator, Platform, StyleSheet, Image, Dimensions, Animated,
   RefreshControl,
 } from 'react-native';
@@ -10,9 +10,10 @@ import Feather from '@expo/vector-icons/Feather';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
+import { trackFeaturedEvent } from '@/lib/featuredAnalytics';
 import { getNativeBannerAd, getNativeBannerAdSize } from '@/lib/ads-safe';
 import { AD_UNIT_IDS } from '@/lib/ads';
-import { Business, BusinessCard, StripCard } from '@/components/BusinessCard';
+import { Business, BusinessCard, FeaturedBusinessCard, StripCard } from '@/components/BusinessCard';
 
 const SCREEN_W = Dimensions.get('window').width;
 
@@ -309,6 +310,18 @@ export default function DiscoverPage() {
 
   // Header collapse follows the scroll position
   const scrollY = useRef(new Animated.Value(0)).current;
+  const seenFeatured = useRef(new Set<string>());
+  const featuredViewabilityConfig = useRef({ itemVisiblePercentThreshold: 50, minimumViewTime: 1000 }).current;
+  const onFeaturedViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    for (const token of viewableItems) {
+      const biz = token.item as Business | undefined;
+      const placementId = biz?.featured_placement_id;
+      if (token.isViewable && placementId && !seenFeatured.current.has(placementId)) {
+        seenFeatured.current.add(placementId);
+        void trackFeaturedEvent(placementId, 'impression');
+      }
+    }
+  }).current;
   const [headerH, setHeaderH] = useState(0);
   const collapse = (from: number, to: number) => scrollY.interpolate({
     inputRange: [0, BANNER_SECTION_H],
@@ -360,12 +373,25 @@ export default function DiscoverPage() {
         .eq('status', 'active')
         .order('name')
         .limit(200),
-      supabase.from('featured_listings').select('business_id').eq('status', 'active'),
+      supabase.from('featured_listings')
+        .select('id, business_id, cover_image_url, campaign_label, start_at, end_at')
+        .eq('status', 'active'),
     ]);
-    const featuredIds = new Set((featuredRes.data ?? []).map((f: any) => f.business_id));
+    const now = Date.now();
+    const featuredByBusiness = new Map<string, any>();
+    for (const listing of featuredRes.data ?? []) {
+      const start = listing.start_at ? new Date(listing.start_at).getTime() : 0;
+      const end = listing.end_at ? new Date(listing.end_at).getTime() : Number.POSITIVE_INFINITY;
+      if (start <= now && end > now && !featuredByBusiness.has(listing.business_id)) {
+        featuredByBusiness.set(listing.business_id, listing);
+      }
+    }
     const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
       id: o.id, name: o.name, logo_url: o.logo_url,
-      featured: featuredIds.has(o.id), created_at: o.created_at,
+      featured: featuredByBusiness.has(o.id), created_at: o.created_at,
+      featured_cover_url: featuredByBusiness.get(o.id)?.cover_image_url ?? null,
+      featured_label: featuredByBusiness.get(o.id)?.campaign_label ?? null,
+      featured_placement_id: featuredByBusiness.get(o.id)?.id ?? null,
       category: o.category ?? null,
       gbp_name: o.gbp_name ?? null,
       gbp_address: o.gbp_address ?? null,
@@ -400,7 +426,6 @@ export default function DiscoverPage() {
   const newArrivals = [...businesses]
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
     .slice(0, 8);
-  const deals = businesses.filter(b => b.featured).slice(0, 8);
 
   const bg        = isDark ? '#111111' : '#F8F9FA';
 
@@ -442,6 +467,26 @@ export default function DiscoverPage() {
           </View>
         ) : (
           <>
+            {/* ── Featured ── */}
+            {showStrips && featured.length > 0 && (
+              <View style={styles.section}>
+                <SectionHeader title="Featured" isDark={isDark} />
+                <FlatList
+                  horizontal
+                  data={featured}
+                  keyExtractor={biz => biz.id}
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.stripScroll}
+                  viewabilityConfig={featuredViewabilityConfig}
+                  onViewableItemsChanged={onFeaturedViewableItemsChanged}
+                  renderItem={({ item: biz }) => <FeaturedBusinessCard biz={biz} isDark={isDark} onPress={() => {
+                    if (biz.featured_placement_id) void trackFeaturedEvent(biz.featured_placement_id, 'click');
+                    router.push({ pathname: '/business/[id]', params: { id: biz.id, ...(biz.featured_placement_id ? { featuredPlacementId: biz.featured_placement_id } : {}) } });
+                  }} />}
+                />
+              </View>
+            )}
+
             {/* ── Trending ── */}
             {showStrips && trending.length > 0 && (
               <View style={styles.section}>
@@ -462,16 +507,6 @@ export default function DiscoverPage() {
               </View>
             )}
 
-            {/* ── Deals & Offers ── */}
-            {showStrips && deals.length > 0 && (
-              <View style={styles.section}>
-                <SectionHeader title="Deals & Offers" isDark={isDark} />
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripScroll}>
-                  {deals.map(biz => <StripCard key={biz.id} biz={biz} variant="deal" isDark={isDark} onPress={() => router.push(`/business/${biz.id}`)} />)}
-                </ScrollView>
-              </View>
-            )}
-
             {/* ── Main list ── */}
             {all.length === 0 ? (
               <View style={styles.emptyWrap}>
@@ -481,13 +516,6 @@ export default function DiscoverPage() {
               </View>
             ) : (
               <View style={styles.listWrap}>
-                {featured.length > 0 && !search && (
-                  <>
-                    <SectionHeader title="Featured" isDark={isDark} />
-                    {featured.map(biz => <BusinessCard key={biz.id} biz={biz} isDark={isDark} onPress={() => router.push(`/business/${biz.id}`)} />)}
-                  </>
-                )}
-
                 {!search && BannerAd && (
                   <View style={styles.adWrap}>
                     <BannerAd

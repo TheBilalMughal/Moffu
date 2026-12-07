@@ -383,6 +383,8 @@ interface BusinessEntry {
   note: string | null;
   google_location_id: string | null;
   category: string | null;
+  featured: boolean;
+  featured_until: string | null;
 }
 
 const PLAN_COLOR: Record<string, string> = {
@@ -462,7 +464,7 @@ export function MoffuBusinessClientsPage() {
         .filter(Boolean) as string[],
     )];
 
-    const [plansRes, subsRes, emailRes, locRes, clientOrgRes] = await Promise.all([
+    const [plansRes, subsRes, emailRes, locRes, clientOrgRes, featuredRes] = await Promise.all([
       supabase.from('plans').select('id, slug'),
       ownerIds.length > 0
         ? supabase.from('subscriptions').select('user_id, plan_id').in('user_id', ownerIds)
@@ -476,6 +478,7 @@ export function MoffuBusinessClientsPage() {
       clientOrgIds.length > 0
         ? supabase.from('organizations').select('id, ref_id, name').in('id', clientOrgIds)
         : Promise.resolve({ data: [] }),
+      supabase.from('featured_listings').select('business_id, end_at').in('business_id', orgIds).eq('status', 'active'),
     ]);
 
     const planSlugById = new Map<string, string>(
@@ -494,6 +497,11 @@ export function MoffuBusinessClientsPage() {
     const clientOrgById = new Map<string, { name: string; ref_id: string | null }>(
       (clientOrgRes.data ?? []).map((o: { id: string; ref_id: string | null; name: string }) => [o.id, { name: o.name, ref_id: o.ref_id }]),
     );
+    const now = Date.now();
+    const featuredUntilByOrg = new Map<string, string | null>();
+    (featuredRes.data ?? []).forEach((row: { business_id: string; end_at: string | null }) => {
+      if (!row.end_at || new Date(row.end_at).getTime() > now) featuredUntilByOrg.set(row.business_id, row.end_at);
+    });
 
     const enriched: BusinessEntry[] = requestRows.map((r: {
       id: string; status: 'pending' | 'approved' | 'rejected'; submitted_at: string;
@@ -523,6 +531,8 @@ export function MoffuBusinessClientsPage() {
         note: r.note,
         google_location_id: r.google_location_id,
         category: r.category,
+        featured: featuredUntilByOrg.has(r.org_id),
+        featured_until: featuredUntilByOrg.get(r.org_id) ?? null,
       };
     });
 
@@ -741,6 +751,7 @@ export function MoffuBusinessClientsPage() {
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Plan</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">GBP Status</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Status</th>
+                  <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Featured</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Request Date</th>
                   <th className="px-5 py-2.5 text-left text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Approved Date</th>
                   <th className="px-5 py-2.5 text-right text-xs font-semibold text-[#6B7280] uppercase tracking-wide">Actions</th>
@@ -750,7 +761,7 @@ export function MoffuBusinessClientsPage() {
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <tr key={i}>
-                      {Array.from({ length: 10 }).map((_, j) => (
+                      {Array.from({ length: 11 }).map((_, j) => (
                         <td key={j} className="px-5 py-1.5">
                           <div className="h-3.5 bg-[#E5E7EB] rounded animate-pulse w-20" />
                         </td>
@@ -759,7 +770,7 @@ export function MoffuBusinessClientsPage() {
                   ))
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
+                    <td colSpan={11} className="px-5 py-12 text-center text-sm text-[#9CA3AF]">
                       {hasFilters ? 'No clients match your filters.' : 'No business join requests yet.'}
                     </td>
                   </tr>
@@ -817,6 +828,9 @@ export function MoffuBusinessClientsPage() {
                             Pending
                           </span>
                         )}
+                      </td>
+                      <td className="px-5 py-1.5 whitespace-nowrap">
+                        {e.featured ? <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D]"><span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />Featured{e.featured_until ? ` · until ${fmtDateTime(e.featured_until).split(' ')[0]}` : ''}</span> : <span className="text-xs text-[#9CA3AF]">No active placement</span>}
                       </td>
                       <td className="px-5 py-1.5 text-[#9CA3AF] text-xs whitespace-nowrap">{fmtDateTime(e.submitted_at)}</td>
                       <td className="px-5 py-1.5 text-[#9CA3AF] text-xs whitespace-nowrap">{fmtDateTime(e.approved_at)}</td>

@@ -1,5 +1,17 @@
 # Project Status
 
+## Featured placements — implementation in progress (2026-12-07)
+- Consumer Discover now has a dedicated Featured carousel immediately above Trending; only listings inside their start/end window are shown there.
+- Featured card tag now reads only `Featured` and uses a compact, square-corner label on the image.
+- Business clients can submit placement requests in the Moffu Business portal, choose 1/2/3 weeks, 2 months or a custom duration, and optionally submit a campaign label, cover URL and note.
+- Admin Featured Placements now has separate request and placement queues, quotation with percent/fixed discount, complimentary placements, duration scheduling, client quote acceptance, manual payment receipt confirmation and cancellation.
+- Business Clients admin table includes an active Featured column.
+- Paid checkout is not integrated: paid placements remain unpublished until staff manually records an externally received payment. No card charge is represented as completed.
+- Migration `20261207093522_featured_placement_workflow.sql` adds the placement request table, campaign fields and RLS. It has not been applied to the live Supabase project in this session because Supabase tools returned a permission error; live feature activation is pending that migration.
+- Added featured analytics locally: the Discover carousel records a qualified visible-card impression, tap, detail open and foreground time on the business page; the app sends only a random in-memory session ID plus device model/platform/OS/app version, with no phone number, account ID or GPS.
+- Admin placement Actions now include **View report** with 7/30/90-day totals, unique viewers/clickers, CTR, average detail time, daily activity, business location, device breakdown and CSV export. Database aggregation is restricted to active platform admins.
+- Migration `20261207102004_featured_analytics.sql` creates constrained event storage and the admin-only report RPC. It could not be applied in this session because Supabase MCP again returned “You do not have permission”; analytics will remain unavailable in production until this migration (and any still-pending featured workflow migration) is applied.
+
 ## Current milestone
 PHASE 6 — Billing COMPLETE. Moffu Business join flow + category + app display IMPLEMENTED.
 

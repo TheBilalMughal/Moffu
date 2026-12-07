@@ -23,6 +23,9 @@ export interface Business {
   gbp_address?: string | null;
   avg_rating?: number | null;
   review_count?: number | null;
+  featured_cover_url?: string | null;
+  featured_label?: string | null;
+  featured_placement_id?: string | null;
 }
 
 // ─── Helper: GBP-first display name ──────────────────────────────────────────
@@ -125,6 +128,38 @@ export function BusinessCard({
 
 type StripVariant = 'trending' | 'new' | 'deal';
 
+export function FeaturedBusinessCard({ biz, isDark, onPress }: {
+  biz: Business;
+  isDark: boolean;
+  onPress: () => void;
+}) {
+  const name = getDisplayName(biz);
+  const image = biz.featured_cover_url || biz.logo_url;
+  return (
+    <TouchableOpacity activeOpacity={0.86} onPress={onPress} style={[styles.featuredCard, { backgroundColor: isDark ? '#1A1A1A' : '#fff' }]}>
+      <View style={styles.featuredImageWrap}>
+        {image ? (
+          <Image source={{ uri: image }} style={styles.featuredImage} />
+        ) : (
+          <View style={[styles.featuredImageFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]}>
+            <Text style={[styles.featuredInitials, { color: isDark ? '#D8CCFF' : '#6C55E8' }]}>{getInitials(name)}</Text>
+          </View>
+        )}
+        <View style={styles.featuredLabel}><Text style={styles.featuredLabelText}>Featured</Text></View>
+      </View>
+      <View style={styles.featuredInfo}>
+        <Text numberOfLines={1} style={[styles.featuredName, { color: isDark ? '#fff' : '#111827' }]}>{name}</Text>
+        <Text numberOfLines={1} style={[styles.featuredMeta, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
+          {[biz.category, biz.gbp_address].filter(Boolean).join(' · ') || 'Discover this business'}
+        </Text>
+        {biz.avg_rating != null && (
+          <Text style={styles.featuredRating}>★ {biz.avg_rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count} reviews` : ''}</Text>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 const STRIP_BADGE: Record<StripVariant, { label: string; bg: string; text: string }> = {
   trending: { label: 'Trending', bg: '#FEF3C7', text: '#D97706' },
   new:      { label: 'New',      bg: '#D1FAE5', text: '#059669' },
@@ -186,6 +221,25 @@ export function StripCard({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  featuredCard: { width: 270, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E5E7EB' },
+  featuredImageWrap: { height: 148, position: 'relative', backgroundColor: '#EDE9FE' },
+  featuredImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  featuredImageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  featuredInitials: { fontSize: 32, fontWeight: '700' },
+  featuredLabel: {
+    position: 'absolute', top: 10, left: 10,
+    backgroundColor: '#FFFFFF', borderColor: '#DDD6F2', borderWidth: 1,
+    borderRadius: 5, paddingHorizontal: 9, paddingVertical: 5,
+    ...Platform.select({
+      ios: { shadowColor: '#21154A', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.16, shadowRadius: 3 },
+      android: { elevation: 3 },
+    }),
+  },
+  featuredLabelText: { color: '#51408F', fontSize: 10, fontWeight: '700', letterSpacing: 0.35 },
+  featuredInfo: { paddingHorizontal: 12, paddingVertical: 11, gap: 4 },
+  featuredName: { fontSize: 14, fontWeight: '700' },
+  featuredMeta: { fontSize: 11 },
+  featuredRating: { color: '#B45309', fontSize: 11, fontWeight: '700', marginTop: 2 },
   // Full list card
   bizCard: { borderRadius: 16, borderWidth: 1, padding: 14 },
   bizShadow: {

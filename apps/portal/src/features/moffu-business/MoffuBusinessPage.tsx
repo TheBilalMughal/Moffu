@@ -19,6 +19,24 @@ interface BusinessRequest {
   } | null;
 }
 
+interface FeaturedPlacementRequest {
+  id: string;
+  status: 'pending' | 'quoted' | 'accepted' | 'declined' | 'rejected' | 'converted';
+  requested_days: number;
+  campaign_label: string | null;
+  cover_image_url: string | null;
+  quote_type: 'paid' | 'free' | null;
+  list_amount: number | null;
+  discount_type: 'percent' | 'fixed' | null;
+  discount_value: number | null;
+  quoted_amount: number | null;
+  quoted_days: number | null;
+  quote_expires_at: string | null;
+  admin_note: string | null;
+}
+
+interface OwnedBusinessOption { id: string; name: string; address: string | null }
+
 type ModalStep = 'choose' | 'existing-locations' | 'existing-submit' | 'new-form' | 'submitted';
 
 const BUSINESS_CATEGORIES = ['Food', 'Cafes', 'Hotels', 'Spa', 'Fun', 'Shops', 'Health', 'Travel'] as const;
@@ -27,6 +45,16 @@ type PageView = 'loading' | 'join' | 'pending' | 'approved';
 export function MoffuBusinessPage() {
   const [view, setView] = useState<PageView>('loading');
   const [request, setRequest] = useState<BusinessRequest | null>(null);
+  const [featuredRequest, setFeaturedRequest] = useState<FeaturedPlacementRequest | null>(null);
+  const [ownedBusinesses, setOwnedBusinesses] = useState<OwnedBusinessOption[]>([]);
+  const [selectedFeaturedBusinessId, setSelectedFeaturedBusinessId] = useState('');
+  const [placementDays, setPlacementDays] = useState(7);
+  const [customPlacementDays, setCustomPlacementDays] = useState('');
+  const [placementLabel, setPlacementLabel] = useState('');
+  const [placementImage, setPlacementImage] = useState('');
+  const [placementNote, setPlacementNote] = useState('');
+  const [placementSaving, setPlacementSaving] = useState(false);
+  const [placementMessage, setPlacementMessage] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [step, setStep] = useState<ModalStep>('choose');
 
@@ -47,6 +75,8 @@ export function MoffuBusinessPage() {
 
   useEffect(() => { load(); }, []);
 
+  const featuredQuoteExpired = Boolean(featuredRequest?.quote_expires_at && new Date(featuredRequest.quote_expires_at).getTime() <= Date.now());
+
   async function load() {
     setView('loading');
     const { data: { user } } = await supabase.auth.getUser();
@@ -63,11 +93,41 @@ export function MoffuBusinessPage() {
       `)
       .eq('member_id', user.id)
       .order('submitted_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(100);
 
-    const req = data as unknown as BusinessRequest | null;
+    const allRequests = (data ?? []) as unknown as BusinessRequest[];
+    const req = allRequests.find(r => r.status === 'approved') ?? allRequests.find(r => r.status === 'pending') ?? allRequests[0] ?? null;
     setRequest(req);
+
+    const { data: memberRows } = await supabase.from('org_members').select('org_id')
+      .eq('user_id', user.id).eq('role', 'owner').eq('status', 'active');
+    const ownedOrgIds = (memberRows ?? []).map(row => row.org_id);
+    const { data: ownedRows } = ownedOrgIds.length > 0
+      ? await supabase.from('organizations').select('id, name, gbp_name, gbp_address')
+        .in('id', ownedOrgIds).eq('is_moffu_business', true).eq('status', 'active').order('name')
+      : { data: [] };
+    const businesses: OwnedBusinessOption[] = (ownedRows ?? []).map((row: { id: string; name: string; gbp_name?: string | null; gbp_address?: string | null }) => ({
+      id: row.id, name: row.gbp_name || row.name, address: row.gbp_address ?? null,
+    }));
+    setOwnedBusinesses(businesses);
+
+    const selectedBusinessId = businesses.some(b => b.id === selectedFeaturedBusinessId)
+      ? selectedFeaturedBusinessId
+      : businesses.find(b => b.id === req?.org?.id)?.id ?? businesses[0]?.id ?? '';
+    setSelectedFeaturedBusinessId(selectedBusinessId);
+
+    if (selectedBusinessId) {
+      const { data: placement } = await supabase
+        .from('featured_placement_requests')
+        .select('id, status, requested_days, campaign_label, cover_image_url, quote_type, list_amount, discount_type, discount_value, quoted_amount, quoted_days, quote_expires_at, admin_note')
+        .eq('business_id', selectedBusinessId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      setFeaturedRequest(placement as FeaturedPlacementRequest | null);
+    } else {
+      setFeaturedRequest(null);
+    }
 
     if (!req || req.status === 'rejected') {
       setView('join');
@@ -76,6 +136,60 @@ export function MoffuBusinessPage() {
     } else {
       setView('approved');
     }
+  }
+
+  async function submitFeaturedRequest() {
+    if (!selectedFeaturedBusinessId) return;
+    const days = placementDays === 0 ? Number(customPlacementDays) : placementDays;
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      setPlacementMessage('Choose a duration from 1 to 365 days.');
+      return;
+    }
+    setPlacementSaving(true);
+    setPlacementMessage('');
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setPlacementMessage('Sign in to submit a placement request.'); setPlacementSaving(false); return; }
+    const { error } = await supabase.from('featured_placement_requests').insert({
+      business_id: selectedFeaturedBusinessId,
+      requested_by: user.id,
+      requested_days: days,
+      campaign_label: placementLabel.trim() || null,
+      cover_image_url: placementImage.trim() || null,
+      client_note: placementNote.trim() || null,
+    });
+    setPlacementSaving(false);
+    if (error) { setPlacementMessage(error.message); return; }
+    setPlacementDays(7);
+    setCustomPlacementDays('');
+    setPlacementLabel('');
+    setPlacementImage('');
+    setPlacementNote('');
+    setPlacementMessage('Request sent. Moffu will review the placement and send you a quote.');
+    await load();
+  }
+
+  async function respondToFeaturedQuote(status: 'accepted' | 'declined') {
+    if (!featuredRequest) return;
+    setPlacementSaving(true);
+    setPlacementMessage('');
+    const { error } = await supabase.from('featured_placement_requests')
+      .update({ status, client_responded_at: new Date().toISOString() })
+      .eq('id', featuredRequest.id)
+      .eq('status', 'quoted');
+    setPlacementSaving(false);
+    if (error) { setPlacementMessage(error.message); return; }
+    setPlacementMessage(status === 'accepted' ? 'Quote accepted. The Moffu team will confirm payment and schedule your placement.' : 'Quote declined.');
+    await load();
+  }
+
+  async function selectFeaturedBusiness(businessId: string) {
+    setSelectedFeaturedBusinessId(businessId);
+    setFeaturedRequest(null);
+    setPlacementMessage('');
+    const { data } = await supabase.from('featured_placement_requests')
+      .select('id, status, requested_days, campaign_label, cover_image_url, quote_type, list_amount, discount_type, discount_value, quoted_amount, quoted_days, quote_expires_at, admin_note')
+      .eq('business_id', businessId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    setFeaturedRequest(data as FeaturedPlacementRequest | null);
   }
 
   function openModal() {
@@ -324,7 +438,7 @@ export function MoffuBusinessPage() {
 
       {/* Business info card */}
       {request?.org && (
-        <div className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 mb-6 max-w-2xl">
+        <div className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 mb-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-[#EDE9FE] flex items-center justify-center flex-shrink-0">
               <svg className="w-5 h-5 text-[#6C55E8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -344,8 +458,125 @@ export function MoffuBusinessPage() {
         </div>
       )}
 
+      {/* Featured placement request — client requests, Moffu reviews and quotes */}
+      {request?.org && (
+        <section className="mb-6 rounded-xl border border-[#E5E7EB] bg-white overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E5E7EB]">
+            <h2 className="text-base font-semibold text-[#111827]">Featured placement</h2>
+            <p className="text-sm text-[#6B7280] mt-1">Request a promoted spot in Discover. Your listing only goes live after review and payment confirmation, or an admin marks it complimentary.</p>
+          </div>
+          <div className="p-5">
+            {ownedBusinesses.length > 1 && (
+              <div className="mb-5">
+                <p className="text-xs font-semibold text-[#374151] mb-2">Choose a business</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                  {ownedBusinesses.map(business => (
+                    <button key={business.id} type="button" onClick={() => void selectFeaturedBusiness(business.id)} className={`text-left px-3.5 py-3 border rounded-lg transition-colors ${selectedFeaturedBusinessId === business.id ? 'border-[#6C55E8] bg-[#F5F3FF]' : 'border-[#E5E7EB] hover:border-[#A78BFA]'}`}>
+                      <span className={`block text-sm font-semibold truncate ${selectedFeaturedBusinessId === business.id ? 'text-[#6C55E8]' : 'text-[#111827]'}`}>{business.name}</span>
+                      {business.address && <span className="block text-xs text-[#9CA3AF] truncate mt-1">{business.address}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {featuredRequest?.status === 'pending' && (
+              <div className="max-w-2xl">
+                <p className="text-sm font-medium text-[#111827]">Request under review</p>
+                <p className="text-sm text-[#6B7280] mt-1">Requested for {featuredRequest.requested_days} days{featuredRequest.campaign_label ? ` · ${featuredRequest.campaign_label}` : ''}. Moffu will send a quote after checking availability.</p>
+              </div>
+            )}
+
+            {featuredRequest?.status === 'quoted' && (
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+                <div>
+                  <p className="text-sm font-semibold text-[#111827]">Your placement quote is ready</p>
+                  <p className="text-sm text-[#6B7280] mt-1">{featuredRequest.quoted_days ?? featuredRequest.requested_days} days{featuredRequest.campaign_label ? ` · ${featuredRequest.campaign_label}` : ''}</p>
+                  {featuredRequest.admin_note && <p className="text-sm text-[#4B5563] mt-3">{featuredRequest.admin_note}</p>}
+                  {featuredRequest.quote_expires_at && <p className="text-xs text-[#9CA3AF] mt-3">Quote expires {new Date(featuredRequest.quote_expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>}
+                </div>
+                <div className="border-l border-[#E5E7EB] pl-5">
+                  {featuredRequest.quote_type === 'free' ? (
+                    <p className="text-lg font-semibold text-[#111827]">Complimentary</p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-[#6B7280]">Final quote</p>
+                      <p className="text-2xl font-semibold text-[#111827]">${Number(featuredRequest.quoted_amount ?? 0).toFixed(2)}</p>
+                      {featuredRequest.discount_value ? <p className="text-xs text-[#6B7280] mt-1">Discount: {featuredRequest.discount_type === 'percent' ? `${featuredRequest.discount_value}%` : `$${Number(featuredRequest.discount_value).toFixed(2)}`}</p> : null}
+                    </>
+                  )}
+                  <div className="flex gap-2 mt-4">
+                    <button type="button" disabled={placementSaving || featuredQuoteExpired} onClick={() => respondToFeaturedQuote('accepted')} className="px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] hover:bg-[#5A42D1] disabled:opacity-50 rounded-lg">{featuredQuoteExpired ? 'Quote expired' : 'Accept quote'}</button>
+                    <button type="button" disabled={placementSaving} onClick={() => respondToFeaturedQuote('declined')} className="px-4 py-2 text-sm font-medium text-[#374151] border border-[#D1D5DB] hover:bg-[#F9FAFB] disabled:opacity-50 rounded-lg">Decline</button>
+                  </div>
+                  {featuredQuoteExpired && <p className="text-xs text-[#B45309] mt-2">This quote expired. Decline it and submit a new request, or contact Moffu for a refreshed quote.</p>}
+                </div>
+              </div>
+            )}
+
+            {featuredRequest?.status === 'accepted' && (
+              <p className="text-sm text-[#374151]">Quote accepted. The placement is waiting for payment confirmation and scheduling by Moffu.</p>
+            )}
+            {featuredRequest?.status === 'converted' && (
+              <p className="text-sm text-[#374151]">Your request has been converted into a placement. Its display window is managed by Moffu.</p>
+            )}
+
+            {(!featuredRequest || ['declined','rejected'].includes(featuredRequest.status)) && (
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs font-semibold text-[#374151] mb-2">Preferred duration</p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { days: 7, label: '1 week' }, { days: 14, label: '2 weeks' },
+                        { days: 21, label: '3 weeks' }, { days: 60, label: '2 months' },
+                        { days: 0, label: 'Custom' },
+                      ].map(option => (
+                        <button key={option.days} type="button" onClick={() => setPlacementDays(option.days)} className={`px-3 py-2 text-sm border rounded-lg transition-colors ${placementDays === option.days ? 'border-[#6C55E8] text-[#6C55E8] bg-[#F5F3FF]' : 'border-[#D1D5DB] text-[#4B5563] hover:border-[#9CA3AF]'}`}>
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                    {placementDays === 0 && <input type="number" min="1" max="365" value={customPlacementDays} onChange={e => setCustomPlacementDays(e.target.value)} placeholder="Number of days" className="mt-2 w-40 px-3 py-2 text-sm border border-[#D1D5DB] rounded-lg focus:outline-none focus:border-[#6C55E8]" />}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#374151] mb-1.5" htmlFor="featured-campaign-label">Campaign label <span className="font-normal text-[#9CA3AF]">(optional)</span></label>
+                    <input id="featured-campaign-label" maxLength={60} value={placementLabel} onChange={e => setPlacementLabel(e.target.value)} placeholder="Example: Weekend brunch" className="w-full px-3 py-2.5 text-sm border border-[#D1D5DB] rounded-lg focus:outline-none focus:border-[#6C55E8]" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#374151] mb-1.5" htmlFor="featured-cover-image">Cover image URL <span className="font-normal text-[#9CA3AF]">(optional)</span></label>
+                    <input id="featured-cover-image" type="url" value={placementImage} onChange={e => setPlacementImage(e.target.value)} placeholder="https://…" className="w-full px-3 py-2.5 text-sm border border-[#D1D5DB] rounded-lg focus:outline-none focus:border-[#6C55E8]" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#374151] mb-1.5" htmlFor="featured-placement-note">Note for Moffu <span className="font-normal text-[#9CA3AF]">(optional)</span></label>
+                    <textarea id="featured-placement-note" rows={3} maxLength={500} value={placementNote} onChange={e => setPlacementNote(e.target.value)} placeholder="Tell us what you want to promote or any timing preference." className="w-full px-3 py-2.5 text-sm border border-[#D1D5DB] rounded-lg resize-y focus:outline-none focus:border-[#6C55E8]" />
+                  </div>
+                </div>
+                <div className="flex flex-col justify-between border-l border-[#E5E7EB] pl-6">
+                  <div>
+                    <p className="text-sm font-semibold text-[#111827]">What happens next</p>
+                    <ol className="mt-3 space-y-2 text-sm text-[#6B7280]">
+                      <li>1. Moffu checks placement availability and your creative.</li>
+                      <li>2. You receive a quote with any discount and final price.</li>
+                      <li>3. Accept the quote; paid placements go live after payment is confirmed.</li>
+                    </ol>
+                    <p className="text-xs text-[#9CA3AF] mt-4">Submitting a request does not charge you or publish the listing.</p>
+                  </div>
+                  <div className="mt-5">
+                    {placementMessage && <p className="text-sm text-[#6B7280] mb-3" role="status">{placementMessage}</p>}
+                    <button type="button" disabled={placementSaving} onClick={submitFeaturedRequest} className="px-4 py-2.5 text-sm font-semibold text-white bg-[#6C55E8] hover:bg-[#5A42D1] disabled:opacity-50 rounded-lg">
+                      {placementSaving ? 'Sending…' : 'Request a featured spot'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {placementMessage && !['quoted', 'declined', 'rejected'].includes(featuredRequest?.status ?? '') && <p className="text-sm text-[#6B7280] mt-3" role="status">{placementMessage}</p>}
+          </div>
+        </section>
+      )}
+
       {/* Quick access cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Link
           to="/loyalty/qrcode"
           className="group flex items-start gap-4 p-5 rounded-xl border border-[#E5E7EB] bg-white hover:border-[#6C55E8] hover:shadow-sm transition-all"

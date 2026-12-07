@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, Image,
+  AppState, View, Text, ScrollView, TouchableOpacity, Image,
   ActivityIndicator, Platform, StyleSheet,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
+import { trackFeaturedEvent } from '@/lib/featuredAnalytics';
 import { getDisplayName, getInitials } from '@/components/BusinessCard';
 
 interface BusinessDetail {
@@ -43,7 +44,8 @@ function StarRating({ rating, isDark }: { rating: number; isDark: boolean }) {
 }
 
 export default function BusinessDetailPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, featuredPlacementId: featuredPlacementParam } = useLocalSearchParams<{ id: string; featuredPlacementId?: string | string[] }>();
+  const featuredPlacementId = Array.isArray(featuredPlacementParam) ? featuredPlacementParam[0] : featuredPlacementParam;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
@@ -51,6 +53,34 @@ export default function BusinessDetailPage() {
 
   const [biz, setBiz] = useState<BusinessDetail | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useFocusEffect(useCallback(() => {
+    if (!featuredPlacementId) return;
+    let foregroundStartedAt: number | null = Date.now();
+    let elapsedMs = 0;
+    let sent = false;
+    void trackFeaturedEvent(featuredPlacementId, 'detail_view');
+    const pause = () => {
+      if (foregroundStartedAt !== null) {
+        elapsedMs += Date.now() - foregroundStartedAt;
+        foregroundStartedAt = null;
+      }
+    };
+    const resume = () => {
+      if (foregroundStartedAt === null) foregroundStartedAt = Date.now();
+    };
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') resume(); else pause();
+    });
+    return () => {
+      pause();
+      subscription.remove();
+      if (!sent && elapsedMs >= 1000) {
+        sent = true;
+        void trackFeaturedEvent(featuredPlacementId, 'detail_dwell', elapsedMs);
+      }
+    };
+  }, [featuredPlacementId]));
 
   const bg = isDark ? '#111111' : '#F8F9FA';
   const card = isDark ? '#1A1A1A' : '#FFFFFF';
