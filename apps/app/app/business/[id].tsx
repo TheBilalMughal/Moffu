@@ -255,13 +255,11 @@ export default function BusinessDetailPage() {
   if (!biz) {
     return (
       <View style={[styles.root, { backgroundColor: bg }]}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={[styles.floatBtn, { top: insets.top + 12, left: 16, backgroundColor: card }]}
-          activeOpacity={0.8}
-        >
-          <Feather name="arrow-left" size={18} color={ink} />
-        </TouchableOpacity>
+        <View style={[styles.headerBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
+          <TouchableOpacity onPress={() => router.back()} style={[styles.floatBtn, { backgroundColor: card }]} activeOpacity={0.8}>
+            <Feather name="arrow-left" size={18} color={ink} />
+          </TouchableOpacity>
+        </View>
         <View style={styles.loadingCenter}>
           <Text style={{ color: subInk, fontSize: 16 }}>Business not found.</Text>
         </View>
@@ -325,37 +323,37 @@ export default function BusinessDetailPage() {
           <View style={[StyleSheet.absoluteFill, styles.coverOverlay]} />
         </View>
 
-        {/* ── Profile strip (logo overlaps cover) ─────────────────────────── */}
+        {/* ── Profile strip ───────────────────────────────────────────────── */}
         <View style={[styles.profileStrip, { backgroundColor: card, borderColor: border }]}>
-          {/* Logo — left aligned, overlaps cover */}
-          <View style={[styles.logoContainer, { marginTop: -(LOGO_SIZE / 2 + LOGO_OVERLAP) }]}>
-            {hasLogo ? (
-              <Image source={{ uri: biz.logo_url! }} style={styles.logo} />
-            ) : (
-              <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
+          {/* Logo + Name row */}
+          <View style={styles.profileNameRow}>
+            <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
+              {hasLogo ? (
+                <Image source={{ uri: biz.logo_url! }} style={StyleSheet.absoluteFill} />
+              ) : (
                 <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
-              </View>
-            )}
+              )}
+            </View>
+            <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
           </View>
 
-          {/* Name + rating + category */}
-          <View style={styles.profileInfo}>
-            <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
-            {biz.avg_rating ? (
-              <View style={styles.ratingRow}>
-                <Stars rating={biz.avg_rating} size={13} />
-                <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
-                {biz.review_count ? (
-                  <Text style={[styles.ratingCount, { color: subInk }]}>
-                    ({formatReviewCount(biz.review_count)}+)
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-            {biz.category ? (
-              <Text style={[styles.categoryFlat, { color: subInk }]}>{biz.category}</Text>
-            ) : null}
-          </View>
+          {/* Rating row */}
+          {biz.avg_rating ? (
+            <View style={styles.ratingRow}>
+              <Stars rating={biz.avg_rating} size={13} />
+              <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
+              {biz.review_count ? (
+                <Text style={[styles.ratingCount, { color: subInk }]}>
+                  ({formatReviewCount(biz.review_count)}+)
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Category */}
+          {biz.category ? (
+            <Text style={[styles.categoryFlat, { color: subInk }]}>{biz.category}</Text>
+          ) : null}
         </View>
 
         {/* ── Info card ────────────────────────────────────────────────────── */}
@@ -482,21 +480,21 @@ export default function BusinessDetailPage() {
         ) : null}
       </Animated.ScrollView>
 
-      {/* ── Floating header buttons (always on top of cover) ─────────────── */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {/* ── Header buttons bar (always on top) ───────────────────────────── */}
+      <View style={[styles.headerBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
         <TouchableOpacity
           onPress={() => router.back()}
-          style={[styles.floatBtn, { top: insets.top + 12, left: 16, backgroundColor: 'rgba(0,0,0,0.38)' }]}
+          style={styles.floatBtn}
           activeOpacity={0.8}
         >
           <Feather name="arrow-left" size={18} color="#fff" />
         </TouchableOpacity>
 
-        <View style={[styles.floatGroup, { top: insets.top + 12, right: 16 }]}>
+        <View style={styles.floatGroup}>
           <Animated.View style={{ transform: [{ scale: heartScale }] }}>
             <TouchableOpacity
               onPress={toggleSaved}
-              style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+              style={styles.floatBtn}
               activeOpacity={0.8}
               disabled={savingToggle}
             >
@@ -510,7 +508,7 @@ export default function BusinessDetailPage() {
           </Animated.View>
           <TouchableOpacity
             onPress={handleShare}
-            style={[styles.floatBtn, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+            style={styles.floatBtn}
             activeOpacity={0.8}
           >
             <Feather name="share-2" size={18} color="#fff" />
@@ -533,38 +531,33 @@ const styles = StyleSheet.create({
 
   profileStrip: {
     marginHorizontal: 16,
-    marginTop: -LOGO_OVERLAP,
+    marginTop: 12,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
-    paddingBottom: 16,
-    paddingTop: 10,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
+    paddingVertical: 16,
+    gap: 8,
   },
-  logoContainer: {
-    alignItems: 'flex-start',
-    flexShrink: 0,
+  profileNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   logo: {
     width: LOGO_SIZE,
     height: LOGO_SIZE,
     borderRadius: LOGO_SIZE / 2,
-    borderWidth: 3,
-    borderColor: '#fff',
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8 },
-      android: { elevation: 6 },
-    }),
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   logoFallback: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   logoInitials: { fontSize: 22, fontWeight: '800' },
-  profileInfo: { flex: 1, minWidth: 0, paddingTop: 6, gap: 5 },
-  bizName: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
+  bizName: { fontSize: 17, fontWeight: '700', lineHeight: 22, flex: 1 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   ratingNum: { fontSize: 14, fontWeight: '700' },
   ratingCount: { fontSize: 12 },
@@ -627,20 +620,29 @@ const styles = StyleSheet.create({
   reviewBody: { fontSize: 14, lineHeight: 21, marginTop: 2 },
   ratingChip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start', marginTop: 4 },
 
-  floatBtn: {
+  headerBar: {
     position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 50,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  floatBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
+    backgroundColor: 'rgba(0,0,0,0.38)',
   },
   floatGroup: {
-    position: 'absolute',
     flexDirection: 'row',
     gap: 8,
-    zIndex: 10,
   },
 
   loadingCover: { width: '100%' },
