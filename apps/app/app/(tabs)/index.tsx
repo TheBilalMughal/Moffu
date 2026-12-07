@@ -7,6 +7,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
+import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import { supabase } from '@/lib/supabase';
 import { getNativeBannerAd, getNativeBannerAdSize } from '@/lib/ads-safe';
@@ -121,7 +122,7 @@ const BANNERS = [
     tag: 'Loyalty',
     title: 'Earn points\nat every visit',
     sub: 'Scan at checkout to collect rewards',
-    bg: '#B45309',
+    bg: '#FEF3C7', darkBg: '#B45309',
     icon: '⭐',
   },
   {
@@ -129,7 +130,7 @@ const BANNERS = [
     tag: 'New',
     title: 'Fresh businesses\njoining weekly',
     sub: 'Discover new spots in your city',
-    bg: '#1D4ED8',
+    bg: '#DBEAFE', darkBg: '#1D4ED8',
     icon: '🏪',
   },
   {
@@ -137,12 +138,16 @@ const BANNERS = [
     tag: 'Business',
     title: 'Grow with\nMoffu Business',
     sub: 'Get listed and reach more customers',
-    bg: '#047857',
+    bg: '#D1FAE5', darkBg: '#047857',
     icon: '📈',
   },
 ];
 
 function PromoBanner({ scrollX }: { scrollX: Animated.Value }) {
+  const isDark = useColorScheme().colorScheme === 'dark';
+  const ink = isDark ? '#fff' : '#111827';
+  const subInk = isDark ? 'rgba(255,255,255,0.75)' : '#4B5563';
+  const chip = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.7)';
   const scrollRef = useRef<any>(null);
   const [active, setActive] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -205,20 +210,20 @@ function PromoBanner({ scrollX }: { scrollX: Animated.Value }) {
             style={[bannerStyles.card, { width: SCREEN_W }]}
           >
             {/* Tag pill */}
-            <View style={[bannerStyles.tag, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
-              <Text style={bannerStyles.tagText}>{b.tag}</Text>
+            <View style={[bannerStyles.tag, { backgroundColor: chip }]}>
+              <Text style={[bannerStyles.tagText, { color: ink }]}>{b.tag}</Text>
             </View>
 
             {/* Text */}
-            <Text style={bannerStyles.title}>{b.title}</Text>
-            <Text style={bannerStyles.sub}>{b.sub}</Text>
+            <Text style={[bannerStyles.title, { color: ink }]}>{b.title}</Text>
+            <Text style={[bannerStyles.sub, { color: subInk }]}>{b.sub}</Text>
 
             {/* Decorative circles */}
-            <View style={[bannerStyles.circle1, { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
-            <View style={[bannerStyles.circle2, { backgroundColor: 'rgba(255,255,255,0.06)' }]} />
+            <View style={[bannerStyles.circle1, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.45)' }]} />
+            <View style={[bannerStyles.circle2, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)' }]} />
 
             {/* Icon */}
-            <View style={[bannerStyles.iconWrap, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
+            <View style={[bannerStyles.iconWrap, { backgroundColor: chip }]}>
               <Text style={bannerStyles.iconText}>{b.icon}</Text>
             </View>
           </TouchableOpacity>
@@ -232,6 +237,7 @@ function PromoBanner({ scrollX }: { scrollX: Animated.Value }) {
             <View style={[
               bannerStyles.dot,
               i === active ? bannerStyles.dotActive : bannerStyles.dotInactive,
+              { backgroundColor: i === active ? ink : isDark ? 'rgba(255,255,255,0.4)' : 'rgba(17,24,39,0.2)' },
             ]} />
           </TouchableOpacity>
         ))}
@@ -257,9 +263,9 @@ const bannerStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
-  tagText: { color: '#fff', fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
-  title: { color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 26, marginBottom: 4 },
-  sub: { color: 'rgba(255,255,255,0.75)', fontSize: 13 },
+  tagText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
+  title: { fontSize: 20, fontWeight: '800', lineHeight: 26, marginBottom: 4 },
+  sub: { fontSize: 13 },
   circle1: {
     position: 'absolute', width: 130, height: 130, borderRadius: 65,
     top: -30, right: 60,
@@ -276,8 +282,8 @@ const bannerStyles = StyleSheet.create({
   iconText: { fontSize: 26 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
   dot: { height: 6, borderRadius: 3 },
-  dotActive: { width: 20, backgroundColor: '#fff' },
-  dotInactive: { width: 6, backgroundColor: 'rgba(255,255,255,0.4)' },
+  dotActive: { width: 20 },
+  dotInactive: { width: 6 },
 });
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
@@ -297,7 +303,7 @@ export default function DiscoverPage() {
   const bannerScrollX = useRef(new Animated.Value(0)).current;
   const topBgColor = bannerScrollX.interpolate({
     inputRange: BANNERS.map((_, i) => i * SCREEN_W),
-    outputRange: BANNERS.map(b => b.bg),
+    outputRange: BANNERS.map(b => (isDark ? b.darkBg : b.bg)),
     extrapolate: 'clamp',
   });
 
@@ -403,6 +409,7 @@ export default function DiscoverPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: contentTop, paddingBottom: 100 }}
@@ -513,10 +520,10 @@ export default function DiscoverPage() {
       >
         {/* Greeting */}
         <Animated.View style={[styles.header, { paddingTop: collapse(4, 0), paddingBottom: collapse(8, 4) }]}>
-          <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
+          <Text style={[styles.headerGreeting, { color: isDark ? 'rgba(255,255,255,0.75)' : '#4B5563' }]}>
             {greeting}{firstName ? ` ${firstName}` : ''}
           </Text>
-          <Text style={[styles.headerTitle, { color: '#fff' }]}>
+          <Text style={[styles.headerTitle, { color: isDark ? '#fff' : '#111827' }]}>
             {vibe}
           </Text>
         </Animated.View>
@@ -525,7 +532,7 @@ export default function DiscoverPage() {
         <View style={styles.searchWrap}>
           <View style={[
             styles.searchBar,
-            { backgroundColor: isDark ? '#1E1A2E' : '#EDE9FE' },
+            { backgroundColor: isDark ? '#1E1A2E' : '#FFFFFF' },
             !isDark && styles.searchShadow,
           ]}>
             <Feather name="search" size={17} color={isDark ? '#9CA3AF' : '#6B7280'} />
