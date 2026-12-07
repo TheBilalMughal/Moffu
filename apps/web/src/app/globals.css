@@ -17,6 +17,14 @@
     @apply border-neutral-200;
   }
 
+  /* Keep native option menus readable even when the device/browser uses dark mode. */
+  select,
+  select option {
+    color-scheme: light;
+    background-color: #ffffff;
+    color: #111827;
+  }
+
   body {
     @apply bg-neutral-0 text-neutral-900 antialiased font-sans;
     font-feature-settings: 'rlig' 1, 'calt' 1;
