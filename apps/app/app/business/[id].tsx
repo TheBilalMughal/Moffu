@@ -438,53 +438,57 @@ export default function BusinessDetailPage() {
         ) : null}
       </Animated.ScrollView>
 
-      {/* ── Sticky profile strip (fades in when scrollable one leaves view) */}
-      {/* Outer: card bg fills transparent corner areas so scroll content can't bleed through */}
+      {/* Backing rect blocks scroll content from showing through sticky strip's transparent corners */}
       <Animated.View
-        style={{ position: 'absolute', left: 0, right: 0, top: insets.top + ICONS_H, zIndex: 10, opacity: stickyOpacity, backgroundColor: card }}
+        style={{ position: 'absolute', left: 0, right: 0, top: insets.top + ICONS_H, height: 200, backgroundColor: card, zIndex: 9, opacity: stickyOpacity }}
+        pointerEvents="none"
+      />
+
+      {/* ── Sticky profile strip (fades in when scrollable one leaves view) */}
+      <Animated.View
+        style={[
+          styles.profileStrip,
+          styles.stickyStrip,
+          { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H },
+        ]}
         pointerEvents="none"
       >
-        {/* Inner clip: creates visual rounded top corners */}
-        <View style={{ overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
-          <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border, marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 }]}>
-            <View style={styles.profileNameRow}>
-              <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
-                {hasLogo ? (
-                  <Image source={{ uri: biz.logo_url! }} style={StyleSheet.absoluteFill} />
-                ) : (
-                  <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
-                )}
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={styles.nameVerifiedRow}>
-                  <Text style={[styles.bizName, { color: ink, flex: 1 }]} numberOfLines={1}>{displayName}</Text>
-                  <Feather name="check-circle" size={15} color="#059669" style={{ marginLeft: 6 }} />
-                </View>
-                {biz.avg_rating ? (
-                  <View style={styles.ratingRow}>
-                    <Stars rating={biz.avg_rating} size={12} />
-                    <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
-                    {biz.review_count ? (
-                      <Text style={[styles.ratingCount, { color: subInk }]}>
-                        ({formatReviewCount(biz.review_count)}+)
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-                {biz.category ? (
-                  <Text style={[styles.categoryFlat, { color: subInk }]} numberOfLines={1}>{biz.category}</Text>
-                ) : null}
-              </View>
+        <View style={styles.profileNameRow}>
+          <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
+            {hasLogo ? (
+              <Image source={{ uri: biz.logo_url! }} style={StyleSheet.absoluteFill} />
+            ) : (
+              <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
+            )}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.nameVerifiedRow}>
+              <Text style={[styles.bizName, { color: ink, flex: 1 }]} numberOfLines={1}>{displayName}</Text>
+              <Feather name="check-circle" size={15} color="#059669" style={{ marginLeft: 6 }} />
             </View>
-            {biz.gbp_address ? (
-              <View style={[styles.addressRow, { borderTopColor: border }]}>
-                <Feather name="map-pin" size={13} color="#3B82F6" />
-                <Text style={[styles.addressText, { color: subInk }]} numberOfLines={1}>{biz.gbp_address}</Text>
-                <Feather name="chevron-right" size={13} color={subInk} />
+            {biz.avg_rating ? (
+              <View style={styles.ratingRow}>
+                <Stars rating={biz.avg_rating} size={12} />
+                <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
+                {biz.review_count ? (
+                  <Text style={[styles.ratingCount, { color: subInk }]}>
+                    ({formatReviewCount(biz.review_count)}+)
+                  </Text>
+                ) : null}
               </View>
+            ) : null}
+            {biz.category ? (
+              <Text style={[styles.categoryFlat, { color: subInk }]} numberOfLines={1}>{biz.category}</Text>
             ) : null}
           </View>
         </View>
+        {biz.gbp_address ? (
+          <View style={[styles.addressRow, { borderTopColor: border }]}>
+            <Feather name="map-pin" size={13} color="#3B82F6" />
+            <Text style={[styles.addressText, { color: subInk }]} numberOfLines={1}>{biz.gbp_address}</Text>
+            <Feather name="chevron-right" size={13} color={subInk} />
+          </View>
+        ) : null}
       </Animated.View>
 
       {/* ── Header buttons bar (always on top) ───────────────────────────── */}
