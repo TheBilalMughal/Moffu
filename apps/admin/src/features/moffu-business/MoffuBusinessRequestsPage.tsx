@@ -61,11 +61,21 @@ export function MoffuBusinessRequestsPage() {
       .eq('id', req.id);
 
     if (!error && req.org?.id) {
+      const location = req.google_location_id
+        ? (await supabase
+            .from('google_locations')
+            .select('latitude, longitude')
+            .eq('id', req.google_location_id)
+            .maybeSingle()).data
+        : null;
       await supabase
         .from('organizations')
         .update({
           status: 'active',
           ...(req.google_location_id ? { google_location_id: req.google_location_id } : {}),
+          ...(location?.latitude != null && location.longitude != null
+            ? { latitude: location.latitude, longitude: location.longitude }
+            : {}),
         })
         .eq('id', req.org.id);
     }

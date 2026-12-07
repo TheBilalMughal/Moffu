@@ -12,7 +12,6 @@ interface Business {
   id: string;
   name: string;
   gbp_name: string | null;
-  gbp_address: string | null;
   avg_rating: number | null;
   latitude: number | null;
   longitude: number | null;
@@ -65,34 +64,15 @@ export default function NearbyPage() {
     async function loadBusinesses() {
       const { data, error } = await supabase
         .from('organizations')
-        .select('id, name, gbp_name, gbp_address, avg_rating, latitude, longitude')
+        .select('id, name, gbp_name, avg_rating, latitude, longitude')
         .eq('is_moffu_business', true)
         .eq('status', 'active')
         .order('name')
         .limit(200);
 
       if (error) console.warn('Nearby businesses could not load:', error.message);
-      const rows = (data ?? []) as Business[];
-      let cursor = 0;
-      const workers = Array.from({ length: Math.min(4, rows.length) }, async () => {
-        while (cursor < rows.length) {
-          const index = cursor++;
-          const business = rows[index];
-          if (!business || (business.latitude != null && business.longitude != null) || !business.gbp_address?.trim()) continue;
-          try {
-            const [point] = await Location.geocodeAsync(business.gbp_address);
-            if (point) {
-              business.latitude = point.latitude;
-              business.longitude = point.longitude;
-            }
-          } catch {
-            // Keep the business visible in the list state; it simply cannot be pinned.
-          }
-        }
-      });
-      await Promise.all(workers);
       if (!cancelled) {
-        setBusinesses(rows);
+        setBusinesses((data ?? []) as Business[]);
         setLoading(false);
       }
     }
@@ -222,7 +202,7 @@ export default function NearbyPage() {
         <View style={[styles.noCoordinatesBanner, { top: insets.top + 72, backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}>
           <Feather name="map-pin" size={15} color="#6C55E8" />
           <Text style={[styles.noCoordinatesText, { color: isDark ? '#D1D5DB' : '#4B5563' }]}>
-            Some business addresses could not be placed on the map.
+            Exact Google Business Profile coordinates are missing for some businesses.
           </Text>
         </View>
       )}

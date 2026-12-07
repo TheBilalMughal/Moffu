@@ -176,7 +176,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
     const { data: locRow } = await supabase
       .from('google_locations')
-      .select('display_name, address')
+      .select('display_name, address, latitude, longitude')
       .eq('id', selectedLocation.id)
       .maybeSingle();
 
@@ -191,6 +191,8 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         category,
         gbp_name: locRow?.display_name ?? selectedLocation.display_name,
         gbp_address: locRow?.address ?? null,
+        latitude: locRow?.latitude ?? null,
+        longitude: locRow?.longitude ?? null,
       })
       .select('id')
       .single();
@@ -551,14 +553,18 @@ export function MoffuBusinessClientsPage() {
     // Fetch GBP display name + address if a google_location_id is set
     let gbpName: string | null = null;
     let gbpAddress: string | null = null;
+    let latitude: number | null = null;
+    let longitude: number | null = null;
     if (entry.google_location_id) {
       const { data: loc } = await supabase
         .from('google_locations')
-        .select('display_name, address')
+        .select('display_name, address, latitude, longitude')
         .eq('id', entry.google_location_id)
         .maybeSingle();
       gbpName = loc?.display_name ?? null;
       gbpAddress = loc?.address ?? null;
+      latitude = loc?.latitude ?? null;
+      longitude = loc?.longitude ?? null;
     }
 
     await supabase
@@ -570,6 +576,7 @@ export function MoffuBusinessClientsPage() {
         ...(entry.category ? { category: entry.category } : {}),
         ...(gbpName    ? { gbp_name: gbpName }       : {}),
         ...(gbpAddress ? { gbp_address: gbpAddress } : {}),
+        ...(latitude != null && longitude != null ? { latitude, longitude } : {}),
       })
       .eq('id', entry.org_id);
 
