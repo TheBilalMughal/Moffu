@@ -191,28 +191,39 @@ export function StripCard({
         !isDark && styles.stripShadow,
       ]}
     >
-      {/* Round logo */}
-      <View style={[styles.stripAvatar, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
-        {biz.logo_url ? (
-          <Image source={{ uri: biz.logo_url }} style={styles.stripLogoImg} />
+      {/* Cover banner */}
+      <View style={styles.stripCoverWrap}>
+        {biz.cover_url ? (
+          <Image source={{ uri: biz.cover_url }} style={styles.stripCoverImg} resizeMode="cover" />
         ) : (
-          <Text style={[styles.stripInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>
-            {initials}
-          </Text>
+          <View style={[styles.stripCoverFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]} />
         )}
+        <View style={[styles.stripBadgeOverlay, { backgroundColor: isDark ? '#252525' : badge.bg }]}>
+          <Text style={[styles.stripBadgeText, { color: badge.text }]}>{badge.label}</Text>
+        </View>
       </View>
 
-      {/* GBP name */}
-      <Text
-        style={[styles.stripName, { color: isDark ? '#fff' : '#111827' }]}
-        numberOfLines={2}
-      >
-        {displayName}
-      </Text>
-
-      {/* Strip badge */}
-      <View style={[styles.stripBadge, { backgroundColor: isDark ? '#252525' : badge.bg }]}>
-        <Text style={[styles.stripBadgeText, { color: badge.text }]}>{badge.label}</Text>
+      {/* Info row — same pattern as BusinessCard */}
+      <View style={styles.stripRow}>
+        <View style={[styles.stripAvatar, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
+          {biz.logo_url ? (
+            <Image source={{ uri: biz.logo_url }} style={styles.stripLogoImg} />
+          ) : (
+            <Text style={[styles.stripInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>
+              {initials}
+            </Text>
+          )}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.stripName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={2}>
+            {displayName}
+          </Text>
+          {biz.avg_rating != null ? (
+            <Text style={styles.stripRating}>
+              ★ {biz.avg_rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count}` : ''}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -274,20 +285,29 @@ const styles = StyleSheet.create({
   ptsText: { color: '#6C55E8', fontSize: 12, fontWeight: '700' },
 
   // Strip card
-  stripCard: { width: 148, borderRadius: 18, padding: 14, gap: 8 },
+  stripCard: { width: 148, borderRadius: 18, overflow: 'hidden' },
   stripShadow: {
     ...Platform.select({
       ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 8 },
       android: { elevation: 3 },
     }),
   },
-  stripAvatar: {
-    width: 44, height: 44, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+  stripCoverWrap: { height: 96, width: '100%', position: 'relative', overflow: 'hidden' },
+  stripCoverImg: { width: '100%', height: '100%' },
+  stripCoverFallback: { flex: 1 },
+  stripBadgeOverlay: {
+    position: 'absolute', top: 8, left: 8,
+    borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3,
   },
-  stripLogoImg: { width: 44, height: 44, borderRadius: 22 },
-  stripInitials: { fontSize: 15, fontWeight: '700' },
-  stripName: { fontSize: 13, fontWeight: '600' },
-  stripBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   stripBadgeText: { fontSize: 11, fontWeight: '700' },
+  stripRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 },
+  stripAvatar: {
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+    flexShrink: 0,
+  },
+  stripLogoImg: { width: 36, height: 36, borderRadius: 18 },
+  stripInitials: { fontSize: 13, fontWeight: '700' },
+  stripName: { fontSize: 12, fontWeight: '600' },
+  stripRating: { fontSize: 10, fontWeight: '600', color: '#B45309', marginTop: 2 },
 });
