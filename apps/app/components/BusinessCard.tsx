@@ -179,7 +179,6 @@ export function StripCard({
 }) {
   const displayName = getDisplayName(biz);
   const initials = getInitials(displayName);
-  const badge = STRIP_BADGE[variant];
 
   return (
     <TouchableOpacity
@@ -198,9 +197,6 @@ export function StripCard({
         ) : (
           <View style={[styles.stripCoverFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]} />
         )}
-        <View style={[styles.stripBadgeOverlay, { backgroundColor: isDark ? '#252525' : badge.bg }]}>
-          <Text style={[styles.stripBadgeText, { color: badge.text }]}>{badge.label}</Text>
-        </View>
       </View>
 
       {/* Info row — same pattern as BusinessCard */}
