@@ -111,6 +111,11 @@ export default function BusinessDetailPage() {
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
+  const scrollStripOpacity = scrollY.interpolate({
+    inputRange: [FREEZE_Y, FREEZE_Y + 16],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
 
   // ── theme ──────────────────────────────────────────────────────────────────
   const bg         = isDark ? '#111111' : '#F5F5F7';
@@ -294,6 +299,7 @@ export default function BusinessDetailPage() {
         scrollEventThrottle={16}
       >
         {/* ── Profile strip — sticky at top of scroll view (below icons) ── */}
+        <Animated.View style={{ opacity: scrollStripOpacity }}>
         <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border }]}>
           {/* Logo + Name row */}
           <View style={styles.profileNameRow}>
@@ -336,6 +342,7 @@ export default function BusinessDetailPage() {
             </TouchableOpacity>
           ) : null}
         </View>
+        </Animated.View>
 
         {/* ── Loyalty points banner ────────────────────────────────────────── */}
         <View style={styles.loyaltyCard}>
