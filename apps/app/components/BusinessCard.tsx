@@ -9,6 +9,7 @@
 import {
   View, Text, TouchableOpacity, Image, Platform, StyleSheet,
 } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
 
 // ─── Shared Business interface ────────────────────────────────────────────────
 
@@ -42,10 +43,49 @@ export function getInitials(name: string): string {
     .toUpperCase();
 }
 
-function getReviewSummary(biz: Business): string {
-  const rating = biz.avg_rating != null ? `★ ${biz.avg_rating.toFixed(1)}` : null;
-  const count = biz.review_count != null ? `${biz.review_count.toLocaleString()} reviews` : null;
-  return [rating, count].filter(Boolean).join(' · ') || 'No reviews yet';
+function formatReviewCount(count: number): string {
+  return count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
+}
+
+function RatingStars({ rating, size }: { rating: number; size: number }) {
+  return (
+    <View style={styles.ratingStars}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const filled = i < Math.floor(rating);
+        const half = !filled && i === Math.floor(rating) && rating % 1 >= 0.5;
+        return (
+          <Feather
+            key={i}
+            name="star"
+            size={size}
+            color={filled || half ? '#F59E0B' : '#D1D5DB'}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function BusinessRating({ biz, isDark, compact = false }: {
+  biz: Business;
+  isDark: boolean;
+  compact?: boolean;
+}) {
+  if (!biz.avg_rating) return null;
+
+  return (
+    <View style={styles.ratingRow}>
+      <RatingStars rating={biz.avg_rating} size={compact ? 9 : 11} />
+      <Text numberOfLines={1} style={[styles.ratingNumber, compact && styles.compactRatingNumber, { color: isDark ? '#FFFFFF' : '#111827' }]}>
+        {biz.avg_rating.toFixed(1)}
+      </Text>
+      {biz.review_count ? (
+        <Text numberOfLines={1} style={[styles.ratingCount, compact && styles.compactRatingCount, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
+          ({formatReviewCount(biz.review_count)}+)
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
 // ─── Full list card (Discover "All Businesses", Category page) ────────────────
@@ -113,9 +153,7 @@ export function BusinessCard({
               </Text>
             ) : null}
           </View>
-            <Text style={[styles.bizRating, rating === null && styles.noRating]}>
-              {getReviewSummary(biz)}
-            </Text>
+          <BusinessRating biz={biz} isDark={isDark} />
         </View>
 
         {rating === null && (
@@ -162,9 +200,7 @@ export function FeaturedBusinessCard({ biz, isDark, onPress }: {
           <Text numberOfLines={1} style={[styles.featuredMeta, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
             {[biz.category, biz.gbp_address].filter(Boolean).join(' · ') || 'Discover this business'}
           </Text>
-          <Text style={[styles.featuredRating, biz.avg_rating == null && styles.noRating]}>
-            {getReviewSummary(biz)}
-          </Text>
+          <BusinessRating biz={biz} isDark={isDark} compact />
         </View>
       </View>
     </TouchableOpacity>
@@ -225,9 +261,7 @@ export function StripCard({
           <Text style={[styles.stripName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={2}>
             {displayName}
           </Text>
-          <Text style={[styles.stripRating, biz.avg_rating == null && styles.noRating]}>
-            {getReviewSummary(biz)}
-          </Text>
+          <BusinessRating biz={biz} isDark={isDark} compact />
         </View>
       </View>
     </TouchableOpacity>
@@ -261,7 +295,12 @@ const styles = StyleSheet.create({
   featuredTextWrap: { flex: 1, minWidth: 0 },
   featuredName: { fontSize: 14, fontWeight: '700' },
   featuredMeta: { fontSize: 11, marginTop: 2 },
-  featuredRating: { color: '#B45309', fontSize: 11, fontWeight: '700', marginTop: 3 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3, flexWrap: 'nowrap' },
+  ratingStars: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0 },
+  ratingNumber: { fontSize: 12, fontWeight: '700', flexShrink: 0 },
+  compactRatingNumber: { fontSize: 10 },
+  ratingCount: { fontSize: 11, flexShrink: 1 },
+  compactRatingCount: { fontSize: 9 },
   // Full list card
   bizCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   bizShadow: {
@@ -288,8 +327,6 @@ const styles = StyleSheet.create({
   bizNameWrap: { flex: 1, minWidth: 0, justifyContent: 'space-between', minHeight: 46 },
   bizName: { fontSize: 15, fontWeight: '600' },
   bizAddr: { fontSize: 12, marginTop: 2 },
-  bizRating: { fontSize: 12, fontWeight: '600', color: '#B45309', marginTop: 2 },
-  noRating: { color: '#6B7280' },
   ptsBadge: {
     backgroundColor: 'rgba(108,85,232,0.12)', borderRadius: 8,
     paddingHorizontal: 8, paddingVertical: 4,
@@ -321,5 +358,4 @@ const styles = StyleSheet.create({
   stripLogoImg: { width: 36, height: 36, borderRadius: 18 },
   stripInitials: { fontSize: 13, fontWeight: '700' },
   stripName: { fontSize: 12, fontWeight: '600' },
-  stripRating: { fontSize: 10, fontWeight: '600', color: '#B45309', marginTop: 2 },
 });
