@@ -101,6 +101,15 @@ export default function BusinessDetailPage() {
   const [savingToggle, setSavingToggle] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
   const heartScale = useRef(new Animated.Value(1)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  // sticky name bar: fades in when profile strip would reach the icons area
+  const STICKY_THRESHOLD = COVER_H - 30;
+  const stickyOpacity = scrollY.interpolate({
+    inputRange: [STICKY_THRESHOLD, STICKY_THRESHOLD + 24],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
   // ── theme ──────────────────────────────────────────────────────────────────
   const bg         = isDark ? '#111111' : '#F5F5F7';
@@ -259,10 +268,14 @@ export default function BusinessDetailPage() {
     <View style={[styles.root, { backgroundColor: bg }]}>
       <Stack.Screen options={{ gestureEnabled: false, headerShown: false }} />
 
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
-        stickyHeaderIndices={[1]}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true },
+        )}
+        scrollEventThrottle={16}
       >
         {/* ── Cover section (index 0) ──────────────────────────────────────── */}
         <View style={{ height: COVER_H + insets.top }}>
@@ -431,7 +444,43 @@ export default function BusinessDetailPage() {
             })}
           </View>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* ── Sticky name bar (appears below icons when profile scrolls up) ── */}
+      <Animated.View
+        style={[
+          styles.stickyNameBar,
+          {
+            opacity: stickyOpacity,
+            backgroundColor: card,
+            borderBottomColor: border,
+            top: insets.top + 64,
+          },
+        ]}
+        pointerEvents="none"
+      >
+        <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
+          {hasLogo ? (
+            <Image source={{ uri: biz.logo_url! }} style={StyleSheet.absoluteFill} />
+          ) : (
+            <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
+          )}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
+          {biz.avg_rating ? (
+            <View style={styles.ratingRow}>
+              <Stars rating={biz.avg_rating} size={11} />
+              <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
+              {biz.review_count ? (
+                <Text style={[styles.ratingCount, { color: subInk }]}>
+                  ({formatReviewCount(biz.review_count)}+)
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </Animated.View>
 
       {/* ── Header buttons bar (always on top) ───────────────────────────── */}
       <View style={[styles.headerBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
@@ -600,6 +649,20 @@ const styles = StyleSheet.create({
 
   loadingCover: { width: '100%' },
   loadingCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 60 },
+
+  stickyNameBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: 8,
+  },
 
   sectionSeparator: {
     flexDirection: 'row',
