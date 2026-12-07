@@ -368,7 +368,7 @@ export default function DiscoverPage() {
     const [orgsRes, featuredRes] = await Promise.all([
       supabase
         .from('organizations')
-        .select('id, name, logo_url, created_at, category, gbp_name, gbp_address, avg_rating, review_count')
+        .select('id, name, logo_url, cover_url, created_at, category, gbp_name, gbp_address, avg_rating, review_count')
         .eq('is_moffu_business', true)
         .eq('status', 'active')
         .order('name')
@@ -387,7 +387,7 @@ export default function DiscoverPage() {
       }
     }
     const orgs: Business[] = (orgsRes.data ?? []).map((o: any) => ({
-      id: o.id, name: o.name, logo_url: o.logo_url,
+      id: o.id, name: o.name, logo_url: o.logo_url, cover_url: o.cover_url ?? null,
       featured: featuredByBusiness.has(o.id), created_at: o.created_at,
       featured_cover_url: featuredByBusiness.get(o.id)?.cover_image_url ?? null,
       featured_label: featuredByBusiness.get(o.id)?.campaign_label ?? null,

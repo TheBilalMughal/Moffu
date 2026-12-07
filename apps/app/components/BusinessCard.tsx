@@ -16,6 +16,7 @@ export interface Business {
   id: string;
   name: string;
   logo_url: string | null;
+  cover_url?: string | null;
   featured: boolean;
   created_at?: string;
   category?: string | null;
@@ -57,6 +58,7 @@ export function BusinessCard({
   const displayName = getDisplayName(biz);
   const initials = getInitials(displayName);
   const rating = biz.avg_rating ?? null;
+  const coverImage = biz.cover_url || biz.logo_url;
 
   return (
     <TouchableOpacity
@@ -71,13 +73,25 @@ export function BusinessCard({
         !isDark && styles.bizShadow,
       ]}
     >
-      {biz.featured && (
-        <View style={styles.featuredBadge}>
-          <Text style={styles.featuredText}>Featured</Text>
-        </View>
-      )}
-      <View style={styles.bizRow}>
-        {/* Round logo / avatar */}
+      {/* Cover banner */}
+      <View style={styles.bizCoverWrap}>
+        {coverImage ? (
+          <Image source={{ uri: coverImage }} style={styles.bizCoverImg} resizeMode="cover" />
+        ) : (
+          <View style={[styles.bizCoverFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]}>
+            <Text style={[styles.bizCoverInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{initials}</Text>
+          </View>
+        )}
+        {biz.featured && (
+          <View style={styles.featuredBadge}>
+            <Text style={styles.featuredText}>Featured</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Info row */}
+      <View style={styles.bizInfo}>
+        {/* Logo circle */}
         <View style={[styles.bizAvatar, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
           {biz.logo_url ? (
             <Image source={{ uri: biz.logo_url }} style={styles.bizLogoImg} />
@@ -88,7 +102,7 @@ export function BusinessCard({
           )}
         </View>
 
-        {/* GBP name + address */}
+        {/* GBP name + address + rating */}
         <View style={styles.bizNameWrap}>
           <Text
             style={[styles.bizName, { color: isDark ? '#fff' : '#111827' }]}
@@ -104,15 +118,11 @@ export function BusinessCard({
               {biz.gbp_address}
             </Text>
           ) : null}
-        </View>
-
-        {/* Rating or points badge */}
-        <View style={styles.bizRight}>
           {rating !== null ? (
-            <>
-              <Text style={styles.ratingNum}>{rating.toFixed(1)}</Text>
-              <Text style={styles.ratingStar}>★</Text>
-            </>
+            <Text style={styles.bizRating}>
+              ★ {rating.toFixed(1)}
+              {biz.review_count ? ` · ${biz.review_count} reviews` : ''}
+            </Text>
           ) : (
             <View style={styles.ptsBadge}>
               <Text style={styles.ptsText}>+10 pts</Text>
@@ -181,6 +191,8 @@ export function StripCard({
   const initials = getInitials(displayName);
   const badge = STRIP_BADGE[variant];
 
+  const coverImage = biz.cover_url || biz.logo_url;
+
   return (
     <TouchableOpacity
       activeOpacity={0.8}
@@ -191,28 +203,33 @@ export function StripCard({
         !isDark && styles.stripShadow,
       ]}
     >
-      {/* Round logo */}
-      <View style={[styles.stripAvatar, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
-        {biz.logo_url ? (
-          <Image source={{ uri: biz.logo_url }} style={styles.stripLogoImg} />
+      {/* Cover image at top */}
+      <View style={styles.stripCoverWrap}>
+        {coverImage ? (
+          <Image source={{ uri: coverImage }} style={styles.stripCoverImg} resizeMode="cover" />
         ) : (
-          <Text style={[styles.stripInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>
-            {initials}
-          </Text>
+          <View style={[styles.stripCoverFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]}>
+            <Text style={[styles.stripInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{initials}</Text>
+          </View>
         )}
+        <View style={[styles.stripBadge, { backgroundColor: isDark ? 'rgba(0,0,0,0.6)' : badge.bg }]}>
+          <Text style={[styles.stripBadgeText, { color: isDark ? badge.bg : badge.text }]}>{badge.label}</Text>
+        </View>
       </View>
 
-      {/* GBP name */}
-      <Text
-        style={[styles.stripName, { color: isDark ? '#fff' : '#111827' }]}
-        numberOfLines={2}
-      >
-        {displayName}
-      </Text>
-
-      {/* Strip badge */}
-      <View style={[styles.stripBadge, { backgroundColor: isDark ? '#252525' : badge.bg }]}>
-        <Text style={[styles.stripBadgeText, { color: badge.text }]}>{badge.label}</Text>
+      {/* GBP name + rating */}
+      <View style={{ paddingHorizontal: 10, paddingBottom: 10, gap: 3 }}>
+        <Text
+          style={[styles.stripName, { color: isDark ? '#fff' : '#111827' }]}
+          numberOfLines={2}
+        >
+          {displayName}
+        </Text>
+        {biz.avg_rating != null ? (
+          <Text style={styles.stripRating}>
+            ★ {biz.avg_rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count}` : ''}
+          </Text>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -241,52 +258,53 @@ const styles = StyleSheet.create({
   featuredMeta: { fontSize: 11 },
   featuredRating: { color: '#B45309', fontSize: 11, fontWeight: '700', marginTop: 2 },
   // Full list card
-  bizCard: { borderRadius: 16, borderWidth: 1, padding: 14 },
+  bizCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   bizShadow: {
     ...Platform.select({
       ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6 },
       android: { elevation: 2 },
     }),
   },
+  bizCoverWrap: { height: 110, width: '100%', backgroundColor: '#EDE9FE' },
+  bizCoverImg: { width: '100%', height: '100%' },
+  bizCoverFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bizCoverInitials: { fontSize: 32, fontWeight: '700' },
   featuredBadge: {
-    backgroundColor: '#6C55E8', borderRadius: 8, paddingHorizontal: 8,
-    paddingVertical: 2, alignSelf: 'flex-start', marginBottom: 8,
+    position: 'absolute', top: 10, left: 10,
+    backgroundColor: '#6C55E8', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3,
   },
   featuredText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  bizRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bizInfo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   bizAvatar: {
-    width: 46, height: 46, borderRadius: 23,
-    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+    width: 40, height: 40, borderRadius: 20,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0,
   },
-  bizLogoImg: { width: 46, height: 46, borderRadius: 23 },
-  bizInitials: { fontSize: 15, fontWeight: '700' },
-  bizNameWrap: { flex: 1, minWidth: 0 },
-  bizName: { fontSize: 15, fontWeight: '600' },
-  bizAddr: { fontSize: 12, marginTop: 2 },
-  bizRight: { alignItems: 'flex-end', gap: 2 },
-  ratingNum: { fontSize: 14, fontWeight: '700', color: '#F59E0B' },
-  ratingStar: { fontSize: 11, color: '#F59E0B' },
+  bizLogoImg: { width: 40, height: 40, borderRadius: 20 },
+  bizInitials: { fontSize: 14, fontWeight: '700' },
+  bizNameWrap: { flex: 1, minWidth: 0, gap: 2 },
+  bizName: { fontSize: 14, fontWeight: '700' },
+  bizAddr: { fontSize: 12 },
+  bizRating: { fontSize: 12, fontWeight: '600', color: '#B45309', marginTop: 1 },
   ptsBadge: {
     backgroundColor: 'rgba(108,85,232,0.12)', borderRadius: 8,
-    paddingHorizontal: 8, paddingVertical: 4,
+    paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start', marginTop: 2,
   },
-  ptsText: { color: '#6C55E8', fontSize: 12, fontWeight: '700' },
+  ptsText: { color: '#6C55E8', fontSize: 11, fontWeight: '700' },
 
   // Strip card
-  stripCard: { width: 148, borderRadius: 18, padding: 14, gap: 8 },
+  stripCard: { width: 160, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E5E7EB' },
   stripShadow: {
     ...Platform.select({
       ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 8 },
       android: { elevation: 3 },
     }),
   },
-  stripAvatar: {
-    width: 44, height: 44, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-  },
-  stripLogoImg: { width: 44, height: 44, borderRadius: 22 },
-  stripInitials: { fontSize: 15, fontWeight: '700' },
+  stripCoverWrap: { height: 100, width: '100%', backgroundColor: '#EDE9FE', position: 'relative' },
+  stripCoverImg: { width: '100%', height: '100%' },
+  stripCoverFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  stripInitials: { fontSize: 20, fontWeight: '700' },
   stripName: { fontSize: 13, fontWeight: '600' },
-  stripBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-  stripBadgeText: { fontSize: 11, fontWeight: '700' },
+  stripRating: { fontSize: 11, fontWeight: '600', color: '#B45309' },
+  stripBadge: { position: 'absolute', bottom: 8, left: 8, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  stripBadgeText: { fontSize: 10, fontWeight: '700' },
 });
