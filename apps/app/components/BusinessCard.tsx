@@ -47,21 +47,10 @@ function formatReviewCount(count: number): string {
   return count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
 }
 
-function RatingStars({ rating, size }: { rating: number; size: number }) {
+function RatingStars({ size }: { size: number }) {
   return (
     <View style={styles.ratingStars}>
-      {Array.from({ length: 5 }, (_, i) => {
-        const filled = i < Math.floor(rating);
-        const half = !filled && i === Math.floor(rating) && rating % 1 >= 0.5;
-        return (
-          <Feather
-            key={i}
-            name="star"
-            size={size}
-            color={filled || half ? '#F59E0B' : '#D1D5DB'}
-          />
-        );
-      })}
+      <Feather name="star" size={size} color="#F59E0B" />
     </View>
   );
 }
@@ -75,7 +64,7 @@ function BusinessRating({ biz, isDark, compact = false }: {
 
   return (
     <View style={styles.ratingRow}>
-      <RatingStars rating={biz.avg_rating} size={compact ? 9 : 11} />
+      <RatingStars size={compact ? 9 : 11} />
       <Text numberOfLines={1} style={[styles.ratingNumber, compact && styles.compactRatingNumber, { color: isDark ? '#FFFFFF' : '#111827' }]}>
         {biz.avg_rating.toFixed(1)}
       </Text>
