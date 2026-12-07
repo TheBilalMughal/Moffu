@@ -147,6 +147,7 @@ export default function NearbyPage() {
             <Marker
               key={biz.id}
               coordinate={{ latitude: biz.latitude!, longitude: biz.longitude! }}
+              anchor={{ x: 0.5, y: 1 }}
               onPress={() => flyTo(biz)}
             >
               <View style={styles.markerWrap}>
@@ -167,7 +168,10 @@ export default function NearbyPage() {
                     </Text>
                   </View>
                 </View>
-                <View style={[styles.markerTip, { backgroundColor: selected?.id === biz.id ? '#6C55E8' : (isDark ? '#1A1A1A' : '#FFFFFF') }]} />
+                <View style={styles.pinIconWrap}>
+                  <Feather name="map-pin" size={30} color={selected?.id === biz.id ? '#6C55E8' : '#5140C8'} />
+                  <View style={styles.pinCenter} />
+                </View>
               </View>
             </Marker>
           ))}
@@ -321,14 +325,25 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
-  markerTip: {
-    width: 10,
-    height: 10,
-    marginTop: -5,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#E5E7EB',
-    transform: [{ rotate: '45deg' }],
+  pinIconWrap: {
+    width: 30,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.22,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  pinCenter: {
+    position: 'absolute',
+    top: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
   },
   selectedRating: {
     flexDirection: 'row',

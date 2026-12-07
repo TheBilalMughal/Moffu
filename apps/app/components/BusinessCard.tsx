@@ -42,6 +42,12 @@ export function getInitials(name: string): string {
     .toUpperCase();
 }
 
+function getReviewSummary(biz: Business): string {
+  const rating = biz.avg_rating != null ? `★ ${biz.avg_rating.toFixed(1)}` : null;
+  const count = biz.review_count != null ? `${biz.review_count.toLocaleString()} reviews` : null;
+  return [rating, count].filter(Boolean).join(' · ') || 'No reviews yet';
+}
+
 // ─── Full list card (Discover "All Businesses", Category page) ────────────────
 
 export function BusinessCard({
@@ -107,11 +113,9 @@ export function BusinessCard({
               </Text>
             ) : null}
           </View>
-          {rating !== null ? (
-            <Text style={styles.bizRating}>
-              ★ {rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count} reviews` : ''}
+            <Text style={[styles.bizRating, rating === null && styles.noRating]}>
+              {getReviewSummary(biz)}
             </Text>
-          ) : null}
         </View>
 
         {rating === null && (
@@ -158,9 +162,9 @@ export function FeaturedBusinessCard({ biz, isDark, onPress }: {
           <Text numberOfLines={1} style={[styles.featuredMeta, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
             {[biz.category, biz.gbp_address].filter(Boolean).join(' · ') || 'Discover this business'}
           </Text>
-          {biz.avg_rating != null && (
-            <Text style={styles.featuredRating}>★ {biz.avg_rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count} reviews` : ''}</Text>
-          )}
+          <Text style={[styles.featuredRating, biz.avg_rating == null && styles.noRating]}>
+            {getReviewSummary(biz)}
+          </Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -221,11 +225,9 @@ export function StripCard({
           <Text style={[styles.stripName, { color: isDark ? '#fff' : '#111827' }]} numberOfLines={2}>
             {displayName}
           </Text>
-          {biz.avg_rating != null ? (
-            <Text style={styles.stripRating}>
-              ★ {biz.avg_rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count}` : ''}
-            </Text>
-          ) : null}
+          <Text style={[styles.stripRating, biz.avg_rating == null && styles.noRating]}>
+            {getReviewSummary(biz)}
+          </Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -287,6 +289,7 @@ const styles = StyleSheet.create({
   bizName: { fontSize: 15, fontWeight: '600' },
   bizAddr: { fontSize: 12, marginTop: 2 },
   bizRating: { fontSize: 12, fontWeight: '600', color: '#B45309', marginTop: 2 },
+  noRating: { color: '#6B7280' },
   ptsBadge: {
     backgroundColor: 'rgba(108,85,232,0.12)', borderRadius: 8,
     paddingHorizontal: 8, paddingVertical: 4,
