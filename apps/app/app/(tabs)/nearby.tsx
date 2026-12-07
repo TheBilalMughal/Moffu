@@ -36,8 +36,6 @@ export default function NearbyPage() {
   const [userLocation, setUserLocation]     = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
   const [mapReady, setMapReady]             = useState(false);
-  // Store pending coords if map wasn't ready when location resolved
-  const pendingCoordsRef = useRef<{ latitude: number; longitude: number } | null>(null);
 
   // Request location permission and get current position on mount
   useEffect(() => {
@@ -51,30 +49,14 @@ export default function NearbyPage() {
         const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
         setUserLocation(coords);
-        pendingCoordsRef.current = coords;
-        // If map already ready, fly immediately; otherwise onMapReady will pick it up
-        if (mapReady) {
-          mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.08, longitudeDelta: 0.08 }, 800);
-          pendingCoordsRef.current = null;
-        }
       } catch {
         // GPS unavailable — stay on default region
       }
     })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function handleMapReady() {
     setMapReady(true);
-    // Fly to user location if it was already resolved before map finished loading
-    if (pendingCoordsRef.current) {
-      const coords = pendingCoordsRef.current;
-      pendingCoordsRef.current = null;
-      // Small delay so the map tile render completes before animation starts
-      setTimeout(() => {
-        mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.08, longitudeDelta: 0.08 }, 800);
-      }, 300);
-    }
   }
 
   useEffect(() => {
@@ -83,18 +65,43 @@ export default function NearbyPage() {
       .select('id, name, gbp_name, avg_rating, latitude, longitude')
       .eq('is_moffu_business', true)
       .eq('status', 'active')
-      .not('latitude', 'is', null)
-      .not('longitude', 'is', null)
       .order('name')
       .limit(200)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) console.warn('Nearby businesses could not load:', error.message);
         setBusinesses((data ?? []) as Business[]);
         setLoading(false);
       });
   }, []);
 
+  useEffect(() => {
+    if (!mapReady || loading) return;
+    const coordinates = businesses
+      .filter((biz): biz is Business & { latitude: number; longitude: number } =>
+        Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude),
+      )
+      .map(({ latitude, longitude }) => ({ latitude, longitude }));
+    if (coordinates.length === 0) return;
+
+    const timer = setTimeout(() => {
+      if (coordinates.length === 1) {
+        mapRef.current?.animateToRegion({
+          ...coordinates[0],
+          latitudeDelta: 0.04,
+          longitudeDelta: 0.04,
+        }, 500);
+        return;
+      }
+      mapRef.current?.fitToCoordinates(coordinates, {
+        edgePadding: { top: insets.top + 110, right: 44, bottom: insets.bottom + 145, left: 44 },
+        animated: true,
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [businesses, insets.bottom, insets.top, loading, mapReady]);
+
   function flyTo(biz: Business) {
-    if (!biz.latitude || !biz.longitude) return;
+    if (biz.latitude == null || biz.longitude == null) return;
     mapRef.current?.animateToRegion({
       latitude: biz.latitude,
       longitude: biz.longitude,
@@ -124,7 +131,9 @@ export default function NearbyPage() {
         onMapReady={handleMapReady}
       >
         {businesses
-          .filter(b => b.latitude && b.longitude)
+          .filter((b): b is Business & { latitude: number; longitude: number } =>
+            Number.isFinite(b.latitude) && Number.isFinite(b.longitude),
+          )
           .map(biz => (
             <Marker
               key={biz.id}
@@ -177,6 +186,15 @@ export default function NearbyPage() {
       {loading && (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator color="#6C55E8" />
+        </View>
+      )}
+
+      {!loading && businesses.length > 0 && !businesses.some(b => Number.isFinite(b.latitude) && Number.isFinite(b.longitude)) && (
+        <View style={[styles.noCoordinatesBanner, { top: insets.top + 72, backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}>
+          <Feather name="map-pin" size={15} color="#6C55E8" />
+          <Text style={[styles.noCoordinatesText, { color: isDark ? '#D1D5DB' : '#4B5563' }]}>
+            Business map locations are not synced yet.
+          </Text>
         </View>
       )}
 
@@ -329,6 +347,27 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     color: '#EF4444',
+  },
+  noCoordinatesBanner: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  noCoordinatesText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
   },
   loadingOverlay: {
     position: 'absolute',
