@@ -279,7 +279,7 @@ export default function BusinessDetailPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      <Stack.Screen options={{ gestureEnabled: false, headerShown: false }} />
+      <Stack.Screen options={{ gestureEnabled: true, headerShown: false }} />
 
       {/* ── Fixed cover banner (stays visible always) ───────────────────── */}
       <View style={[styles.coverFixed, { height: COVER_H + insets.top }]}>
