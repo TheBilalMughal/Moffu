@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface DropdownOption {
   value: string;
@@ -33,7 +34,9 @@ export function Dropdown({
   const [open, setOpen] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
   const selected = options.find((o) => o.value === value);
   const isSearchable = searchable ?? options.length >= 5;
   const visibleOptions = isSearchable && searchQ
@@ -41,13 +44,38 @@ export function Dropdown({
     : options;
   const isActive = value !== '' && value !== 'all';
 
+  const positionMenu = useCallback(() => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = Math.min(fullWidth ? rect.width : Math.max(rect.width, 160), window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openBelow = spaceBelow >= 170 || spaceBelow >= spaceAbove;
+    const maxHeight = Math.max(100, Math.min(280, openBelow ? spaceBelow : spaceAbove));
+    setMenuStyle({ position: 'fixed', left, width, zIndex: 10000, ...(openBelow ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }), maxHeight });
+  }, [fullWidth]);
+
   useEffect(() => {
     const fn = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) { setOpen(false); setSearchQ(''); }
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false); setSearchQ('');
     };
     document.addEventListener('mousedown', fn);
     return () => document.removeEventListener('mousedown', fn);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    positionMenu();
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', positionMenu, true);
+    return () => {
+      window.removeEventListener('resize', positionMenu);
+      window.removeEventListener('scroll', positionMenu, true);
+    };
+  }, [open, positionMenu]);
 
   useEffect(() => {
     if (open && isSearchable) setTimeout(() => searchRef.current?.focus(), 50);
@@ -63,7 +91,7 @@ export function Dropdown({
     <div className={`relative ${fullWidth ? 'w-full' : ''}`} ref={ref}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { if (!open) positionMenu(); setOpen(o => !o); }}
         className={`${triggerBase} ${triggerColor} ${className}`}
       >
         {icon && <span className="flex-shrink-0">{icon}</span>}
@@ -86,10 +114,10 @@ export function Dropdown({
         )}
       </button>
 
-      {open && (
-        <div className={`absolute top-full mt-1.5 z-50 bg-white shadow-sm rounded-xl shadow-lg ${fullWidth ? 'left-0 right-0' : 'left-0 min-w-[160px]'}`}>
+      {open && createPortal(
+        <div ref={menuRef} style={menuStyle} className="flex flex-col overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-lg">
           {isSearchable && (
-            <div className="p-2 border-b border-[#F3F4F6]">
+            <div className="flex-shrink-0 p-2 border-b border-[#F3F4F6]">
               <input
                 ref={searchRef}
                 type="text"
@@ -101,7 +129,7 @@ export function Dropdown({
               />
             </div>
           )}
-          <div className="py-1.5 max-h-56 overflow-y-auto">
+          <div className="min-h-0 overflow-y-auto py-1.5" style={{ maxHeight: Math.max(40, Number(menuStyle.maxHeight ?? 280) - (isSearchable ? 48 : 8)) }}>
             {visibleOptions.length === 0 ? (
               <p className="px-3.5 py-2 text-xs text-[#9CA3AF]">No results</p>
             ) : visibleOptions.map((opt) => {
@@ -125,7 +153,8 @@ export function Dropdown({
               );
             })}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
