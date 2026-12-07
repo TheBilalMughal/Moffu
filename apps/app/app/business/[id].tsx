@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { trackFeaturedEvent } from '@/lib/featuredAnalytics';
 import { getDisplayName, getInitials } from '@/components/BusinessCard';
 
-const COVER_H = 220;
+const COVER_H = 260;
 const LOGO_SIZE = 76;
 const LOGO_OVERLAP = 36;
 
@@ -101,7 +101,16 @@ export default function BusinessDetailPage() {
   const [savingToggle, setSavingToggle] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
   const heartScale = useRef(new Animated.Value(1)).current;
-  const ICONS_H = 64; // height of back/heart/share buttons row (excluding safe area)
+  const scrollY    = useRef(new Animated.Value(0)).current;
+  const ICONS_H    = 64;
+  const OVERLAP    = 24; // px the strip overlaps the cover
+  // sticky strip fades in when scrollable strip would scroll above freeze line
+  const FREEZE_Y   = COVER_H - ICONS_H - OVERLAP;
+  const stickyOpacity = scrollY.interpolate({
+    inputRange: [FREEZE_Y, FREEZE_Y + 16],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
   // ── theme ──────────────────────────────────────────────────────────────────
   const bg         = isDark ? '#111111' : '#F5F5F7';
@@ -274,11 +283,15 @@ export default function BusinessDetailPage() {
         <View style={[StyleSheet.absoluteFill, styles.coverOverlay]} />
       </View>
 
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        stickyHeaderIndices={[0]}
         style={[styles.scrollView, { top: insets.top + ICONS_H }]}
-        contentContainerStyle={{ paddingTop: COVER_H - ICONS_H, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingTop: COVER_H - ICONS_H - OVERLAP, paddingBottom: 100 }}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true },
+        )}
+        scrollEventThrottle={16}
       >
         {/* ── Profile strip — sticky at top of scroll view (below icons) ── */}
         <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border }]}>
@@ -415,7 +428,54 @@ export default function BusinessDetailPage() {
             })}
           </View>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* ── Sticky profile strip (fades in when scrollable one leaves view) */}
+      <Animated.View
+        style={[
+          styles.profileStrip,
+          styles.stickyStrip,
+          { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H },
+        ]}
+        pointerEvents="none"
+      >
+        <View style={styles.profileNameRow}>
+          <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
+            {hasLogo ? (
+              <Image source={{ uri: biz.logo_url! }} style={StyleSheet.absoluteFill} />
+            ) : (
+              <Text style={[styles.logoInitials, { color: purpleText }]}>{initials}</Text>
+            )}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.nameVerifiedRow}>
+              <Text style={[styles.bizName, { color: ink, flex: 1 }]} numberOfLines={1}>{displayName}</Text>
+              <Feather name="check-circle" size={15} color="#059669" style={{ marginLeft: 6 }} />
+            </View>
+            {biz.avg_rating ? (
+              <View style={styles.ratingRow}>
+                <Stars rating={biz.avg_rating} size={12} />
+                <Text style={[styles.ratingNum, { color: ink }]}>{biz.avg_rating.toFixed(1)}</Text>
+                {biz.review_count ? (
+                  <Text style={[styles.ratingCount, { color: subInk }]}>
+                    ({formatReviewCount(biz.review_count)}+)
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {biz.category ? (
+              <Text style={[styles.categoryFlat, { color: subInk }]} numberOfLines={1}>{biz.category}</Text>
+            ) : null}
+          </View>
+        </View>
+        {biz.gbp_address ? (
+          <View style={[styles.addressRow, { borderTopColor: border }]}>
+            <Feather name="map-pin" size={13} color="#3B82F6" />
+            <Text style={[styles.addressText, { color: subInk }]} numberOfLines={1}>{biz.gbp_address}</Text>
+            <Feather name="chevron-right" size={13} color={subInk} />
+          </View>
+        ) : null}
+      </Animated.View>
 
       {/* ── Header buttons bar (always on top) ───────────────────────────── */}
       <View style={[styles.headerBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
@@ -460,6 +520,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   coverFixed: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 0 },
   scrollView: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  stickyStrip: { position: 'absolute', left: 0, right: 0, zIndex: 10, marginTop: 0 },
 
   coverGradient: {
     backgroundColor: '#6C55E8',
@@ -469,6 +530,7 @@ const styles = StyleSheet.create({
   },
 
   profileStrip: {
+    marginTop: -24,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderBottomWidth: StyleSheet.hairlineWidth,
