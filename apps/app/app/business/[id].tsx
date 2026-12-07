@@ -27,7 +27,7 @@ interface BusinessDetail {
   review_count: number | null;
   status: string;
   google_location_id: string | null;
-  google_locations: { latitude: number | null; longitude: number | null; dataforseo_place_id: string | null } | null;
+  google_locations: { latitude: number | null; longitude: number | null; dataforseo_place_id: string | null; } | null;
 }
 
 interface Review {
@@ -232,15 +232,16 @@ export default function BusinessDetailPage() {
   // ── directions ────────────────────────────────────────────────────────────
   function openDirections() {
     if (!biz) return;
-    const placeId = biz.google_locations?.dataforseo_place_id;
+    // dataforseo_place_id column stores Google BPG API's metadata.placeId
+    const googlePlaceId = biz.google_locations?.dataforseo_place_id;
     const lat = biz.google_locations?.latitude;
     const lng = biz.google_locations?.longitude;
     const bizName = encodeURIComponent(biz.gbp_name ?? biz.name);
 
-    if (placeId) {
-      // Opens Google Business Profile card directly
+    if (googlePlaceId) {
+      // Opens the Google Business Profile card in Maps
       Linking.openURL(
-        `https://www.google.com/maps/search/?api=1&query=${bizName}&query_place_id=${placeId}`
+        `https://www.google.com/maps/search/?api=1&query=${bizName}&query_place_id=${googlePlaceId}`
       );
     } else if (lat != null && lng != null) {
       const url = Platform.OS === 'ios'
