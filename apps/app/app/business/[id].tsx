@@ -239,10 +239,8 @@ export default function BusinessDetailPage() {
     const bizName = encodeURIComponent(biz.gbp_name ?? biz.name);
 
     if (googlePlaceId) {
-      // Opens the Google Business Profile card in Maps
-      Linking.openURL(
-        `https://www.google.com/maps/search/?api=1&query=${bizName}&query_place_id=${googlePlaceId}`
-      );
+      // Direct link to the Google Business Profile card
+      Linking.openURL(`https://maps.google.com/?q=place_id:${googlePlaceId}`);
     } else if (lat != null && lng != null) {
       const url = Platform.OS === 'ios'
         ? `maps://maps.apple.com/?ll=${lat},${lng}&q=${bizName}`
