@@ -493,9 +493,9 @@ export function MoffuBusinessClientsPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [acting, setActing] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
   const [rejectTarget, setRejectTarget] = useState<BusinessEntry | null>(null);
   const [rejectNote, setRejectNote] = useState('');
-  const [revokeTarget, setRevokeTarget] = useState<BusinessEntry | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
 
   useEffect(() => { load(); }, []);
@@ -669,17 +669,19 @@ export function MoffuBusinessClientsPage() {
     await load();
   }
 
-  async function revoke(entry: BusinessEntry) {
+  async function setBusinessActive(entry: BusinessEntry, active: boolean) {
     setActing(entry.request_id);
-    const { data: { user } } = await supabase.auth.getUser();
-    await supabase
-      .from('business_join_requests')
-      .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: user?.id ?? null, note: 'Access revoked by admin' })
-      .eq('id', entry.request_id);
-
-    await supabase.from('organizations').update({ status: 'suspended', is_moffu_business: false }).eq('id', entry.org_id);
+    setActionError('');
+    const { error } = await supabase
+      .from('organizations')
+      .update({ status: active ? 'active' : 'suspended', is_moffu_business: true })
+      .eq('id', entry.org_id)
+      .eq('is_moffu_business', true);
     setActing(null);
-    setRevokeTarget(null);
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
     await load();
   }
 
@@ -719,7 +721,9 @@ export function MoffuBusinessClientsPage() {
       ) return false;
     }
     if (planFilter !== '' && e.plan !== planFilter) return false;
-    if (statusFilter !== '' && e.request_status !== statusFilter) return false;
+    if (statusFilter === 'pending' && e.request_status !== 'pending') return false;
+    if (statusFilter === 'active' && (e.request_status !== 'approved' || e.org_status !== 'active')) return false;
+    if (statusFilter === 'inactive' && (e.request_status !== 'approved' || e.org_status === 'active')) return false;
     if (gbpFilter === 'configured' && !e.gbp_configured) return false;
     if (gbpFilter === 'not_set_up' && e.gbp_configured) return false;
     if (dateFrom !== '') {
@@ -796,7 +800,8 @@ export function MoffuBusinessClientsPage() {
           onChange={(v) => setStatusFilter(v)}
           options={[
             { value: 'pending',  label: 'Pending'  },
-            { value: 'approved', label: 'Approved' },
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
           ]}
         />
 
@@ -830,8 +835,9 @@ export function MoffuBusinessClientsPage() {
       </div>
 
       {/* Scrollable table */}
-      <div className="flex-1 min-h-0 px-8 py-4">
-        <div className="h-full flex flex-col bg-white shadow-sm rounded-xl overflow-hidden">
+      <div className="flex-1 min-h-0 px-8 py-4 flex flex-col">
+        {actionError && <p role="alert" className="flex-shrink-0 mb-3 text-sm text-red-700">{actionError}</p>}
+        <div className="flex-1 min-h-0 flex flex-col bg-white shadow-sm rounded-xl overflow-hidden">
           <div className="flex-1 overflow-auto">
             <table className="w-full text-sm">
               <thead className="bg-[#FAFAF7] border-b border-[#E5E7EB] sticky top-0 z-10">
@@ -909,16 +915,12 @@ export function MoffuBusinessClientsPage() {
                         )}
                       </td>
                       <td className="px-5 py-1.5">
-                        {e.request_status === 'approved' ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] flex-shrink-0" />
-                            Approved
-                          </span>
+                        {e.request_status === 'pending' ? (
+                          <span className="text-xs font-medium text-[#6B7280]">Pending</span>
+                        ) : e.org_status === 'active' ? (
+                          <span className="text-xs font-medium text-[#15803D]">Active</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#374151]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#D1D5DB] flex-shrink-0" />
-                            Pending
-                          </span>
+                          <span className="text-xs font-medium text-[#B91C1C]">Inactive</span>
                         )}
                       </td>
                       <td className="px-5 py-1.5 whitespace-nowrap">
@@ -957,11 +959,11 @@ export function MoffuBusinessClientsPage() {
                             )}
                             {e.ref_id != null && <span className="text-[#E5E7EB]">|</span>}
                             <button
-                              onClick={() => setRevokeTarget(e)}
+                              onClick={() => setBusinessActive(e, e.org_status !== 'active')}
                               disabled={acting === e.request_id}
-                              className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                              className={`text-xs font-medium hover:underline disabled:opacity-50 ${e.org_status === 'active' ? 'text-red-600' : 'text-[#15803D]'}`}
                             >
-                              Revoke
+                              {acting === e.request_id ? 'Updating…' : e.org_status === 'active' ? 'Set inactive' : 'Set active'}
                             </button>
                           </div>
                         )}
@@ -1015,32 +1017,6 @@ export function MoffuBusinessClientsPage() {
         </div>
       )}
 
-      {/* Revoke modal */}
-      {revokeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setRevokeTarget(null)}>
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
-            <h2 className="text-base font-semibold text-[#111827] mb-1">Revoke access</h2>
-            <p className="text-sm text-[#6B7280] mb-4">
-              This will remove <span className="font-medium text-[#111827]">{revokeTarget.location_name ?? revokeTarget.name}</span> from Moffu Business. The business will no longer appear in the mobile app.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setRevokeTarget(null)}
-                className="px-4 py-2 text-sm font-medium text-[#374151] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => revoke(revokeTarget)}
-                disabled={acting === revokeTarget.request_id}
-                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
-              >
-                {acting === revokeTarget.request_id ? 'Revoking…' : 'Revoke'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

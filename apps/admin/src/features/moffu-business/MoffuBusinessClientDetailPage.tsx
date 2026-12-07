@@ -242,10 +242,9 @@ export function MoffuBusinessClientDetailPage() {
     setChangingStatus(true);
     setError('');
     const newStatus = org.status === 'active' ? 'suspended' : 'active';
-    const newIsMoffu = newStatus === 'active';
     const { error: e } = await supabase
       .from('organizations')
-      .update({ status: newStatus, is_moffu_business: newIsMoffu })
+      .update({ status: newStatus, is_moffu_business: true })
       .eq('id', org.id);
     if (e) { setError(e.message); setChangingStatus(false); return; }
     setOrg(o => o ? { ...o, status: newStatus } : o);
@@ -385,7 +384,7 @@ export function MoffuBusinessClientDetailPage() {
               <div className="pb-1 flex-1 min-w-0">
                 <p className="text-xs text-[#9CA3AF] font-medium">({formatId(org.ref_id)})</p>
                 <h2 className="text-lg font-bold text-[#111827] leading-tight truncate">{org.name}</h2>
-                <p className="text-xs text-[#6B7280] mt-1">{org.category ?? 'Uncategorized'} <span className="mx-1 text-[#D1D5DB]">·</span> <span className={isActive ? 'text-[#15803D]' : 'text-[#B91C1C]'}>{isActive ? 'Active' : org.status}</span>{isFeatured ? <><span className="mx-1 text-[#D1D5DB]">·</span><span className="text-[#6C55E8]">Featured</span></> : null}</p>
+                <p className="text-xs text-[#6B7280] mt-1">{org.category ?? 'Uncategorized'} <span className="mx-1 text-[#D1D5DB]">·</span> <span className={isActive ? 'text-[#15803D]' : 'text-[#B91C1C]'}>{isActive ? 'Active' : 'Inactive'}</span>{isFeatured ? <><span className="mx-1 text-[#D1D5DB]">·</span><span className="text-[#6C55E8]">Featured</span></> : null}</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-[#F3F4F6] pt-3">
@@ -397,7 +396,7 @@ export function MoffuBusinessClientDetailPage() {
                 disabled={changingStatus}
                 className={`px-3 py-1.5 text-xs font-medium border rounded-md disabled:opacity-50 ${isActive ? 'text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]' : 'text-[#15803D] border-[#BBF7D0] hover:bg-[#F0FDF4]'}`}
               >
-                {changingStatus ? 'Updating…' : isActive ? 'Suspend business' : 'Activate business'}
+                {changingStatus ? 'Updating…' : isActive ? 'Set inactive' : 'Set active'}
               </button>
             </div>
           </div>
