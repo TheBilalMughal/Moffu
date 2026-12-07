@@ -322,15 +322,15 @@ export function MoffuBusinessClientDetailPage() {
         {/* ── Cover + Logo card ───────────────────────────────────────────── */}
         <div className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden">
           {/* Cover */}
-          <div className="relative h-44 bg-[#E5E7EB]">
+          <div className="relative isolate h-44 bg-[#E5E7EB]">
             {org.cover_url && (
-              <img src={org.cover_url} alt="Cover" className="absolute inset-0 w-full h-full object-cover" />
+              <img src={org.cover_url} alt="Cover" className="absolute inset-0 z-0 w-full h-full object-cover" />
             )}
             <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
             <button
               onClick={() => coverInputRef.current?.click()}
               disabled={uploadingCover}
-              className="absolute bottom-3 right-3 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
+              className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
               {uploadingCover ? 'Uploading…' : 'Change Cover'}
@@ -339,9 +339,9 @@ export function MoffuBusinessClientDetailPage() {
 
           {/* Logo + name */}
           <div className="px-5 pb-5">
-            <div className="flex items-end gap-4 -mt-8 mb-3">
+            <div className="flex items-center gap-4 mt-4 mb-4">
               <div className="relative shrink-0">
-                <div className="w-16 h-16 rounded-lg border-2 border-white bg-[#F3F4F6] flex items-center justify-center overflow-hidden">
+                <div className="w-16 h-16 rounded-lg border border-[#E5E7EB] bg-[#F3F4F6] flex items-center justify-center overflow-hidden">
                   {org.logo_url ? (
                     <img src={org.logo_url} alt={org.name} className="w-full h-full object-cover" />
                   ) : (
@@ -495,7 +495,7 @@ export function MoffuBusinessClientDetailPage() {
 
           </div>
 
-          <section className="min-w-0 bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+          <section className="min-w-0 flex flex-col max-h-[calc(100vh-180px)] min-h-[360px] bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#111827]">Google reviews</h2>
@@ -513,45 +513,47 @@ export function MoffuBusinessClientDetailPage() {
                 </button>
               ))}
             </div>
-            {!org.google_location_id ? (
-              <div className="px-5 py-12 text-center text-sm text-[#6B7280]">This business is not linked to a Google location.</div>
-            ) : reviewsError ? (
-              <div className="px-5 py-10 text-sm text-[#B91C1C]">Could not load reviews: {reviewsError}</div>
-            ) : reviewsLoading ? (
-              <div className="px-5 py-12 text-sm text-[#6B7280]">Loading reviews…</div>
-            ) : reviews.length === 0 ? (
-              <div className="px-5 py-12 text-center text-sm text-[#6B7280]">No reviews in this view.</div>
-            ) : (
-              <div className="divide-y divide-[#F3F4F6]">
-                {reviews.map(review => {
-                  const hasReply = !!review.reply_text?.trim();
-                  return (
-                    <article key={review.id} className="px-5 py-4">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-[#111827] truncate">{review.reviewer_name || 'Google customer'}</p>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span className="inline-flex items-center gap-1 text-xs text-[#374151]">
-                              <svg className="w-3.5 h-3.5 text-[#D99000]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.8l2.45 4.97 5.48.8-3.97 3.87.94 5.46L10 14.32l-4.9 2.58.94-5.46L2.07 7.57l5.48-.8L10 1.8z"/></svg>
-                              {review.rating ?? '—'}
-                            </span>
-                            <span className="text-xs text-[#9CA3AF]">{review.published_at ? formatDate(review.published_at) : 'Date unavailable'}</span>
-                            <span className={`text-xs ${hasReply ? 'text-[#15803D]' : 'text-[#9CA3AF]'}`}>{hasReply ? 'Replied' : 'Unreplied'}</span>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+              {!org.google_location_id ? (
+                <div className="px-5 py-12 text-center text-sm text-[#6B7280]">This business is not linked to a Google location.</div>
+              ) : reviewsError ? (
+                <div className="px-5 py-10 text-sm text-[#B91C1C]">Could not load reviews: {reviewsError}</div>
+              ) : reviewsLoading ? (
+                <div className="px-5 py-12 text-sm text-[#6B7280]">Loading reviews…</div>
+              ) : reviews.length === 0 ? (
+                <div className="px-5 py-12 text-center text-sm text-[#6B7280]">No reviews in this view.</div>
+              ) : (
+                <div className="divide-y divide-[#F3F4F6]">
+                  {reviews.map(review => {
+                    const hasReply = !!review.reply_text?.trim();
+                    return (
+                      <article key={review.id} className="px-5 py-4">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[#111827] truncate">{review.reviewer_name || 'Google customer'}</p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="inline-flex items-center gap-1 text-xs text-[#374151]">
+                                <svg className="w-3.5 h-3.5 text-[#D99000]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.8l2.45 4.97 5.48.8-3.97 3.87.94 5.46L10 14.32l-4.9 2.58.94-5.46L2.07 7.57l5.48-.8L10 1.8z"/></svg>
+                                {review.rating ?? '—'}
+                              </span>
+                              <span className="text-xs text-[#9CA3AF]">{review.published_at ? formatDate(review.published_at) : 'Date unavailable'}</span>
+                              <span className={`text-xs ${hasReply ? 'text-[#15803D]' : 'text-[#9CA3AF]'}`}>{hasReply ? 'Replied' : 'Unreplied'}</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <p className="text-sm text-[#374151] whitespace-pre-wrap break-words mt-3">{review.body || 'No written review.'}</p>
-                      {hasReply && (
-                        <div className="mt-3 pl-3 border-l-2 border-[#D1D5DB]">
-                          <p className="text-[11px] font-medium text-[#6B7280] mb-1">Business reply{review.reply_published_at ? ` · ${formatDate(review.reply_published_at)}` : ''}</p>
-                          <p className="text-sm text-[#4B5563] whitespace-pre-wrap break-words">{review.reply_text}</p>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+                        <p className="text-sm text-[#374151] whitespace-pre-wrap break-words mt-3">{review.body || 'No written review.'}</p>
+                        {hasReply && (
+                          <div className="mt-3 pl-3 border-l-2 border-[#D1D5DB]">
+                            <p className="text-[11px] font-medium text-[#6B7280] mb-1">Business reply{review.reply_published_at ? ` · ${formatDate(review.reply_published_at)}` : ''}</p>
+                            <p className="text-sm text-[#4B5563] whitespace-pre-wrap break-words">{review.reply_text}</p>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <div className="px-5 py-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#6B7280]">
               <span>{reviewCount === 0 ? '0 reviews' : `${reviewPage * REVIEW_PAGE_SIZE + 1}–${Math.min((reviewPage + 1) * REVIEW_PAGE_SIZE, reviewCount)} of ${reviewCount}`}</span>
               <div className="flex gap-2">
