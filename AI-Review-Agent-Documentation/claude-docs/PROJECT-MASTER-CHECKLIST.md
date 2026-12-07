@@ -238,7 +238,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | APP-004 | Floating WhatsApp-style navbar | IMPLEMENTED | - | `apps/app/app/(tabs)/_layout.tsx`; borderRadius 60, spring indicator, scan bubble, onLayout centering |
 | APP-005 | Profile page — flat design + avatar upload | IMPLEMENTED | - | `apps/app/app/(tabs)/profile.tsx`; expo-image-picker; Supabase avatars bucket; RLS policies applied |
 | APP-006 | Avatar in navbar profile tab | IMPLEMENTED | - | `_layout.tsx`; 32px ring, 1.5px purple border when active; falls back to Feather user icon |
-| APP-007 | Discover tab | IMPLEMENTED | - | Real orgs from `organizations`; featured badge from `featured_listings`; sorted featured first |
+| APP-007 | Discover tab | IMPLEMENTED | - | Real orgs from `organizations`; featured badge from `featured_listings`; sorted featured first; collapsing banner header + rounded page edge (2026-12-07, device check pending) |
 | APP-008 | Rewards tab | IMPLEMENTED | - | Real `consumer_users.total_points` + tier + `points_transactions` history; tier progress bar |
 | APP-009 | Scan tab + app-award-points Edge Function | IMPLEMENTED | - | QR scan → `app-award-points`; rate-limited 1/business/day; animated scan line |
 | APP-010 | Nearby tab | IMPLEMENTED | 2026-11-29 | Full-screen MapView + expo-location GPS; org lat/lng migration applied; re-center to user position; denied banner |

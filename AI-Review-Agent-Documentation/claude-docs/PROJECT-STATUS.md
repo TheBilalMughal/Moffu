@@ -111,6 +111,9 @@ Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LI
   - Consumer app `scan.tsx`: Earn / Redeem toggle at top of camera view — same QR scan, different API + success message. Redeem mode shows discount code in alert for cashier to verify.
   - Portal `RedemptionsPage.tsx` at `/loyalty/redemptions`: lists redemptions for the org (filter: pending/verified/all), Verify button sets `staff_verified_at`. Added to Loyalty nav group in DashboardLayout, route in App.tsx.
 
+## Consumer App — Discover header (2026-12-07)
+IMPLEMENTED, typecheck only; device check pending. `apps/app/app/(tabs)/index.tsx`: promo banner collapse now follows scroll position, header tightens while greeting and search stay pinned, page below has rounded top corners.
+
 ## Completed
 
 ### Phase 1 — Foundation

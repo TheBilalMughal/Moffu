@@ -18,6 +18,8 @@ const SCREEN_W = Dimensions.get('window').width;
 const BannerAd = getNativeBannerAd();
 const BannerAdSize = getNativeBannerAdSize();
 
+const BANNER_SECTION_H = 160;
+
 // ─── Category data ────────────────────────────────────────────────────────────
 
 interface Category {
@@ -299,28 +301,14 @@ export default function DiscoverPage() {
     extrapolate: 'clamp',
   });
 
-  // Banner collapse on page scroll
-  const BANNER_SECTION_H = 160;
-  const bannerAnim = useRef(new Animated.Value(1)).current;
-  const lastPageScrollY = useRef(0);
-  const bannerVisibleRef = useRef(true);
-  const bannerHeight = bannerAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, BANNER_SECTION_H],
+  // Header collapse follows the scroll position
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [headerH, setHeaderH] = useState(0);
+  const collapse = (from: number, to: number) => scrollY.interpolate({
+    inputRange: [0, BANNER_SECTION_H],
+    outputRange: [from, to],
+    extrapolate: 'clamp',
   });
-
-  const onPageScroll = useCallback((e: any) => {
-    const y = e.nativeEvent.contentOffset.y;
-    const dy = y - lastPageScrollY.current;
-    lastPageScrollY.current = y;
-    if (dy > 5 && y > 30 && bannerVisibleRef.current) {
-      bannerVisibleRef.current = false;
-      Animated.timing(bannerAnim, { toValue: 0, duration: 200, useNativeDriver: false }).start();
-    } else if (dy < -5 && !bannerVisibleRef.current) {
-      bannerVisibleRef.current = true;
-      Animated.timing(bannerAnim, { toValue: 1, duration: 200, useNativeDriver: false }).start();
-    }
-  }, [bannerAnim]);
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -411,56 +399,19 @@ export default function DiscoverPage() {
   const bg        = isDark ? '#111111' : '#F8F9FA';
 
   const showStrips = !search && !loading && businesses.length > 0;
+  const contentTop = search ? Math.max(headerH - BANNER_SECTION_H, 0) : headerH;
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      {/* ── ONE unified sticky top section: greeting + banner + search ── */}
-      <Animated.View style={[styles.topSection, { paddingTop: insets.top, backgroundColor: topBgColor }]}>
-        {/* Greeting */}
-        <View style={styles.header}>
-          <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
-            {greeting}{firstName ? ` ${firstName}` : ''}
-          </Text>
-          <Text style={[styles.headerTitle, { color: '#fff' }]}>
-            {vibe}
-          </Text>
-        </View>
-
-        {/* Search bar */}
-        <View style={styles.searchWrap}>
-          <View style={[
-            styles.searchBar,
-            { backgroundColor: isDark ? '#1E1A2E' : '#EDE9FE' },
-            !isDark && styles.searchShadow,
-          ]}>
-            <Feather name="search" size={17} color={isDark ? '#9CA3AF' : '#6B7280'} />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Restaurants, cafes, hotels..."
-              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
-              style={[styles.searchInput, { color: isDark ? '#fff' : '#111827' }]}
-            />
-            {search.length > 0 && (
-              <TouchableOpacity onPress={() => setSearch('')}>
-                <Feather name="x" size={16} color={isDark ? '#9CA3AF' : '#6B7280'} />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        {/* Banner carousel — collapses on page scroll-down */}
-        <Animated.View style={{ height: search ? 0 : bannerHeight, overflow: 'hidden' }}>
-          <PromoBanner scrollX={bannerScrollX} />
-        </Animated.View>
-      </Animated.View>
-
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        onScroll={onPageScroll}
+        contentContainerStyle={{ paddingTop: contentTop, paddingBottom: 100 }}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: false },
+        )}
         scrollEventThrottle={16}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={contentTop} />}
       >
         {/* ── Category Cards — now part of the scrollable page ── */}
         <ScrollView
@@ -550,7 +501,60 @@ export default function DiscoverPage() {
             )}
           </>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* ── ONE unified sticky top section: greeting + banner + search ── */}
+      <Animated.View
+        style={[styles.topSection, { paddingTop: insets.top, backgroundColor: topBgColor }]}
+        onLayout={e => {
+          const h = e.nativeEvent.layout.height;
+          setHeaderH(prev => Math.max(prev, h));
+        }}
+      >
+        {/* Greeting */}
+        <Animated.View style={[styles.header, { paddingTop: collapse(16, 6), paddingBottom: collapse(10, 6) }]}>
+          <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
+            {greeting}{firstName ? ` ${firstName}` : ''}
+          </Text>
+          <Text style={[styles.headerTitle, { color: '#fff' }]}>
+            {vibe}
+          </Text>
+        </Animated.View>
+
+        {/* Search bar */}
+        <View style={styles.searchWrap}>
+          <View style={[
+            styles.searchBar,
+            { backgroundColor: isDark ? '#1E1A2E' : '#EDE9FE' },
+            !isDark && styles.searchShadow,
+          ]}>
+            <Feather name="search" size={17} color={isDark ? '#9CA3AF' : '#6B7280'} />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Restaurants, cafes, hotels..."
+              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
+              style={[styles.searchInput, { color: isDark ? '#fff' : '#111827' }]}
+            />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => setSearch('')}>
+                <Feather name="x" size={16} color={isDark ? '#9CA3AF' : '#6B7280'} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {/* Banner slides up under the search bar as the page scrolls */}
+        <Animated.View style={[styles.bannerClip, {
+          height: search ? 0 : collapse(BANNER_SECTION_H, 0),
+          opacity: collapse(1, 0),
+        }]}>
+          <PromoBanner scrollX={bannerScrollX} />
+        </Animated.View>
+
+        {/* Rounded top edge of the page below */}
+        <View style={[styles.sheetEdge, { backgroundColor: bg }]} />
+      </Animated.View>
     </View>
   );
 }
@@ -560,7 +564,9 @@ export default function DiscoverPage() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  topSection: { zIndex: 10 },
+  topSection: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 },
+  bannerClip: { overflow: 'hidden', justifyContent: 'flex-end' },
+  sheetEdge: { height: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
@@ -580,7 +586,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 15 },
 
   // Category scroll
-  catScroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4, gap: 10 },
+  catScroll: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 4, gap: 10 },
   catWrap: { alignItems: 'center' },
   catCard: {
     width: 126,
