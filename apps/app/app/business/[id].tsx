@@ -103,8 +103,9 @@ export default function BusinessDetailPage() {
   const heartScale = useRef(new Animated.Value(1)).current;
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  // sticky name bar: fades in when profile strip would reach the icons area
-  const STICKY_THRESHOLD = COVER_H - 30;
+  // sticky name bar: fades in when profile strip scrolls up to icons area
+  // cover is now fixed, so threshold is relative to scroll position only
+  const STICKY_THRESHOLD = 96;
   const stickyOpacity = scrollY.interpolate({
     inputRange: [STICKY_THRESHOLD, STICKY_THRESHOLD + 24],
     outputRange: [0, 1],
@@ -268,30 +269,30 @@ export default function BusinessDetailPage() {
     <View style={[styles.root, { backgroundColor: bg }]}>
       <Stack.Screen options={{ gestureEnabled: false, headerShown: false }} />
 
+      {/* ── Fixed cover banner (stays visible always) ───────────────────── */}
+      <View style={[styles.coverFixed, { height: COVER_H + insets.top }]}>
+        {biz.cover_url ? (
+          <Image
+            source={{ uri: biz.cover_url }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, styles.coverGradient]} />
+        )}
+        <View style={[StyleSheet.absoluteFill, styles.coverOverlay]} />
+      </View>
+
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingTop: COVER_H + insets.top, paddingBottom: 100 }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: true },
         )}
         scrollEventThrottle={16}
       >
-        {/* ── Cover section (index 0) ──────────────────────────────────────── */}
-        <View style={{ height: COVER_H + insets.top }}>
-          {biz.cover_url ? (
-            <Image
-              source={{ uri: biz.cover_url }}
-              style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={[StyleSheet.absoluteFill, styles.coverGradient]} />
-          )}
-          <View style={[StyleSheet.absoluteFill, styles.coverOverlay]} />
-        </View>
-
-        {/* ── Profile strip (index 1 — sticky) ────────────────────────────── */}
+        {/* ── Profile strip ───────────────────────────────────────────────── */}
         <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border }]}>
           {/* Logo + Name row */}
           <View style={styles.profileNameRow}>
@@ -523,6 +524,7 @@ export default function BusinessDetailPage() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  coverFixed: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 0 },
 
   coverGradient: {
     backgroundColor: '#6C55E8',
