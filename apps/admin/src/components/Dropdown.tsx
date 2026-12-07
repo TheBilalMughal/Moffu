@@ -84,7 +84,7 @@ export function Dropdown({
 
   const triggerBase = `flex items-center gap-1.5 text-sm border transition-colors ${fullWidth ? 'w-full justify-between px-3 py-2' : 'px-3 py-1.5'}`;
   const triggerColor = isActive && !fullWidth
-    ? 'border-[#6C55E8] bg-[#D8CCFF] text-[#6C55E8] font-medium rounded-lg'
+    ? 'border-[#6C55E8] bg-white text-[#6C55E8] font-medium rounded-lg'
     : 'border-[#E5E7EB] text-[#374151] hover:border-[#6C55E8] hover:text-[#6C55E8] rounded-lg bg-white';
 
   return (
@@ -140,7 +140,7 @@ export function Dropdown({
                   type="button"
                   onClick={() => { onChange(opt.value); setOpen(false); setSearchQ(''); }}
                   className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${
-                    sel ? 'text-[#6C55E8] font-medium bg-[#F3F0FE]' : 'text-[#374151] hover:bg-[#F8F9FA]'
+                    sel ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F8F9FA]'
                   }`}
                 >
                   <span>{opt.label}</span>

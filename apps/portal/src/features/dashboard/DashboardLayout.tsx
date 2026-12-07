@@ -567,7 +567,7 @@ function TopbarLocationPicker() {
         <div id="topbar-location-options" role="listbox" aria-label="Choose a location" className="absolute left-0 top-full z-[200] mt-1.5 max-h-80 min-w-[240px] overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white py-1.5 shadow-lg">
           <button role="option" aria-selected={!selectedId}
             onClick={() => { setSelectedId(null); setOpen(false); }}
-            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${!selectedId ? 'text-[#6C55E8] font-medium bg-[#EDE9FE]/40' : 'text-[#374151] hover:bg-[#F9FAFB]'}`}
+            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${!selectedId ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F9FAFB]'}`}
           >
             <span>All Locations</span>
             {!selectedId && <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>}
@@ -581,7 +581,7 @@ function TopbarLocationPicker() {
                 role="option"
                 aria-selected={sel}
                 onClick={() => { setSelectedId(l.id); setOpen(false); }}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${sel ? 'text-[#6C55E8] font-medium bg-[#EDE9FE]/40' : 'text-[#374151] hover:bg-[#F9FAFB]'}`}
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${sel ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F9FAFB]'}`}
               >
                 <span>{l.display_name ?? l.id}</span>
                 <div className="flex items-center gap-2 flex-shrink-0">

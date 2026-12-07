@@ -221,7 +221,7 @@ function SelectField({ value, onChange, options, placeholder, disabled }: {
       <div className="overflow-y-auto py-1" style={{ maxHeight: 220 }}>
         {placeholder && !search && (
           <button onClick={() => { onChange(''); setOpen(false); setSearch(''); }}
-            className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${!value ? 'text-[#6C55E8] font-medium bg-[#F3F4F6]' : 'text-[#9CA3AF] hover:bg-[#F8F9FA]'}`}>
+            className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${!value ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#9CA3AF] hover:bg-[#F8F9FA]'}`}>
             {placeholder}
           </button>
         )}
@@ -230,7 +230,7 @@ function SelectField({ value, onChange, options, placeholder, disabled }: {
         )}
         {filtered.map(opt => (
           <button key={opt} onClick={() => { onChange(opt); setOpen(false); setSearch(''); }}
-            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${value === opt ? 'text-[#6C55E8] font-medium bg-[#F3F4F6]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}>
+            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${value === opt ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}>
             <span>{opt}</span>
             {value === opt && <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>}
           </button>

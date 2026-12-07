@@ -373,7 +373,7 @@ export function AppUsersPage() {
                   <button
                     key={opt.value}
                     onClick={() => { setActivityFilter(opt.value); setActivityOpen(false); }}
-                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-[#FAFAF7] ${activityFilter === opt.value ? 'text-[#6C55E8] font-medium bg-[#F3F0FF]' : 'text-[#374151]'}`}
+                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-[#FAFAF7] ${activityFilter === opt.value ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151]'}`}
                   >
                     {opt.label}
                   </button>
@@ -402,7 +402,7 @@ export function AppUsersPage() {
                   <button
                     key={opt.value}
                     onClick={() => { setTierFilter(opt.value); setTierOpen(false); }}
-                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-[#FAFAF7] ${tierFilter === opt.value ? 'text-[#6C55E8] font-medium bg-[#F3F0FF]' : 'text-[#374151]'}`}
+                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-[#FAFAF7] ${tierFilter === opt.value ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151]'}`}
                   >
                     {opt.label}
                   </button>

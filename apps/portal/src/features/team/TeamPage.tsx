@@ -439,7 +439,7 @@ export function TeamPage() {
                 <button
                   type="button"
                   onClick={() => setRoleFilterOpen(o => !o)}
-                  className={`flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 text-sm border rounded-xl transition-colors ${roleFilter !== 'all' ? 'border-[#6C55E8] bg-[#EDE9FE] text-[#6C55E8] font-medium' : 'border-[#D1D5DB] text-[#374151] hover:border-[#6C55E8] bg-white'}`}
+                  className={`flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 text-sm border rounded-xl transition-colors ${roleFilter !== 'all' ? 'border-[#6C55E8] bg-white text-[#6C55E8] font-medium' : 'border-[#D1D5DB] text-[#374151] hover:border-[#6C55E8] bg-white'}`}
                 >
                   <span>{roleFilter === 'all' ? 'All roles' : ROLE_LABELS[roleFilter]}</span>
                   <svg className="w-3.5 h-3.5 text-[#9CA3AF] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

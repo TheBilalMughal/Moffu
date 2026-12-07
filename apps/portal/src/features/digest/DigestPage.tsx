@@ -253,7 +253,7 @@ function MonthDropdown({ value, onChange, options }: {
             key=""
             type="button"
             onClick={() => { onChange(''); setOpen(false); }}
-            className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${value === '' ? 'text-[#6C55E8] font-medium bg-[#EDE9FE]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}
+            className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${value === '' ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}
           >
             Previous month
           </button>
@@ -262,7 +262,7 @@ function MonthDropdown({ value, onChange, options }: {
               key={m}
               type="button"
               onClick={() => { onChange(m); setOpen(false); }}
-              className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${value === m ? 'text-[#6C55E8] font-medium bg-[#EDE9FE]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}
+              className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${value === m ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}
             >
               {monthLabel(m)}
             </button>
