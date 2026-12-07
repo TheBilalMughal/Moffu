@@ -512,7 +512,7 @@ export default function DiscoverPage() {
         }}
       >
         {/* Greeting */}
-        <Animated.View style={[styles.header, { paddingTop: collapse(16, 6), paddingBottom: collapse(10, 6) }]}>
+        <Animated.View style={[styles.header, { paddingTop: collapse(4, 0), paddingBottom: collapse(8, 4) }]}>
           <Text style={[styles.headerGreeting, { color: 'rgba(255,255,255,0.75)' }]}>
             {greeting}{firstName ? ` ${firstName}` : ''}
           </Text>
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
   topSection: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 },
   bannerClip: { overflow: 'hidden', justifyContent: 'flex-end' },
   sheetEdge: { height: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
+  header: { paddingHorizontal: 20 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
 
