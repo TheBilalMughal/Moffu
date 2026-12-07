@@ -27,6 +27,7 @@ interface BusinessDetail {
   review_count: number | null;
   status: string;
   google_location_id: string | null;
+  google_place_id?: string | null;
 }
 
 interface Review {
@@ -165,7 +166,14 @@ export default function BusinessDetailPage() {
 
       if (!bizRes.data) { setLoading(false); return; }
       const bizData = bizRes.data as BusinessDetail;
-      setBiz(bizData);
+      const placeRes = bizData.google_location_id
+        ? await supabase
+            .from('google_locations')
+            .select('dataforseo_place_id')
+            .eq('id', bizData.google_location_id)
+            .maybeSingle()
+        : { data: null };
+      setBiz({ ...bizData, google_place_id: placeRes.data?.dataforseo_place_id ?? null });
 
       // Load reviews and saved state in parallel
       const [revRes, savedRes] = await Promise.all([
@@ -229,10 +237,13 @@ export default function BusinessDetailPage() {
   }
 
   // ── directions ────────────────────────────────────────────────────────────
-  function openDirections() {
+  async function openDirections() {
     if (!biz?.gbp_address) return;
-    const encoded = encodeURIComponent(biz.gbp_address);
-    Linking.openURL(`https://maps.google.com/?q=${encoded}`);
+    const query = encodeURIComponent(`${biz.gbp_name || biz.name}, ${biz.gbp_address}`);
+    const placeId = biz.google_place_id
+      ? `&query_place_id=${encodeURIComponent(biz.google_place_id)}`
+      : '';
+    await Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}${placeId}`);
   }
 
   // ── loading / not found ───────────────────────────────────────────────────
