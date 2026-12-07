@@ -126,6 +126,17 @@ Marketing: Meta Pixel + GTM/GA4 + cookie consent + CompleteRegistration event LI
 ## Consumer App — Discover header (2026-12-07)
 IMPLEMENTED, typecheck only; device check pending. `apps/app/app/(tabs)/index.tsx`: promo banner collapse now follows scroll position, header tightens while greeting and search stay pinned, page below has rounded top corners.
 
+## Consumer App — Business Detail UX fixes (2026-12-08)
+IMPLEMENTED; device check pending.
+
+**Back navigation restored (`apps/app/app/_layout.tsx`):**
+- Root layout replaced `<Slot />` with `<Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />`. `<Slot>` renders child routes without a navigation stack, so iOS swipe-back gesture and Android hardware back button were silently broken throughout the entire app. `<Stack>` restores both.
+
+**Business detail profile strip (`apps/app/app/business/[id].tsx`):**
+- Scrollable strip and sticky (frozen) strip both use the same `profileStrip` style: `borderTopLeftRadius: 24, borderTopRightRadius: 24`, identical `paddingTop/paddingBottom`, so both have the same visual height and same rounded top corners.
+- Cross-fade via `Animated.Value` (`scrollY`): `scrollStripOpacity` fades 1→0 and `stickyOpacity` fades 0→1 over `[FREEZE_Y-8, FREEZE_Y+8]` (FREEZE_Y = 88). Sticky strip is `position: absolute` at `top: insets.top + ICONS_H`.
+- Address tap (`TouchableOpacity` in both strips) calls `openDirections()`: uses `maps.google.com/?q=place_id:ID` when `dataforseo_place_id` is available (stores Google BPG API's `metadata.placeId`), falls back to `maps.google.com/?q=ENCODED_ADDRESS`. Opens exact GBP listing in Google Maps.
+
 ## Completed
 
 ### Phase 1 — Foundation
