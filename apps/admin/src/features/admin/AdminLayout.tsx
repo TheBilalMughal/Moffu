@@ -1097,7 +1097,15 @@ export function AdminLayout() {
                 <svg className="w-3 h-3 text-[#D1D5DB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7"/>
                 </svg>
-                <span className="text-sm text-[#6B7280] truncate">{pageTitle ?? currentPage}</span>
+                <span className="text-sm text-[#6B7280] truncate">{currentPage}</span>
+                {pageTitle && pageTitle !== currentPage && (
+                  <>
+                    <svg className="w-3 h-3 text-[#D1D5DB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7"/>
+                    </svg>
+                    <span className="text-sm text-[#6B7280] truncate">{pageTitle}</span>
+                  </>
+                )}
               </>
             )}
           </div>
