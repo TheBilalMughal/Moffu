@@ -278,7 +278,7 @@ export default function BusinessDetailPage() {
         showsVerticalScrollIndicator={false}
         stickyHeaderIndices={[0]}
         style={[styles.scrollView, { top: insets.top + ICONS_H }]}
-        contentContainerStyle={{ paddingTop: COVER_H - ICONS_H - 24, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingTop: COVER_H - ICONS_H, paddingBottom: 100 }}
       >
         {/* ── Profile strip — sticky at top of scroll view (below icons) ── */}
         <View style={[styles.profileStrip, { backgroundColor: card, borderBottomColor: border }]}>
@@ -292,7 +292,11 @@ export default function BusinessDetailPage() {
               )}
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.bizName, { color: ink }]} numberOfLines={1}>{displayName}</Text>
+              {/* Name + verified badge */}
+              <View style={styles.nameVerifiedRow}>
+                <Text style={[styles.bizName, { color: ink, flex: 1 }]} numberOfLines={1}>{displayName}</Text>
+                <Feather name="check-circle" size={15} color="#059669" style={{ marginLeft: 6 }} />
+              </View>
               {biz.avg_rating ? (
                 <View style={styles.ratingRow}>
                   <Stars rating={biz.avg_rating} size={12} />
@@ -309,37 +313,15 @@ export default function BusinessDetailPage() {
               ) : null}
             </View>
           </View>
-        </View>
 
-        {/* ── Info card ────────────────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: card, borderColor: border }, !isDark && styles.shadow]}>
-          {/* Verified */}
-          <View style={styles.infoRow}>
-            <View style={[styles.infoIconWrap, { backgroundColor: '#D1FAE5' }]}>
-              <Feather name="check-circle" size={15} color="#059669" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.infoLabel, { color: ink }]}>Verified Business</Text>
-              <Text style={[styles.infoSub, { color: subInk }]}>Listed on Moffu</Text>
-            </View>
-          </View>
-
+          {/* Address flat row */}
           {biz.gbp_address ? (
-            <>
-              <View style={[styles.divider, { backgroundColor: border }]} />
-              <TouchableOpacity style={styles.infoRow} onPress={openDirections} activeOpacity={0.7}>
-                <View style={[styles.infoIconWrap, { backgroundColor: isDark ? '#1E2A3A' : '#EFF6FF' }]}>
-                  <Feather name="map-pin" size={15} color="#3B82F6" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.infoLabel, { color: ink }]} numberOfLines={2}>{biz.gbp_address}</Text>
-                  <Text style={[styles.infoSub, { color: '#3B82F6' }]}>Get directions</Text>
-                </View>
-                <Feather name="chevron-right" size={16} color={subInk} />
-              </TouchableOpacity>
-            </>
+            <TouchableOpacity style={[styles.addressRow, { borderTopColor: border }]} onPress={openDirections} activeOpacity={0.7}>
+              <Feather name="map-pin" size={13} color="#3B82F6" />
+              <Text style={[styles.addressText, { color: subInk }]} numberOfLines={1}>{biz.gbp_address}</Text>
+              <Feather name="chevron-right" size={13} color={subInk} />
+            </TouchableOpacity>
           ) : null}
-
         </View>
 
         {/* ── Loyalty points banner ────────────────────────────────────────── */}
@@ -487,7 +469,6 @@ const styles = StyleSheet.create({
   },
 
   profileStrip: {
-    marginTop: -24,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -519,6 +500,13 @@ const styles = StyleSheet.create({
   ratingNum: { fontSize: 13, fontWeight: '700' },
   ratingCount: { fontSize: 12 },
   categoryFlat: { fontSize: 12, marginTop: 2 },
+  nameVerifiedRow: { flexDirection: 'row', alignItems: 'center' },
+  addressRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    marginTop: 10, paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  addressText: { flex: 1, fontSize: 12 },
 
   card: {
     marginHorizontal: 16,
