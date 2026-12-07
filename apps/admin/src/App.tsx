@@ -40,6 +40,7 @@ import { AppUsersPage } from '@/features/app/AppUsersPage';
 import { PointsConfigPage } from '@/features/app/PointsConfigPage';
 import { FeaturedListingsPage } from '@/features/app/FeaturedListingsPage';
 import { MoffuBusinessClientsPage } from '@/features/moffu-business/MoffuBusinessClientsPage';
+import { MoffuBusinessClientDetailPage } from '@/features/moffu-business/MoffuBusinessClientDetailPage';
 
 export function App() {
   const initialize = useAdminAuthStore((s) => s.initialize);
@@ -114,6 +115,7 @@ export function App() {
           <Route path="app/featured" element={<FeaturedListingsPage />} />
           {/* Moffu Business */}
           <Route path="moffu-business/clients" element={<MoffuBusinessClientsPage />} />
+          <Route path="moffu-business/clients/:id" element={<MoffuBusinessClientDetailPage />} />
           {/* Legacy redirects */}
           <Route path="team" element={<Navigate to="/users" replace />} />
           <Route path="team/:id" element={<Navigate to="/users" replace />} />

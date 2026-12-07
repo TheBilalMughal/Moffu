@@ -4,7 +4,7 @@ import {
   ActivityIndicator, Platform, StyleSheet, Share, Linking,
   Animated,
 } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
@@ -20,6 +20,7 @@ interface BusinessDetail {
   id: string;
   name: string;
   logo_url: string | null;
+  cover_url: string | null;
   category: string | null;
   gbp_name: string | null;
   gbp_address: string | null;
@@ -101,6 +102,21 @@ export default function BusinessDetailPage() {
   const [savingToggle, setSavingToggle] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
   const heartScale = useRef(new Animated.Value(1)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  // ── header opacity: fades in after COVER_H - 60 ───────────────────────────
+  const HEADER_IN  = COVER_H - 60;
+  const HEADER_OUT = COVER_H;
+  const headerOpacity = scrollY.interpolate({
+    inputRange: [HEADER_IN, HEADER_OUT],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const headerNameTranslateY = scrollY.interpolate({
+    inputRange: [HEADER_IN, HEADER_OUT],
+    outputRange: [8, 0],
+    extrapolate: 'clamp',
+  });
 
   // ── theme ──────────────────────────────────────────────────────────────────
   const bg         = isDark ? '#111111' : '#F5F5F7';
@@ -141,7 +157,7 @@ export default function BusinessDetailPage() {
       const [bizRes, userRes] = await Promise.all([
         supabase
           .from('organizations')
-          .select('id, name, logo_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
+          .select('id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
           .eq('id', id)
           .single(),
         supabase.auth.getUser(),
@@ -259,15 +275,46 @@ export default function BusinessDetailPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      <ScrollView
+      <Stack.Screen options={{ gestureEnabled: false, headerShown: false }} />
+
+      {/* ── Sticky collapsing header ───────────────────────────────────────── */}
+      <Animated.View
+        style={[
+          styles.stickyHeader,
+          {
+            opacity: headerOpacity,
+            backgroundColor: card,
+            borderBottomColor: border,
+            paddingTop: insets.top,
+          },
+        ]}
+        pointerEvents="none"
+      >
+        <Animated.Text
+          style={[
+            styles.stickyHeaderName,
+            { color: ink, transform: [{ translateY: headerNameTranslateY }] },
+          ]}
+          numberOfLines={1}
+        >
+          {biz ? getDisplayName({ ...biz, featured: false }) : ''}
+        </Animated.Text>
+      </Animated.View>
+
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true },
+        )}
+        scrollEventThrottle={16}
       >
         {/* ── Cover section ───────────────────────────────────────────────── */}
         <View style={{ height: COVER_H + insets.top }}>
-          {hasLogo ? (
+          {biz.cover_url ? (
             <Image
-              source={{ uri: biz.logo_url! }}
+              source={{ uri: biz.cover_url }}
               style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
               resizeMode="cover"
             />
@@ -387,6 +434,15 @@ export default function BusinessDetailPage() {
           </View>
         </View>
 
+        {/* ── Reviews section separator ────────────────────────────────────── */}
+        {reviews.length > 0 ? (
+          <View style={[styles.sectionSeparator, { backgroundColor: isDark ? '#1A1A1A' : '#F0EFF6' }]}>
+            <View style={[styles.sectionSeparatorBar, { backgroundColor: purpleText, opacity: 0.5 }]} />
+            <Text style={[styles.sectionSeparatorText, { color: purpleText }]}>Reviews</Text>
+            <View style={[styles.sectionSeparatorBar, { backgroundColor: purpleText, opacity: 0.5 }]} />
+          </View>
+        ) : null}
+
         {/* ── Reviews ─────────────────────────────────────────────────────── */}
         {reviews.length > 0 ? (
           <View style={[styles.card, { backgroundColor: card, borderColor: border }, !isDark && styles.shadow]}>
@@ -457,7 +513,7 @@ export default function BusinessDetailPage() {
             })}
           </View>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* ── Floating header buttons (always on top of cover) ─────────────── */}
       <TouchableOpacity
@@ -617,4 +673,35 @@ const styles = StyleSheet.create({
 
   loadingCover: { width: '100%' },
   loadingCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 60 },
+
+  stickyHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 12,
+    paddingHorizontal: 60,
+    alignItems: 'center',
+  },
+  stickyHeaderName: {
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+
+  sectionSeparator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 16,
+    marginTop: 20,
+    marginBottom: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  sectionSeparatorBar: { flex: 1, height: 1 },
+  sectionSeparatorText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
 });
