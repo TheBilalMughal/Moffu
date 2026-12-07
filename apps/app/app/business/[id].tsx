@@ -438,6 +438,12 @@ export default function BusinessDetailPage() {
         ) : null}
       </Animated.ScrollView>
 
+      {/* Flat backdrop fills the transparent rounded-corner gaps */}
+      <Animated.View
+        style={{ position: 'absolute', left: 0, right: 0, top: insets.top + ICONS_H, height: 28, backgroundColor: card, zIndex: 9, opacity: stickyOpacity }}
+        pointerEvents="none"
+      />
+
       {/* ── Sticky profile strip (fades in when scrollable one leaves view) */}
       <Animated.View
         style={[
@@ -447,8 +453,6 @@ export default function BusinessDetailPage() {
         ]}
         pointerEvents="none"
       >
-        {/* Solid rect behind rounded corners to block scrolling content */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: card, borderRadius: 0, top: 0, bottom: 0 }]} />
         <View style={styles.profileNameRow}>
           <View style={[styles.logo, styles.logoFallback, { backgroundColor: purpleLight }]}>
             {hasLogo ? (
