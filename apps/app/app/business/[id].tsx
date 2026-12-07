@@ -438,22 +438,12 @@ export default function BusinessDetailPage() {
         ) : null}
       </Animated.ScrollView>
 
-      {/* Flat backdrop behind sticky strip — fills transparent rounded corners */}
-      <Animated.View
-        style={{
-          position: 'absolute', left: 0, right: 0, zIndex: 9,
-          top: insets.top + ICONS_H, height: 24,
-          backgroundColor: card, opacity: stickyOpacity,
-        }}
-        pointerEvents="none"
-      />
-
       {/* ── Sticky profile strip (fades in when scrollable one leaves view) */}
       <Animated.View
         style={[
           styles.profileStrip,
           styles.stickyStrip,
-          { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H },
+          { opacity: stickyOpacity, backgroundColor: card, borderBottomColor: border, top: insets.top + ICONS_H, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
         ]}
         pointerEvents="none"
       >
