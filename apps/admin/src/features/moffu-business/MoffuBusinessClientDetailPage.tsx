@@ -55,7 +55,15 @@ interface BusinessReview {
 }
 
 type ReviewFilter = 'all' | 'replied' | 'unreplied';
-const REVIEW_PAGE_SIZE = 10;
+
+function getReviewPageItems(currentPage: number, totalPages: number): Array<number | 'ellipsis'> {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+  if (currentPage <= 4) return [1, 2, 3, 4, 5, 'ellipsis', totalPages];
+  if (currentPage >= totalPages - 3) {
+    return [1, 'ellipsis', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+  }
+  return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages];
+}
 
 export function MoffuBusinessClientDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -71,6 +79,7 @@ export function MoffuBusinessClientDetailPage() {
   const [reviewCount, setReviewCount] = useState(0);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
   const [reviewPage, setReviewPage] = useState(0);
+  const [reviewPageSize, setReviewPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -106,13 +115,13 @@ export function MoffuBusinessClientDetailPage() {
     async function loadReviews() {
       setReviewsLoading(true);
       setReviewsError('');
-      const from = reviewPage * REVIEW_PAGE_SIZE;
+      const from = reviewPage * reviewPageSize;
       let query = supabase
         .from('reviews')
         .select('id, reviewer_name, rating, body, published_at, reply_text, reply_published_at', { count: 'exact' })
         .eq('location_id', org!.google_location_id!)
         .order('published_at', { ascending: false })
-        .range(from, from + REVIEW_PAGE_SIZE - 1);
+        .range(from, from + reviewPageSize - 1);
       if (reviewFilter === 'replied') query = query.not('reply_text', 'is', null).neq('reply_text', '');
       if (reviewFilter === 'unreplied') query = query.or('reply_text.is.null,reply_text.eq.');
       const { data, count, error: queryError } = await query;
@@ -129,7 +138,7 @@ export function MoffuBusinessClientDetailPage() {
     }
     void loadReviews();
     return () => { cancelled = true; };
-  }, [org?.google_location_id, reviewFilter, reviewPage]);
+  }, [org?.google_location_id, reviewFilter, reviewPage, reviewPageSize]);
 
   async function load(orgId: string) {
     setLoading(true);
@@ -554,12 +563,60 @@ export function MoffuBusinessClientDetailPage() {
                 </div>
               )}
             </div>
-            <div className="px-5 py-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#6B7280]">
-              <span>{reviewCount === 0 ? '0 reviews' : `${reviewPage * REVIEW_PAGE_SIZE + 1}–${Math.min((reviewPage + 1) * REVIEW_PAGE_SIZE, reviewCount)} of ${reviewCount}`}</span>
-              <div className="flex gap-2">
-                <button type="button" disabled={reviewPage === 0 || reviewsLoading} onClick={() => setReviewPage(p => Math.max(0, p - 1))} className="px-2.5 py-1 border border-[#D1D5DB] rounded-md disabled:opacity-40">Previous</button>
-                <button type="button" disabled={(reviewPage + 1) * REVIEW_PAGE_SIZE >= reviewCount || reviewsLoading} onClick={() => setReviewPage(p => p + 1)} className="px-2.5 py-1 border border-[#D1D5DB] rounded-md disabled:opacity-40">Next</button>
+            <div className="px-5 py-3 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-x-5 gap-y-3 text-xs text-[#6B7280]">
+              <div className="flex items-center gap-4">
+                <span>
+                  {reviewCount === 0
+                    ? '0 reviews'
+                    : `${reviewPage * reviewPageSize + 1}–${Math.min((reviewPage + 1) * reviewPageSize, reviewCount)} of ${reviewCount} reviews`}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[#9CA3AF]">Rows</span>
+                  {[10, 25, 50].map(size => (
+                    <button
+                      key={size}
+                      type="button"
+                      aria-label={`Show ${size} reviews per page`}
+                      aria-pressed={reviewPageSize === size}
+                      disabled={reviewsLoading}
+                      onClick={() => { setReviewPageSize(size); setReviewPage(0); }}
+                      className={`min-w-7 px-2 py-1 border rounded-md transition-colors disabled:opacity-50 ${reviewPageSize === size ? 'border-[#6C55E8] text-[#6C55E8] bg-[#F7F5FF]' : 'border-[#E5E7EB] text-[#6B7280] hover:border-[#C7C2E8] hover:text-[#374151]'}`}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                  <span className="text-[#9CA3AF]">per page</span>
+                </div>
               </div>
+              {reviewCount > 0 && (() => {
+                const totalPages = Math.ceil(reviewCount / reviewPageSize);
+                const currentPage = reviewPage + 1;
+                const moveTo = (page: number) => setReviewPage(Math.max(0, Math.min(totalPages - 1, page - 1)));
+                const navClass = 'h-7 min-w-7 px-2 border border-[#E5E7EB] rounded-md text-[#4B5563] hover:border-[#C7C2E8] hover:text-[#6C55E8] disabled:opacity-40 disabled:hover:border-[#E5E7EB] disabled:hover:text-[#4B5563]';
+                return (
+                  <nav aria-label="Google reviews pagination" className="flex items-center gap-1">
+                    <button type="button" aria-label="First page" disabled={currentPage === 1 || reviewsLoading} onClick={() => moveTo(1)} className={navClass}>«</button>
+                    <button type="button" aria-label="Previous page" disabled={currentPage === 1 || reviewsLoading} onClick={() => moveTo(currentPage - 1)} className={navClass}>‹</button>
+                    {getReviewPageItems(currentPage, totalPages).map((item, index) => item === 'ellipsis' ? (
+                      <span key={`ellipsis-${index}`} className="px-1 text-[#9CA3AF]" aria-hidden="true">…</span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-label={`Page ${item}`}
+                        aria-current={currentPage === item ? 'page' : undefined}
+                        disabled={reviewsLoading}
+                        onClick={() => moveTo(item)}
+                        className={`h-7 min-w-7 px-2 border rounded-md transition-colors disabled:opacity-50 ${currentPage === item ? 'border-[#6C55E8] bg-[#F7F5FF] text-[#6C55E8] font-semibold' : 'border-[#E5E7EB] text-[#4B5563] hover:border-[#C7C2E8] hover:text-[#6C55E8]'}`}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                    <button type="button" aria-label="Next page" disabled={currentPage === totalPages || reviewsLoading} onClick={() => moveTo(currentPage + 1)} className={navClass}>›</button>
+                    <button type="button" aria-label="Last page" disabled={currentPage === totalPages || reviewsLoading} onClick={() => moveTo(totalPages)} className={navClass}>»</button>
+                  </nav>
+                );
+              })()}
             </div>
           </section>
         </div>
