@@ -141,20 +141,27 @@ export function FeaturedBusinessCard({ biz, isDark, onPress }: {
         {image ? (
           <Image source={{ uri: image }} style={styles.featuredImage} />
         ) : (
-          <View style={[styles.featuredImageFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]}>
-            <Text style={[styles.featuredInitials, { color: isDark ? '#D8CCFF' : '#6C55E8' }]}>{getInitials(name)}</Text>
-          </View>
+          <View style={[styles.featuredImageFallback, { backgroundColor: isDark ? '#30264D' : '#EDE9FE' }]} />
         )}
         <View style={styles.featuredLabel}><Text style={styles.featuredLabelText}>Featured</Text></View>
       </View>
       <View style={styles.featuredInfo}>
-        <Text numberOfLines={1} style={[styles.featuredName, { color: isDark ? '#fff' : '#111827' }]}>{name}</Text>
-        <Text numberOfLines={1} style={[styles.featuredMeta, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
-          {[biz.category, biz.gbp_address].filter(Boolean).join(' · ') || 'Discover this business'}
-        </Text>
-        {biz.avg_rating != null && (
-          <Text style={styles.featuredRating}>★ {biz.avg_rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count} reviews` : ''}</Text>
-        )}
+        <View style={[styles.featuredAvatar, { backgroundColor: isDark ? '#252525' : '#EDE9FE' }]}>
+          {biz.logo_url ? (
+            <Image source={{ uri: biz.logo_url }} style={styles.featuredAvatarImg} />
+          ) : (
+            <Text style={[styles.featuredInitials, { color: isDark ? '#A78BFA' : '#6C55E8' }]}>{getInitials(name)}</Text>
+          )}
+        </View>
+        <View style={styles.featuredTextWrap}>
+          <Text numberOfLines={1} style={[styles.featuredName, { color: isDark ? '#fff' : '#111827' }]}>{name}</Text>
+          <Text numberOfLines={1} style={[styles.featuredMeta, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
+            {[biz.category, biz.gbp_address].filter(Boolean).join(' · ') || 'Discover this business'}
+          </Text>
+          {biz.avg_rating != null && (
+            <Text style={styles.featuredRating}>★ {biz.avg_rating.toFixed(1)}{biz.review_count ? ` · ${biz.review_count} reviews` : ''}</Text>
+          )}
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -243,10 +250,16 @@ const styles = StyleSheet.create({
     }),
   },
   featuredLabelText: { color: '#51408F', fontSize: 10, fontWeight: '700', letterSpacing: 0.35 },
-  featuredInfo: { paddingHorizontal: 12, paddingVertical: 11, gap: 4 },
+  featuredInfo: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 11, gap: 10 },
+  featuredAvatar: {
+    width: 42, height: 42, borderRadius: 21,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0,
+  },
+  featuredAvatarImg: { width: 42, height: 42, borderRadius: 21 },
+  featuredTextWrap: { flex: 1, minWidth: 0 },
   featuredName: { fontSize: 14, fontWeight: '700' },
-  featuredMeta: { fontSize: 11 },
-  featuredRating: { color: '#B45309', fontSize: 11, fontWeight: '700', marginTop: 2 },
+  featuredMeta: { fontSize: 11, marginTop: 2 },
+  featuredRating: { color: '#B45309', fontSize: 11, fontWeight: '700', marginTop: 3 },
   // Full list card
   bizCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   bizShadow: {
