@@ -105,14 +105,15 @@ export default function BusinessDetailPage() {
   const ICONS_H    = 64;
   const OVERLAP    = 24; // px the strip overlaps the cover
   // sticky strip fades in when scrollable strip would scroll above freeze line
-  const FREEZE_Y   = COVER_H - ICONS_H - OVERLAP;
+  // Strip visual top = paddingTop + marginTop = (COVER_H-ICONS_H-OVERLAP) + (-OVERLAP)
+  const FREEZE_Y   = COVER_H - ICONS_H - 2 * OVERLAP;
   const stickyOpacity = scrollY.interpolate({
-    inputRange: [FREEZE_Y, FREEZE_Y + 16],
+    inputRange: [FREEZE_Y - 8, FREEZE_Y + 8],
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
   const scrollStripOpacity = scrollY.interpolate({
-    inputRange: [FREEZE_Y, FREEZE_Y + 16],
+    inputRange: [FREEZE_Y - 8, FREEZE_Y + 8],
     outputRange: [1, 0],
     extrapolate: 'clamp',
   });
