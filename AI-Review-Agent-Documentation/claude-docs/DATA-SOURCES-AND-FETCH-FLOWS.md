@@ -1,6 +1,6 @@
 # Data Sources and Fetch Flows
 
-**Audit date:** 2026-12-08  
+**Audit date:** 2026-12-08
 **Scope:** Local repository implementation for the customer portal, Moffu consumer app, Admin portal, public website, and Supabase Edge Functions. This documents code paths and configured data sources; it does not claim every migration or provider integration is currently active in production.
 
 ## Source of truth at a glance
