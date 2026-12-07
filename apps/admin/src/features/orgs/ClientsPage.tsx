@@ -10,6 +10,7 @@ interface Client {
   id: string;
   ref_id: string | null;
   name: string;
+  client_name: string | null;
   created_at: string;
   plan: string | null;
   plan_limit: number;
@@ -119,13 +120,16 @@ export function ClientsPage() {
       });
     }
 
-    const [plansRes, subsRes, emailRes, usageRes, overridesRes] = await Promise.all([
+    const [plansRes, subsRes, emailRes, profilesRes, usageRes, overridesRes] = await Promise.all([
       supabase.from('plans').select('id, slug'),
       ownerIds.length > 0
         ? supabase.from('subscriptions').select('user_id, plan_id, status').in('user_id', ownerIds)
         : Promise.resolve({ data: [] }),
       ownerIds.length > 0
         ? supabase.rpc('get_users_email', { user_ids: ownerIds })
+        : Promise.resolve({ data: [] }),
+      ownerIds.length > 0
+        ? supabase.from('profiles').select('id, display_name').in('id', ownerIds)
         : Promise.resolve({ data: [] }),
       allMemberIds.length > 0
         ? supabase.from('usage_events').select('user_id').in('user_id', allMemberIds).eq('event_type', 'ai_draft').gte('created_at', monthStart)
@@ -148,6 +152,11 @@ export function ClientsPage() {
 
     const emailByUser = new Map<string, string>(
       (emailRes.data ?? []).map((e: { user_id: string; email: string }) => [e.user_id, e.email]),
+    );
+    const clientNameByUser = new Map<string, string>(
+      (profilesRes.data ?? [])
+        .map((profile: { id: string; display_name: string | null }) => [profile.id, profile.display_name?.trim() ?? ''] as const)
+        .filter(([, displayName]) => displayName.length > 0),
     );
 
     const usageByOrg = new Map<string, number>();
@@ -172,6 +181,9 @@ export function ClientsPage() {
         id: o.id,
         ref_id: o.ref_id ?? null,
         name: o.name,
+        client_name: ownerUserId
+          ? (clientNameByUser.get(ownerUserId) ?? emailByUser.get(ownerUserId)?.split('@')[0] ?? null)
+          : null,
         created_at: o.created_at,
         plan,
         plan_limit: planLimit,
@@ -433,10 +445,10 @@ export function ClientsPage() {
                         <td className="px-5 py-1.5">
                           {c.ref_id != null ? (
                             <Link to={`/clients/${formatId(c.ref_id)}`} className="font-medium text-[#111827] hover:text-[#6C55E8] hover:underline">
-                              {c.name}
+                              {c.client_name ?? '—'}
                             </Link>
                           ) : (
-                            <p className="font-medium text-[#111827]">{c.name}</p>
+                            <p className="font-medium text-[#111827]">{c.client_name ?? '—'}</p>
                           )}
                         </td>
                         <td className="px-5 py-1.5 text-[#374151] text-xs">{c.owner_email ?? '—'}</td>
