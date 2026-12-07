@@ -285,6 +285,7 @@ export default function BusinessDetailPage() {
 
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
+        style={{ backgroundColor: 'transparent' }}
         contentContainerStyle={{ paddingTop: COVER_H + insets.top, paddingBottom: 100 }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
