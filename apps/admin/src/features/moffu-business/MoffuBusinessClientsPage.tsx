@@ -41,11 +41,33 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
   // Step 3 — category
   const [category, setCategory] = useState('');
 
+  // Step 4 — business identity images
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState('');
+  const [coverPreview, setCoverPreview] = useState('');
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const clientSearchRef = useRef<HTMLDivElement>(null);
 
   const [allClients, setAllClients] = useState<OrgOption[]>([]);
+
+  useEffect(() => {
+    if (!logoFile) { setLogoPreview(''); return; }
+    const url = URL.createObjectURL(logoFile);
+    setLogoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logoFile]);
+
+  useEffect(() => {
+    if (!coverFile) { setCoverPreview(''); return; }
+    const url = URL.createObjectURL(coverFile);
+    setCoverPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [coverFile]);
 
   // Pre-load all active non-business orgs (clients only)
   useEffect(() => {
@@ -156,6 +178,8 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
     setGbpLocations([]);
     setSelectedLocation(null);
     setCategory('');
+    setLogoFile(null);
+    setCoverFile(null);
     setError('');
   }
 
@@ -173,6 +197,33 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       .replace(/^-|-$/g, '')
       .slice(0, 50);
     const slug = `${baseSlug}-${Date.now().toString(36).slice(-5)}`;
+    const businessId = crypto.randomUUID();
+
+    const uploadedPaths: string[] = [];
+    async function uploadImage(file: File | null, kind: 'logo' | 'cover') {
+      if (!file) return null;
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const path = `${businessId}/${kind}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from('business-covers').upload(path, file, {
+        contentType: file.type || 'image/jpeg',
+        upsert: true,
+      });
+      if (uploadError) throw new Error(`${kind === 'logo' ? 'Logo' : 'Cover'} upload failed: ${uploadError.message}`);
+      uploadedPaths.push(path);
+      return supabase.storage.from('business-covers').getPublicUrl(path).data.publicUrl;
+    }
+
+    let logoUrl: string | null = null;
+    let coverUrl: string | null = null;
+    try {
+      logoUrl = await uploadImage(logoFile, 'logo');
+      coverUrl = await uploadImage(coverFile, 'cover');
+    } catch (uploadError) {
+      if (uploadedPaths.length) await supabase.storage.from('business-covers').remove(uploadedPaths);
+      setError(uploadError instanceof Error ? uploadError.message : 'Image upload failed.');
+      setSaving(false);
+      return;
+    }
 
     const { data: locRow } = await supabase
       .from('google_locations')
@@ -183,12 +234,15 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
     const { data: newOrg, error: orgCreateErr } = await supabase
       .from('organizations')
       .insert({
+        id: businessId,
         name: selectedLocation.display_name,
         slug,
         status: 'active',
         is_moffu_business: true,
         google_location_id: selectedLocation.id,
         category,
+        logo_url: logoUrl,
+        cover_url: coverUrl,
         gbp_name: locRow?.display_name ?? selectedLocation.display_name,
         gbp_address: locRow?.address ?? null,
         latitude: locRow?.latitude ?? null,
@@ -196,7 +250,12 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       })
       .select('id')
       .single();
-    if (orgCreateErr) { setError(orgCreateErr.message); setSaving(false); return; }
+    if (orgCreateErr) {
+      if (uploadedPaths.length) await supabase.storage.from('business-covers').remove(uploadedPaths);
+      setError(orgCreateErr.message);
+      setSaving(false);
+      return;
+    }
 
     if (selectedClient.ownerUserId) {
       await supabase.from('org_members').insert({
@@ -226,9 +285,9 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6" onClick={e => e.stopPropagation()}>
-        <h2 className="text-base font-semibold text-[#111827] mb-1">Add Business Client</h2>
-        <p className="text-sm text-[#6B7280] mb-5">Select a client, then choose their business location to add.</p>
+      <div className="bg-white rounded-xl w-full max-w-2xl mx-4 p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <h2 className="text-lg font-semibold text-[#111827] mb-1">Add Business</h2>
+        <p className="text-sm text-[#6B7280] mb-5">Choose a client and Google location, then add the business category and images.</p>
 
         {/* ── Step 1: Select Client ── */}
         <div className="mb-4">
@@ -349,6 +408,32 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
           />
         </div>
 
+        {/* ── Step 4: Logo and cover ── */}
+        <div className={`mb-5 transition-opacity ${category ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+          <label className="block text-xs font-medium text-[#374151] mb-2">
+            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#6C55E8] text-white text-[10px] font-bold mr-1.5">4</span>
+            Business images <span className="font-normal text-[#9CA3AF]">(optional)</span>
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={e => setLogoFile(e.target.files?.[0] ?? null)} />
+            <button type="button" onClick={() => logoInputRef.current?.click()} className="text-left border border-[#E5E7EB] rounded-lg p-3 hover:border-[#C4B5FD]">
+              <span className="block text-xs font-medium text-[#374151] mb-2">Display picture</span>
+              <span className="flex items-center gap-3 min-h-16">
+                {logoPreview ? <img src={logoPreview} alt="Display picture preview" className="w-14 h-14 rounded-md object-cover" /> : <span className="w-14 h-14 rounded-md bg-[#F3F4F6] flex items-center justify-center text-xs text-[#9CA3AF]">Logo</span>}
+                <span className="text-xs text-[#6B7280]">{logoFile?.name ?? 'Choose image'}</span>
+              </span>
+            </button>
+            <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={e => setCoverFile(e.target.files?.[0] ?? null)} />
+            <button type="button" onClick={() => coverInputRef.current?.click()} className="text-left border border-[#E5E7EB] rounded-lg p-3 hover:border-[#C4B5FD]">
+              <span className="block text-xs font-medium text-[#374151] mb-2">Cover photo</span>
+              <span className="flex items-center gap-3 min-h-16">
+                {coverPreview ? <img src={coverPreview} alt="Cover preview" className="w-24 h-14 rounded-md object-cover" /> : <span className="w-24 h-14 rounded-md bg-[#F3F4F6] flex items-center justify-center text-xs text-[#9CA3AF]">Cover</span>}
+                <span className="text-xs text-[#6B7280]">{coverFile?.name ?? 'Choose image'}</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
         {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
 
         <div className="flex justify-end gap-2">
@@ -359,7 +444,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
           <button onClick={handleAdd}
             disabled={!selectedLocation || selectedLocation.alreadyAdded || !category || saving}
             className="px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] rounded-lg hover:bg-[#5A42D1] disabled:opacity-50 transition-colors">
-            {saving ? 'Adding…' : 'Add to Moffu Business'}
+            {saving ? 'Adding…' : 'Add Business'}
           </button>
         </div>
       </div>
@@ -672,7 +757,7 @@ export function MoffuBusinessClientsPage() {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
           </svg>
-          Add Business Client
+          Add Business
         </button>
       </div>
 

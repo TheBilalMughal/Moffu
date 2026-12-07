@@ -44,6 +44,19 @@ interface FeaturedListing {
   status: string;
 }
 
+interface BusinessReview {
+  id: string;
+  reviewer_name: string | null;
+  rating: number | null;
+  body: string | null;
+  published_at: string | null;
+  reply_text: string | null;
+  reply_published_at: string | null;
+}
+
+type ReviewFilter = 'all' | 'replied' | 'unreplied';
+const REVIEW_PAGE_SIZE = 10;
+
 export function MoffuBusinessClientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -52,6 +65,12 @@ export function MoffuBusinessClientDetailPage() {
   const [request, setRequest] = useState<JoinRequest | null>(null);
   const [client, setClient] = useState<ClientOrg | null>(null);
   const [featured, setFeatured] = useState<FeaturedListing | null>(null);
+  const [reviews, setReviews] = useState<BusinessReview[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState('');
+  const [reviewCount, setReviewCount] = useState(0);
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
+  const [reviewPage, setReviewPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -76,6 +95,41 @@ export function MoffuBusinessClientDetailPage() {
   const [addingFeatured, setAddingFeatured] = useState(false);
 
   useEffect(() => { if (id) load(id); }, [id]);
+
+  useEffect(() => {
+    if (!org?.google_location_id) {
+      setReviews([]);
+      setReviewCount(0);
+      return;
+    }
+    let cancelled = false;
+    async function loadReviews() {
+      setReviewsLoading(true);
+      setReviewsError('');
+      const from = reviewPage * REVIEW_PAGE_SIZE;
+      let query = supabase
+        .from('reviews')
+        .select('id, reviewer_name, rating, body, published_at, reply_text, reply_published_at', { count: 'exact' })
+        .eq('location_id', org!.google_location_id!)
+        .order('published_at', { ascending: false })
+        .range(from, from + REVIEW_PAGE_SIZE - 1);
+      if (reviewFilter === 'replied') query = query.not('reply_text', 'is', null).neq('reply_text', '');
+      if (reviewFilter === 'unreplied') query = query.or('reply_text.is.null,reply_text.eq.');
+      const { data, count, error: queryError } = await query;
+      if (cancelled) return;
+      if (queryError) {
+        setReviewsError(queryError.message);
+        setReviews([]);
+        setReviewCount(0);
+      } else {
+        setReviews((data ?? []) as BusinessReview[]);
+        setReviewCount(count ?? 0);
+      }
+      setReviewsLoading(false);
+    }
+    void loadReviews();
+    return () => { cancelled = true; };
+  }, [org?.google_location_id, reviewFilter, reviewPage]);
 
   async function load(orgId: string) {
     setLoading(true);
@@ -214,11 +268,11 @@ export function MoffuBusinessClientDetailPage() {
   if (loading) {
     return (
       <div className="flex flex-col h-full bg-[#F9FAFB]">
-        <div className="flex items-center gap-3 px-6 py-4 bg-white border-b border-[#E5E7EB]">
+        <div className="flex items-center gap-3 px-8 py-4">
           <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-[#F3F4F6] text-[#374151]">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
           </button>
-          <span className="text-sm font-semibold text-[#111827]">Business Client</span>
+          <span className="text-xs text-[#6B7280]">Business Clients</span>
         </div>
         <div className="flex-1 flex items-center justify-center">
           <div className="animate-spin rounded-full border-2 border-[#6C55E8] border-t-transparent w-8 h-8" />
@@ -230,7 +284,7 @@ export function MoffuBusinessClientDetailPage() {
   if (!org) {
     return (
       <div className="flex flex-col h-full bg-[#F9FAFB]">
-        <div className="flex items-center gap-3 px-6 py-4 bg-white border-b border-[#E5E7EB]">
+        <div className="flex items-center gap-3 px-8 py-4">
           <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-[#F3F4F6]">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
           </button>
@@ -246,34 +300,29 @@ export function MoffuBusinessClientDetailPage() {
   return (
     <div className="flex flex-col min-h-full bg-[#F9FAFB]">
       {/* ── Page header ──────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 px-6 py-4 bg-white border-b border-[#E5E7EB] sticky top-0 z-10">
+      <div className="flex items-center gap-3 px-8 py-4">
         <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-[#F3F4F6] text-[#374151]">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <span className="text-sm font-semibold text-[#111827]">Business Client</span>
-        <span className={`ml-auto text-xs font-semibold px-2.5 py-1 rounded-lg ${
-          isActive ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FEE2E2] text-[#991B1B]'
-        }`}>
-          {isActive ? 'Active' : org.status.charAt(0).toUpperCase() + org.status.slice(1)}
-        </span>
-        {isFeatured && (
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#EDE9FE] text-[#5B21B6]">
-            Featured
-          </span>
-        )}
+        <span className="text-xs text-[#6B7280]">Business Clients</span>
+        <span className="text-xs text-[#9CA3AF]">/</span>
+        <span className="text-xs font-medium text-[#374151]">{org.name}</span>
       </div>
 
-      <div className="max-w-3xl w-full mx-auto px-6 py-6 flex flex-col gap-5">
+      <div className="w-full px-8 pb-8">
         {error && (
           <div className="text-sm text-[#DC2626] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-4 py-3">
             {error}
           </div>
         )}
 
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start mt-2">
+          <div className="min-w-0 flex flex-col gap-5">
+
         {/* ── Cover + Logo card ───────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
+        <div className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden">
           {/* Cover */}
-          <div className="relative h-44 bg-gradient-to-br from-[#6C55E8] to-[#9B8AF0]">
+          <div className="relative h-44 bg-[#E5E7EB]">
             {org.cover_url && (
               <img src={org.cover_url} alt="Cover" className="absolute inset-0 w-full h-full object-cover" />
             )}
@@ -289,14 +338,14 @@ export function MoffuBusinessClientDetailPage() {
           </div>
 
           {/* Logo + name */}
-          <div className="px-6 pb-5">
+          <div className="px-5 pb-5">
             <div className="flex items-end gap-4 -mt-8 mb-3">
               <div className="relative shrink-0">
-                <div className="w-16 h-16 rounded-xl border-2 border-white bg-[#EDE9FE] flex items-center justify-center overflow-hidden shadow-sm">
+                <div className="w-16 h-16 rounded-lg border-2 border-white bg-[#F3F4F6] flex items-center justify-center overflow-hidden">
                   {org.logo_url ? (
                     <img src={org.logo_url} alt={org.name} className="w-full h-full object-cover" />
                   ) : (
-                    <span className="text-xl font-bold text-[#6C55E8]">
+                    <span className="text-xl font-semibold text-[#6C55E8]">
                       {org.name.substring(0, 2).toUpperCase()}
                     </span>
                   )}
@@ -305,7 +354,7 @@ export function MoffuBusinessClientDetailPage() {
                 <button
                   onClick={() => logoInputRef.current?.click()}
                   disabled={uploadingLogo}
-                  className="absolute -bottom-1 -right-1 bg-[#6C55E8] text-white rounded-full p-1 hover:bg-[#5A42D1]"
+                  className="absolute -bottom-1 -right-1 bg-white text-[#374151] border border-[#D1D5DB] rounded-md p-1 hover:bg-[#F9FAFB]"
                   title="Change logo"
                 >
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
@@ -314,26 +363,28 @@ export function MoffuBusinessClientDetailPage() {
               <div className="pb-1 flex-1 min-w-0">
                 <p className="text-xs text-[#9CA3AF] font-medium">({formatId(org.ref_id)})</p>
                 <h2 className="text-lg font-bold text-[#111827] leading-tight truncate">{org.name}</h2>
-                {org.category && (
-                  <span className="inline-block text-xs font-medium px-2 py-0.5 bg-[#EDE9FE] text-[#6C55E8] rounded-lg mt-1">
-                    {org.category}
-                  </span>
-                )}
+                <p className="text-xs text-[#6B7280] mt-1">{org.category ?? 'Uncategorized'} <span className="mx-1 text-[#D1D5DB]">·</span> <span className={isActive ? 'text-[#15803D]' : 'text-[#B91C1C]'}>{isActive ? 'Active' : org.status}</span>{isFeatured ? <><span className="mx-1 text-[#D1D5DB]">·</span><span className="text-[#6C55E8]">Featured</span></> : null}</p>
               </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#F3F4F6] pt-3">
+              <Link to={`/clients/${org.ref_id ? refToSlug(org.ref_id) : ''}`} className="px-3 py-1.5 text-xs font-medium text-[#374151] border border-[#D1D5DB] rounded-md hover:bg-[#F9FAFB]">
+                View Client Page
+              </Link>
+              <button
+                onClick={toggleStatus}
+                disabled={changingStatus}
+                className={`px-3 py-1.5 text-xs font-medium border rounded-md disabled:opacity-50 ${isActive ? 'text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]' : 'text-[#15803D] border-[#BBF7D0] hover:bg-[#F0FDF4]'}`}
+              >
+                {changingStatus ? 'Updating…' : isActive ? 'Suspend business' : 'Activate business'}
+              </button>
             </div>
           </div>
         </div>
 
         {/* ── Business info card ──────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
+        <div className="bg-white rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
           <div className="px-5 py-3.5 flex items-center justify-between">
             <span className="text-sm font-semibold text-[#111827]">Business Info</span>
-            <Link
-              to={`/clients/${org.ref_id ? refToSlug(org.ref_id) : ''}`}
-              className="text-xs text-[#6C55E8] hover:underline font-medium"
-            >
-              View Client Page
-            </Link>
           </div>
           {[
             { label: 'GBP Name', value: org.gbp_name },
@@ -357,9 +408,7 @@ export function MoffuBusinessClientDetailPage() {
             <>
               <div className="px-5 py-3 flex items-start gap-3">
                 <span className="text-xs text-[#9CA3AF] w-24 shrink-0 pt-0.5">Request</span>
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-lg ${
-                  request.status === 'approved' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FEF3C7] text-[#92400E]'
-                }`}>{request.status}</span>
+                <span className="text-xs font-medium text-[#374151]">{request.status}</span>
                 <span className="text-xs text-[#9CA3AF] ml-auto">{formatDate(request.submitted_at)}</span>
               </div>
               {request.note && (
@@ -384,7 +433,7 @@ export function MoffuBusinessClientDetailPage() {
         </div>
 
         {/* ── Featured listing card ───────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
+        <div className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#F3F4F6] flex items-center justify-between">
             <span className="text-sm font-semibold text-[#111827]">Featured Listing</span>
             {!isFeatured && (
@@ -400,9 +449,7 @@ export function MoffuBusinessClientDetailPage() {
           {isFeatured ? (
             <div className="px-5 py-4 flex flex-col gap-3">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#EDE9FE] text-[#5B21B6]">
-                  {featured.type === 'paid' ? 'Paid' : 'Free'} Featuring
-                </span>
+                <span className="text-xs font-medium text-[#374151]">{featured.type === 'paid' ? 'Paid' : 'Free'} placement</span>
                 {featured.end_at && (
                   <span className="text-xs text-[#9CA3AF]">
                     until {new Date(featured.end_at).toLocaleDateString()}
@@ -446,32 +493,73 @@ export function MoffuBusinessClientDetailPage() {
           )}
         </div>
 
-        {/* ── Status management card ──────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#F3F4F6]">
-            <span className="text-sm font-semibold text-[#111827]">Status</span>
           </div>
-          <div className="px-5 py-4 flex flex-col gap-3">
-            <p className="text-sm text-[#374151]">
-              Current status: <span className={`font-semibold ${isActive ? 'text-[#059669]' : 'text-[#DC2626]'}`}>{org.status}</span>.{' '}
-              {isActive
-                ? 'Suspending will remove this business from the app immediately.'
-                : 'Activating will make this business visible in the app.'}
-            </p>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={toggleStatus}
-                disabled={changingStatus}
-                className={`text-sm font-medium px-4 py-2 rounded-lg transition-colors disabled:opacity-50 ${
-                  isActive
-                    ? 'bg-[#FEE2E2] text-[#DC2626] hover:bg-[#FCA5A5]'
-                    : 'bg-[#D1FAE5] text-[#059669] hover:bg-[#6EE7B7]'
-                }`}
-              >
-                {changingStatus ? '…' : isActive ? 'Suspend Business' : 'Activate Business'}
-              </button>
+
+          <section className="min-w-0 bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[#111827]">Google reviews</h2>
+                <p className="text-xs text-[#6B7280] mt-1">{reviewCount} total · {reviewFilter === 'all' ? 'All replies included' : reviewFilter === 'replied' ? 'Replied only' : 'Awaiting a reply'}</p>
+              </div>
+              {org.google_location_id && <span className="text-xs text-[#6B7280]">{org.gbp_name ?? org.name}</span>}
             </div>
-          </div>
+            <div className="px-5 pt-3 border-b border-[#E5E7EB] flex items-center gap-5">
+              {([
+                ['all', 'All'], ['replied', 'Replied'], ['unreplied', 'Unreplied'],
+              ] as const).map(([key, label]) => (
+                <button key={key} type="button" onClick={() => { setReviewFilter(key); setReviewPage(0); }}
+                  className={`pb-2.5 text-xs font-medium border-b-2 ${reviewFilter === key ? 'text-[#6C55E8] border-[#6C55E8]' : 'text-[#6B7280] border-transparent hover:text-[#111827]'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {!org.google_location_id ? (
+              <div className="px-5 py-12 text-center text-sm text-[#6B7280]">This business is not linked to a Google location.</div>
+            ) : reviewsError ? (
+              <div className="px-5 py-10 text-sm text-[#B91C1C]">Could not load reviews: {reviewsError}</div>
+            ) : reviewsLoading ? (
+              <div className="px-5 py-12 text-sm text-[#6B7280]">Loading reviews…</div>
+            ) : reviews.length === 0 ? (
+              <div className="px-5 py-12 text-center text-sm text-[#6B7280]">No reviews in this view.</div>
+            ) : (
+              <div className="divide-y divide-[#F3F4F6]">
+                {reviews.map(review => {
+                  const hasReply = !!review.reply_text?.trim();
+                  return (
+                    <article key={review.id} className="px-5 py-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#111827] truncate">{review.reviewer_name || 'Google customer'}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="inline-flex items-center gap-1 text-xs text-[#374151]">
+                              <svg className="w-3.5 h-3.5 text-[#D99000]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.8l2.45 4.97 5.48.8-3.97 3.87.94 5.46L10 14.32l-4.9 2.58.94-5.46L2.07 7.57l5.48-.8L10 1.8z"/></svg>
+                              {review.rating ?? '—'}
+                            </span>
+                            <span className="text-xs text-[#9CA3AF]">{review.published_at ? formatDate(review.published_at) : 'Date unavailable'}</span>
+                            <span className={`text-xs ${hasReply ? 'text-[#15803D]' : 'text-[#9CA3AF]'}`}>{hasReply ? 'Replied' : 'Unreplied'}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-sm text-[#374151] whitespace-pre-wrap break-words mt-3">{review.body || 'No written review.'}</p>
+                      {hasReply && (
+                        <div className="mt-3 pl-3 border-l-2 border-[#D1D5DB]">
+                          <p className="text-[11px] font-medium text-[#6B7280] mb-1">Business reply{review.reply_published_at ? ` · ${formatDate(review.reply_published_at)}` : ''}</p>
+                          <p className="text-sm text-[#4B5563] whitespace-pre-wrap break-words">{review.reply_text}</p>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+            <div className="px-5 py-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#6B7280]">
+              <span>{reviewCount === 0 ? '0 reviews' : `${reviewPage * REVIEW_PAGE_SIZE + 1}–${Math.min((reviewPage + 1) * REVIEW_PAGE_SIZE, reviewCount)} of ${reviewCount}`}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={reviewPage === 0 || reviewsLoading} onClick={() => setReviewPage(p => Math.max(0, p - 1))} className="px-2.5 py-1 border border-[#D1D5DB] rounded-md disabled:opacity-40">Previous</button>
+                <button type="button" disabled={(reviewPage + 1) * REVIEW_PAGE_SIZE >= reviewCount || reviewsLoading} onClick={() => setReviewPage(p => p + 1)} className="px-2.5 py-1 border border-[#D1D5DB] rounded-md disabled:opacity-40">Next</button>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
 
