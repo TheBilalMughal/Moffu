@@ -6,10 +6,13 @@ import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import * as Location from 'expo-location';
 import { supabase } from '@/lib/supabase';
+import { useRouter } from 'expo-router';
 
 interface Business {
   id: string;
   name: string;
+  gbp_name: string | null;
+  avg_rating: number | null;
   latitude: number | null;
   longitude: number | null;
 }
@@ -25,6 +28,7 @@ export default function NearbyPage() {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
+  const router = useRouter();
   const mapRef = useRef<MapView>(null);
   const [businesses, setBusinesses]         = useState<Business[]>([]);
   const [selected, setSelected]             = useState<Business | null>(null);
@@ -76,10 +80,13 @@ export default function NearbyPage() {
   useEffect(() => {
     supabase
       .from('organizations')
-      .select('id, name, latitude, longitude')
+      .select('id, name, gbp_name, avg_rating, latitude, longitude')
+      .eq('is_moffu_business', true)
       .eq('status', 'active')
       .not('latitude', 'is', null)
-      .limit(100)
+      .not('longitude', 'is', null)
+      .order('name')
+      .limit(200)
       .then(({ data }) => {
         setBusinesses((data ?? []) as Business[]);
         setLoading(false);
@@ -124,12 +131,25 @@ export default function NearbyPage() {
               coordinate={{ latitude: biz.latitude!, longitude: biz.longitude! }}
               onPress={() => flyTo(biz)}
             >
-              <View style={[styles.markerOuter, { backgroundColor: selected?.id === biz.id ? '#6C55E8' : '#FFFFFF' }]}>
-                <Feather
-                  name="map-pin"
-                  size={14}
-                  color={selected?.id === biz.id ? '#FFFFFF' : '#6C55E8'}
-                />
+              <View style={styles.markerWrap}>
+                <View style={[
+                  styles.markerLabel,
+                  {
+                    backgroundColor: selected?.id === biz.id ? '#6C55E8' : (isDark ? '#1A1A1A' : '#FFFFFF'),
+                    borderColor: selected?.id === biz.id ? '#6C55E8' : (isDark ? '#3A3A3A' : '#E5E7EB'),
+                  },
+                ]}>
+                  <Text numberOfLines={1} style={[styles.markerName, { color: selected?.id === biz.id ? '#FFFFFF' : (isDark ? '#FFFFFF' : '#111827') }]}>
+                    {biz.gbp_name ?? biz.name}
+                  </Text>
+                  <View style={styles.markerRating}>
+                    <Feather name="star" size={11} color="#F59E0B" />
+                    <Text style={[styles.markerRatingText, { color: selected?.id === biz.id ? '#FFFFFF' : (isDark ? '#D1D5DB' : '#6B7280') }]}>
+                      {biz.avg_rating != null ? biz.avg_rating.toFixed(1) : 'New'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={[styles.markerTip, { backgroundColor: selected?.id === biz.id ? '#6C55E8' : (isDark ? '#1A1A1A' : '#FFFFFF') }]} />
               </View>
             </Marker>
           ))}
@@ -164,15 +184,26 @@ export default function NearbyPage() {
       {selected && (
         <View style={[styles.bottomCard, { paddingBottom: insets.bottom + 16, backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF' }]}>
           <View style={styles.bottomCardInner}>
+            <TouchableOpacity
+              style={styles.selectedBusinessInfo}
+              onPress={() => router.push(`/business/${selected.id}`)}
+              activeOpacity={0.85}
+            >
             <View style={styles.bizAvatar}>
               <Text style={styles.bizInitials}>
-                {selected.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}
+                {(selected.gbp_name ?? selected.name).split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}
               </Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.bizName, { color: isDark ? '#FFFFFF' : '#111827' }]}>{selected.name}</Text>
-              <Text style={{ color: isDark ? 'rgba(255,255,255,0.4)' : '#9CA3AF', fontSize: 12 }}>Tap to view details</Text>
+              <Text style={[styles.bizName, { color: isDark ? '#FFFFFF' : '#111827' }]}>{selected.gbp_name ?? selected.name}</Text>
+              <View style={styles.selectedRating}>
+                <Feather name="star" size={12} color="#F59E0B" />
+                <Text style={{ color: isDark ? 'rgba(255,255,255,0.6)' : '#6B7280', fontSize: 12 }}>
+                  {selected.avg_rating != null ? `${selected.avg_rating.toFixed(1)} · ` : ''}Tap to view details
+                </Text>
+              </View>
             </View>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.closeBtn}
               onPress={() => setSelected(null)}
@@ -230,19 +261,53 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
-  markerOuter: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  markerWrap: {
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#6C55E8',
+    maxWidth: 220,
+  },
+  markerLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    maxWidth: 220,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.18,
     shadowRadius: 4,
     elevation: 4,
-    borderWidth: 2,
-    borderColor: '#6C55E8',
+  },
+  markerName: {
+    flexShrink: 1,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  markerRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  markerRatingText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  markerTip: {
+    width: 10,
+    height: 10,
+    marginTop: -5,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#E5E7EB',
+    transform: [{ rotate: '45deg' }],
+  },
+  selectedRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
   },
   deniedBanner: {
     position: 'absolute',
@@ -290,6 +355,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   bottomCardInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  selectedBusinessInfo: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
