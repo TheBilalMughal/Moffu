@@ -354,16 +354,61 @@ export default function NearbyPage() {
 
   const markerRows = useMemo(() => {
     const located = filtered.filter(({ biz }) => Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude));
-    const latCell = Math.max(0.00035, region.latitudeDelta / 9);
-    const lonCell = Math.max(0.00035, region.longitudeDelta / 9);
-    const buckets = new Map<string, typeof located>();
-    for (const row of located) {
-      const key = `${Math.floor(row.biz.latitude! / latCell)}:${Math.floor(row.biz.longitude! / lonCell)}`;
-      const list = buckets.get(key) ?? [];
-      list.push(row);
-      buckets.set(key, list);
+    const parent = located.map((_, index) => index);
+    const find = (index: number): number => {
+      if (parent[index] !== index) parent[index] = find(parent[index]!);
+      return parent[index]!;
+    };
+    const join = (a: number, b: number) => {
+      const rootA = find(a);
+      const rootB = find(b);
+      if (rootA !== rootB) parent[rootB] = rootA;
+    };
+    const cellSize = 56;
+    const cellBuckets = new Map<string, number[]>();
+    const mercatorY = (latitude: number) => {
+      const safeLatitude = Math.max(-85, Math.min(85, latitude));
+      const radians = safeLatitude * Math.PI / 180;
+      return Math.log(Math.tan(Math.PI / 4 + radians / 2));
+    };
+    const northY = mercatorY(region.latitude + region.latitudeDelta / 2);
+    const southY = mercatorY(region.latitude - region.latitudeDelta / 2);
+    const worldHeight = Math.max(0.000001, northY - southY);
+    const worldWidth = Math.max(0.000001, region.longitudeDelta);
+    const points = located.map(({ biz }) => {
+      const longitudeOffset = ((biz.longitude! - region.longitude + 540) % 360) - 180;
+      return {
+        x: screenWidth / 2 + longitudeOffset / worldWidth * screenWidth,
+        y: (northY - mercatorY(biz.latitude!)) / worldHeight * screenHeight,
+      };
+    });
+
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index]!;
+      const cellX = Math.floor(point.x / cellSize);
+      const cellY = Math.floor(point.y / cellSize);
+      for (let x = cellX - 1; x <= cellX + 1; x++) {
+        for (let y = cellY - 1; y <= cellY + 1; y++) {
+          for (const neighbor of cellBuckets.get(`${x}:${y}`) ?? []) {
+            const other = points[neighbor]!;
+            if (Math.hypot(point.x - other.x, point.y - other.y) <= cellSize) join(index, neighbor);
+          }
+        }
+      }
+      const key = `${cellX}:${cellY}`;
+      const bucket = cellBuckets.get(key) ?? [];
+      bucket.push(index);
+      cellBuckets.set(key, bucket);
     }
-    return [...buckets.values()].map(group => ({
+
+    const groups = new Map<number, typeof located>();
+    located.forEach((row, index) => {
+      const root = find(index);
+      const group = groups.get(root) ?? [];
+      group.push(row);
+      groups.set(root, group);
+    });
+    return [...groups.values()].map(group => ({
       key: group.map(item => item.biz.id).join('|'),
       rows: group,
       coordinate: {
@@ -371,7 +416,7 @@ export default function NearbyPage() {
         longitude: group.reduce((sum, item) => sum + item.biz.longitude!, 0) / group.length,
       },
     }));
-  }, [filtered, region.latitudeDelta, region.longitudeDelta]);
+  }, [filtered, region.latitude, region.latitudeDelta, region.longitude, region.longitudeDelta, screenHeight, screenWidth]);
 
   const listSheetPan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
