@@ -5,7 +5,7 @@ import {
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MapView, { Circle, Marker, Region } from 'react-native-maps';
+import MapView, { BoundingBox, Circle, Marker, Region } from 'react-native-maps';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import * as Location from 'expo-location';
@@ -36,6 +36,7 @@ const PURPLE = '#6C55E8';
 const INK = '#17171C';
 const MUTED = '#777780';
 const BORDER = '#E8E8ED';
+const BUSINESS_SELECT = 'id, name, gbp_name, avg_rating, review_count, latitude, longitude, logo_url, cover_url, category, gbp_address';
 
 function distanceKm(from: Coordinates, to: Coordinates): number {
   const rad = (v: number) => (v * Math.PI) / 180;
@@ -77,6 +78,9 @@ export default function NearbyPage() {
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
   const [mapMoved, setMapMoved] = useState(false);
   const [searchedCenter, setSearchedCenter] = useState<Coordinates | null>(null);
+  const [searchedBounds, setSearchedBounds] = useState<BoundingBox | null>(null);
+  const [areaBusinesses, setAreaBusinesses] = useState<Business[] | null>(null);
+  const [areaSearching, setAreaSearching] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('best');
   const [listOpen, setListOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -95,7 +99,7 @@ export default function NearbyPage() {
     let cancelled = false;
     async function load() {
       const { data, error } = await supabase.from('organizations')
-        .select('id, name, gbp_name, avg_rating, review_count, latitude, longitude, logo_url, cover_url, category, gbp_address')
+        .select(BUSINESS_SELECT)
         .eq('is_moffu_business', true).eq('status', 'active').order('name').limit(500);
       if (error) console.warn('Nearby businesses could not load:', error.message);
       if (!cancelled) { setBusinesses((data ?? []) as Business[]); setLoading(false); }
@@ -139,20 +143,28 @@ export default function NearbyPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const categories = useMemo(() => [...new Set(businesses.map(b => b.category?.trim()).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b)), [businesses]);
+  const sourceBusinesses = areaBusinesses ?? businesses;
+  const categories = useMemo(() => [...new Set(sourceBusinesses.map(b => b.category?.trim()).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b)), [sourceBusinesses]);
   const filterCenter = searchedCenter ?? userLocation;
-  const businessesWithDistance = useMemo(() => businesses.map(biz => ({
+  const businessesWithDistance = useMemo(() => sourceBusinesses.map(biz => ({
     biz,
     km: filterCenter && Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)
       ? distanceKm(filterCenter, { latitude: biz.latitude!, longitude: biz.longitude! }) : null,
-  })), [businesses, filterCenter]);
+  })), [sourceBusinesses, filterCenter]);
 
   const filtered = useMemo(() => {
     let rows = businessesWithDistance.filter(({ biz, km }) => {
       if (category && biz.category !== category) return false;
       const search = query.trim().toLocaleLowerCase();
       if (search && ![biz.name, biz.gbp_name, biz.category, biz.gbp_address].some(value => value?.toLocaleLowerCase().includes(search))) return false;
-      if (filterCenter && km != null && km > radiusKm) return false;
+      if (searchedBounds && Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)) {
+        const { northEast, southWest } = searchedBounds;
+        const insideLatitude = biz.latitude! >= southWest.latitude && biz.latitude! <= northEast.latitude;
+        const insideLongitude = southWest.longitude <= northEast.longitude
+          ? biz.longitude! >= southWest.longitude && biz.longitude! <= northEast.longitude
+          : biz.longitude! >= southWest.longitude || biz.longitude! <= northEast.longitude;
+        if (!insideLatitude || !insideLongitude) return false;
+      } else if (filterCenter && km != null && km > radiusKm) return false;
       return true;
     });
     rows = [...rows].sort((a, b) => {
@@ -164,7 +176,7 @@ export default function NearbyPage() {
         || (a.km ?? Infinity) - (b.km ?? Infinity);
     });
     return rows;
-  }, [businessesWithDistance, category, filterCenter, query, radiusKm, sortMode]);
+  }, [businessesWithDistance, category, filterCenter, query, radiusKm, searchedBounds, sortMode]);
 
   const markerRows = useMemo(() => {
     const located = filtered.filter(({ biz }) => Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude));
@@ -191,6 +203,8 @@ export default function NearbyPage() {
     const fraction = 1 - localY / trackHeight;
     const value = MIN_RADIUS + fraction * (MAX_RADIUS - MIN_RADIUS);
     setRadiusKm(Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, Math.round(value))));
+    setSearchedBounds(null);
+    setAreaBusinesses(null);
   }, [trackHeight]);
 
   const radiusPan = useMemo(() => PanResponder.create({
@@ -209,7 +223,7 @@ export default function NearbyPage() {
     onPanResponderRelease: (_, gesture) => { if (gesture.dy > 80 || gesture.vy > 1.1) setDetailOpen(false); },
   }), []);
 
-  const radiusTop = trackHeight * (1 - (radiusKm - MIN_RADIUS) / (MAX_RADIUS - MIN_RADIUS)) - 11;
+  const radiusTop = (trackHeight - 26) * (1 - (radiusKm - MIN_RADIUS) / (MAX_RADIUS - MIN_RADIUS));
 
   function focusBusiness(biz: Business) {
     setSelected(biz);
@@ -245,12 +259,48 @@ export default function NearbyPage() {
 
   function openList() { Keyboard.dismiss(); setListOpen(true); }
   function searchThisArea() {
-    setSearchedCenter({ latitude: region.latitude, longitude: region.longitude });
-    setMapMoved(false);
+    if (!mapRef.current || areaSearching) return;
+    setAreaSearching(true);
     Keyboard.dismiss();
+    void mapRef.current.getMapBoundaries().then(async bounds => {
+      const west = bounds.southWest.longitude;
+      const east = bounds.northEast.longitude;
+      const span = east >= west ? east - west : east + 360 - west;
+      const center = {
+        latitude: (bounds.northEast.latitude + bounds.southWest.latitude) / 2,
+        longitude: ((west + span / 2 + 540) % 360) - 180,
+      };
+      const pageSize = 500;
+      const rows: Business[] = [];
+      let offset = 0;
+      while (true) {
+        let request = supabase.from('organizations').select(BUSINESS_SELECT)
+          .eq('is_moffu_business', true).eq('status', 'active')
+          .gte('latitude', bounds.southWest.latitude).lte('latitude', bounds.northEast.latitude)
+          .order('name').range(offset, offset + pageSize - 1);
+        request = west <= east
+          ? request.gte('longitude', west).lte('longitude', east)
+          : request.or(`longitude.gte.${west},longitude.lte.${east}`);
+        const { data, error } = await request;
+        if (error) throw error;
+        const page = (data ?? []) as Business[];
+        rows.push(...page);
+        if (page.length < pageSize) break;
+        offset += pageSize;
+      }
+      setAreaBusinesses(rows);
+      setSearchedCenter(center);
+      setSearchedBounds(bounds);
+      setMapMoved(false);
+    }).catch(error => {
+      console.warn('Could not search visible map businesses:', error);
+      Alert.alert('Could not search this area', 'Please check your connection and try again.');
+    }).finally(() => setAreaSearching(false));
   }
   function goToMyLocation() {
     setSearchedCenter(null);
+    setSearchedBounds(null);
+    setAreaBusinesses(null);
     setMapMoved(false);
     if (userLocation) mapRef.current?.animateToRegion({ ...userLocation, latitudeDelta: 0.045, longitudeDelta: 0.045 }, 400);
     else void locate(true);
@@ -293,7 +343,7 @@ export default function NearbyPage() {
         onRegionChangeComplete={next => setRegion(next)}
         onPanDrag={() => setMapMoved(true)}
       >
-        {filterCenter && <Circle center={filterCenter} radius={radiusKm * 1000} fillColor="rgba(108,85,232,0.08)" strokeColor="rgba(108,85,232,0.40)" strokeWidth={1.2} />}
+        {filterCenter && !searchedBounds && <Circle center={filterCenter} radius={radiusKm * 1000} fillColor="rgba(108,85,232,0.08)" strokeColor="rgba(108,85,232,0.40)" strokeWidth={1.2} />}
         {markerRows.map(group => group.rows.length > 1 ? (
           <Marker key={`cluster-${group.key}`} coordinate={group.coordinate} onPress={() => mapRef.current?.animateToRegion({ ...group.coordinate, latitudeDelta: Math.max(0.008, region.latitudeDelta / 2), longitudeDelta: Math.max(0.008, region.longitudeDelta / 2) }, 350)}>
             <View style={styles.clusterMarker}><Text style={styles.clusterText}>{group.rows.length}</Text></View>
@@ -323,27 +373,31 @@ export default function NearbyPage() {
           {categories.map(value => <CategoryChip key={value} label={value} selected={category === value} onPress={() => setCategory(category === value ? '' : value)} isDark={isDark} />)}
           {!!category && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear category filter" onPress={() => setCategory('')} style={[styles.clearCategory, { backgroundColor: surface }]}><Feather name="x" size={14} color={textColor} /><Text style={[styles.clearCategoryText, { color: textColor }]}>Clear</Text></TouchableOpacity>}
         </ScrollView>
-        {mapMoved && <TouchableOpacity style={styles.searchAreaButton} onPress={searchThisArea} activeOpacity={0.84}>
-          <Feather name="refresh-cw" size={14} color={PURPLE} /><Text style={styles.searchAreaText}>Search this area</Text>
+        {mapMoved && <TouchableOpacity style={styles.searchAreaButton} onPress={searchThisArea} disabled={areaSearching} activeOpacity={0.84}>
+          {areaSearching ? <ActivityIndicator size="small" color={PURPLE} /> : <Feather name="refresh-cw" size={14} color={PURPLE} />}<Text style={styles.searchAreaText}>{areaSearching ? 'Searching…' : 'Search this area'}</Text>
         </TouchableOpacity>}
       </View>
 
       <View style={[styles.radiusControl, { top: insets.top + 180 }]}>
-        <Text style={[styles.radiusValue, { color: textColor }]}>{radiusKm}<Text style={styles.radiusUnit}> km</Text></Text>
+        <Text style={[styles.radiusValue, { color: textColor }]}>{searchedBounds ? 'Area' : <>{radiusKm}<Text style={styles.radiusUnit}> km</Text></>}</Text>
         <Text style={[styles.radiusScale, { color: secondary }]}>{MAX_RADIUS}</Text>
         <View
           ref={radiusTrackRef} style={styles.radiusTrackArea}
           onLayout={event => { setTrackHeight(event.nativeEvent.layout.height); radiusTrackRef.current?.measureInWindow((_x, y) => { radiusTrackTop.current = y; }); }}
             accessible accessibilityRole="adjustable"
             accessibilityLabel="Search radius in kilometres"
-            accessibilityValue={{ min: MIN_RADIUS, max: MAX_RADIUS, now: radiusKm, text: `${radiusKm} kilometres` }}
+            accessibilityValue={{ min: MIN_RADIUS, max: MAX_RADIUS, now: radiusKm, text: searchedBounds ? 'Visible map area search' : `${radiusKm} kilometres` }}
             accessibilityActions={[{ name: 'increment', label: 'Increase radius' }, { name: 'decrement', label: 'Decrease radius' }]}
-            onAccessibilityAction={event => setRadiusKm(value => Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, value + (event.nativeEvent.actionName === 'increment' ? 1 : -1))))}
+            onAccessibilityAction={event => {
+              setRadiusKm(value => Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, value + (event.nativeEvent.actionName === 'increment' ? 1 : -1))));
+              setSearchedBounds(null);
+              setAreaBusinesses(null);
+            }}
           {...radiusPan.panHandlers}
         >
           <View style={styles.radiusRail} />
-          <View style={[styles.radiusFill, { height: Math.max(0, trackHeight - radiusTop - 11) }]} />
-          <View style={[styles.radiusThumb, { top: radiusTop }]}><Feather name="map-pin" size={13} color="#FFFFFF" /></View>
+          <View style={[styles.radiusFill, { height: Math.max(0, trackHeight - radiusTop - 16) }]} />
+          <View style={[styles.radiusThumb, { top: radiusTop }]}><Feather name="map-pin" size={13} color={PURPLE} /></View>
         </View>
         <Text style={[styles.radiusScale, { color: secondary }]}>{MIN_RADIUS}</Text>
         {!filterCenter && <Text style={styles.radiusDisabledLabel}>Search map</Text>}
@@ -380,7 +434,7 @@ export default function NearbyPage() {
           <View style={[styles.listSheet, { height: Math.min(screenHeight * 0.73, 680), backgroundColor: surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
             <View style={styles.sheetHandleArea} {...listSheetPan.panHandlers}><View style={[styles.sheetHandle, { backgroundColor: isDark ? '#55555C' : '#D7D7DE' }]} /></View>
             <View style={styles.sheetHeader}>
-              <View><Text style={[styles.sheetTitle, { color: textColor }]}>{sortMode === 'best' ? 'Best here' : sortMode === 'nearest' ? 'Nearest' : 'Top rated'}</Text><Text style={[styles.sheetSubtitle, { color: secondary }]}>{filterCenter ? `Within ${radiusKm} km${searchedCenter ? ' of map center' : ' of you'}` : 'Businesses around the map'}</Text></View>
+              <View><Text style={[styles.sheetTitle, { color: textColor }]}>{sortMode === 'best' ? 'Best here' : sortMode === 'nearest' ? 'Nearest' : 'Top rated'}</Text><Text style={[styles.sheetSubtitle, { color: secondary }]}>{searchedBounds ? 'Businesses in this visible map area' : filterCenter ? `Within ${radiusKm} km${searchedCenter ? ' of map center' : ' of you'}` : 'Businesses around the map'}</Text></View>
               <Text style={[styles.totalCount, { color: secondary }]}>{filtered.length} {filtered.length === 1 ? 'business' : 'businesses'}</Text>
               <TouchableOpacity onPress={closeList} accessibilityLabel="Close business list" style={styles.sheetClose}><Feather name="x" size={18} color={secondary} /></TouchableOpacity>
             </View>
@@ -465,9 +519,9 @@ const styles = StyleSheet.create({
   radiusValue: { fontSize: 14, fontWeight: '700', backgroundColor: '#FFFFFF', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },
   radiusUnit: { color: MUTED, fontSize: 10, fontWeight: '500' },
   radiusTrackArea: { height: RADIUS_TRACK_H, width: 44, marginTop: 7, marginBottom: 4, alignItems: 'center' },
-  radiusRail: { position: 'absolute', top: 3, bottom: 3, width: 3, borderRadius: 2, backgroundColor: '#E5E1FB' },
-  radiusFill: { position: 'absolute', bottom: 3, width: 3, borderRadius: 2, backgroundColor: PURPLE },
-  radiusThumb: { position: 'absolute', width: 24, height: 24, left: 10, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: PURPLE },
+  radiusRail: { position: 'absolute', top: 3, bottom: 3, width: 4, borderRadius: 2, backgroundColor: '#E5E1FB' },
+  radiusFill: { position: 'absolute', bottom: 3, width: 4, borderRadius: 2, backgroundColor: PURPLE },
+  radiusThumb: { position: 'absolute', width: 26, height: 26, left: 9, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: PURPLE },
   radiusScale: { fontSize: 10, backgroundColor: '#FFFFFF', borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
   radiusDisabledLabel: { color: MUTED, fontSize: 8, textAlign: 'center', marginTop: 4 },
   locationBanner: { position: 'absolute', left: 16, right: 86, minHeight: 38, borderRadius: 11, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 7, elevation: 3 },
