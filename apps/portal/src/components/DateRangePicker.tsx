@@ -87,13 +87,15 @@ export interface DateRangePickerProps {
   onChange: (from: string, to: string) => void;
   /** Render as a pill (compact, no border box) instead of a filter trigger */
   pill?: boolean;
+  /** Render as a compact, flat filter control */
+  flat?: boolean;
   /** Align the popover to the right edge of the trigger */
   alignRight?: boolean;
   /** Force active/selected appearance (e.g. when parent period === 'custom') */
   active?: boolean;
 }
 
-export function DateRangePicker({ from, to, onChange, pill = false, alignRight = false, active = false }: DateRangePickerProps) {
+export function DateRangePicker({ from, to, onChange, pill = false, flat = false, alignRight = false, active = false }: DateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [selecting, setSelecting] = useState<'from' | 'to'>('from');
   const [hovered, setHovered] = useState<Date | null>(null);
@@ -148,7 +150,9 @@ export function DateRangePicker({ from, to, onChange, pill = false, alignRight =
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen(o => !o)}
-        className={pill
+        className={flat
+          ? `flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${hasValue ? 'border-[#E5E7EB] bg-[#F1EEFF] text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`
+          : pill
           ? `px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${active || hasValue ? 'bg-white text-[#111827] shadow-sm' : 'text-[#6B7280] hover:text-[#374151]'}`
           : `flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors font-medium ${hasValue ? 'border-[#6C55E8] bg-white text-[#6C55E8]' : 'border-[#D1D5DB] bg-white text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}
       >

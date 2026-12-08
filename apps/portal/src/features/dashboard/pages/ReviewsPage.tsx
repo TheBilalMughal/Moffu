@@ -123,7 +123,7 @@ function FilterDropdown({ label, icon, options, value, onChange }: {
   return (
     <div className="relative flex items-center" ref={ref}>
       <button onClick={() => setOpen(o => !o)}
-        className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${active ? 'border-[#6C55E8] bg-white text-[#6C55E8] font-medium pr-1' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}>
+        className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${active ? 'border-[#E5E7EB] bg-[#F1EEFF] pr-1 font-medium text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`}>
         <span className="flex-shrink-0">{icon}</span>
         <span className="text-xs">{active ? selectedLabel : label}</span>
         {!active && <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>}
@@ -134,12 +134,12 @@ function FilterDropdown({ label, icon, options, value, onChange }: {
         </button>
       )}
       {open && (
-        <div className="absolute top-full mt-1.5 left-0 z-50 bg-white border border-[#E5E7EB] rounded-xl shadow-lg py-1.5 min-w-[160px]">
+        <div className="absolute top-full mt-1.5 left-0 z-50 min-w-[160px] rounded-lg border border-[#E5E7EB] bg-white py-1 shadow-md">
           {options.map(opt => {
             const sel = opt.value === value;
             return (
               <button key={opt.value} onClick={() => { onChange(opt.value); setOpen(false); }}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${sel ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}>
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${sel ? 'bg-[#F7F5FF] font-medium text-[#5942C5]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}>
                 <span>{opt.label}</span>
                 {sel && <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>}
               </button>
@@ -169,7 +169,7 @@ function StarDistributionDropdown({ reviews }: { reviews: Review[] }) {
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(o => !o)}
-        className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${open ? 'border-[#6C55E8] bg-white text-[#6C55E8]' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}>
+        className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${open ? 'border-[#E5E7EB] bg-[#F1EEFF] text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`}>
         <svg className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
           <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
         </svg>
@@ -177,7 +177,7 @@ function StarDistributionDropdown({ reviews }: { reviews: Review[] }) {
         <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
       </button>
       {open && (
-        <div className="absolute top-full mt-1.5 left-0 z-50 bg-white border border-[#E5E7EB] rounded-xl shadow-lg p-3 min-w-[192px]">
+        <div className="absolute top-full mt-1.5 left-0 z-50 min-w-[192px] rounded-lg border border-[#E5E7EB] bg-white p-3 shadow-md">
           {counts.map(({ star, count }) => (
             <div key={star} className="flex items-center gap-2 mb-1.5 last:mb-0">
               <span className="text-xs text-[#6B7280] w-3 text-right">{star}</span>
@@ -1871,7 +1871,7 @@ async function handleFlag(id: string) {
               </svg>
               <input type="text" placeholder="Search…" value={search}
                 onChange={e => { setSearch(e.target.value); setPage(1); }}
-                className="pl-8 pr-3 py-1.5 text-sm border border-[#D1D5DB] rounded-lg focus:outline-none focus:border-[#6C55E8] w-44 transition-colors"/>
+                className="h-8 w-44 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] py-1.5 pl-8 pr-3 text-xs text-[#374151] transition-colors placeholder:text-[#9CA3AF] focus:border-[#C7BFFF] focus:bg-white focus:outline-none"/>
             </div>
 
             <FilterDropdown label="Rating" value={String(ratingFilter)}
@@ -1880,7 +1880,7 @@ async function handleFlag(id: string) {
               options={[{value:'0',label:'All ratings'},{value:'5',label:'5 stars'},{value:'4',label:'4 stars'},{value:'3',label:'3 stars'},{value:'2',label:'2 stars'},{value:'1',label:'1 star'}]}
             />
 
-            <DateRangePicker from={dateFrom} to={dateTo} onChange={(f,t) => { setDateFrom(f); setDateTo(t); setPage(1); }}/>
+            <DateRangePicker from={dateFrom} to={dateTo} flat onChange={(f,t) => { setDateFrom(f); setDateTo(t); setPage(1); }}/>
 
             <FilterDropdown label="Sort" value={sortBy}
               onChange={v => { setSortBy(v as SortKey); setPage(1); }}
@@ -1891,7 +1891,7 @@ async function handleFlag(id: string) {
             <button
               onClick={() => { setFlagFilter(f => !f); setPage(1); }}
               title="Flagged only"
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${flagFilter ? 'bg-amber-50 border-amber-300 text-amber-600' : 'border-[#D1D5DB] text-[#6B7280] hover:border-amber-300 hover:text-amber-500'}`}>
+              className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${flagFilter ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`}>
               <svg className="w-3.5 h-3.5" fill={flagFilter ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21V5a2 2 0 012-2h14l-3 5 3 5H5v8"/>
               </svg>
@@ -1901,7 +1901,7 @@ async function handleFlag(id: string) {
             <button
               onClick={() => { setWithBodyFilter(f => !f); setPage(1); }}
               title="Has written text only"
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${withBodyFilter ? 'bg-[#EDE9FE] border-[#6C55E8] text-[#6C55E8]' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}>
+              className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${withBodyFilter ? 'border-[#DDD6FE] bg-[#F1EEFF] text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`}>
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
               </svg>
@@ -1963,14 +1963,14 @@ async function handleFlag(id: string) {
           </div>
         ) : (
           <div className="flex-1 min-h-0 flex flex-col">
-            {/* Table header — never scrolls */}
-            <div className="flex-shrink-0 border-b border-[#E5E7EB] bg-[#F9FAFB] overflow-x-auto">
-              <table className="w-full min-w-[700px]">
+            {/* One fixed-layout table keeps headings and review cells aligned while scrolling. */}
+            <div className="flex-1 overflow-auto">
+              <table className="w-full min-w-[1080px] table-fixed">
                 <colgroup>
                   <col className="w-10"/><col className="w-28"/><col className="w-44"/><col className="w-32"/><col/>
                   <col className="w-28"/><col className="w-28"/><col className="w-44"/><col className="w-6"/>
                 </colgroup>
-                <thead>
+                <thead className="sticky top-0 z-10 border-b border-[#E5E7EB] bg-[#F9FAFB]">
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
                       <div
@@ -1994,22 +1994,6 @@ async function handleFlag(id: string) {
                     <th className="w-6"/>
                   </tr>
                 </thead>
-              </table>
-            </div>
-            {/* Scrollable body */}
-            <div className="flex-1 overflow-y-auto overflow-x-auto">
-              <table className="w-full min-w-[700px]">
-                <colgroup>
-                  <col className="w-10"/>
-                  <col className="w-28"/>
-                  <col className="w-44"/>
-                  <col className="w-32"/>
-                  <col/>
-                  <col className="w-28"/>
-                  <col className="w-28"/>
-                  <col className="w-44"/>
-                  <col className="w-6"/>
-                </colgroup>
                 <tbody>
                   {paginated.map((review, idx) => (
                     <ReviewRow
