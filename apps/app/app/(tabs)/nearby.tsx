@@ -81,6 +81,7 @@ export default function NearbyPage() {
   const [searchedBounds, setSearchedBounds] = useState<BoundingBox | null>(null);
   const [areaBusinesses, setAreaBusinesses] = useState<Business[] | null>(null);
   const [areaSearching, setAreaSearching] = useState(false);
+  const [refreshingMarkers, setRefreshingMarkers] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('best');
   const [listOpen, setListOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -107,6 +108,12 @@ export default function NearbyPage() {
     void load().catch(error => { console.warn('Nearby businesses could not load:', error); if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!refreshingMarkers) return;
+    const timer = setTimeout(() => setRefreshingMarkers(false), 700);
+    return () => clearTimeout(timer);
+  }, [refreshingMarkers]);
 
   const locate = useCallback(async (showDenied: boolean) => {
     setLocationLoading(true);
@@ -323,11 +330,21 @@ export default function NearbyPage() {
   }
 
   function closeAreaSearch() {
+    if (areaBusinesses?.length) {
+      setBusinesses(current => {
+        const byId = new Map(current.map(biz => [biz.id, biz]));
+        for (const biz of areaBusinesses) byId.set(biz.id, biz);
+        return [...byId.values()];
+      });
+    }
     setSearchedBounds(null);
     setAreaBusinesses(null);
     setSearchedCenter({ latitude: region.latitude, longitude: region.longitude });
     setMapMoved(false);
     setSelected(null);
+    // Custom native map markers can keep a stale snapshot after changing data modes.
+    // Briefly track their child views so the radius results repaint immediately.
+    setRefreshingMarkers(true);
   }
 
   function renderBusinessRow({ item }: { item: typeof filtered[number] }) {
@@ -375,11 +392,11 @@ export default function NearbyPage() {
       >
         {filterCenter && !searchedBounds && <Circle center={filterCenter} radius={radiusKm * 1000} fillColor="rgba(108,85,232,0.08)" strokeColor="rgba(108,85,232,0.40)" strokeWidth={1.2} />}
         {markerRows.map(group => group.rows.length > 1 ? (
-          <Marker key={`cluster-${group.key}`} coordinate={group.coordinate} onPress={() => mapRef.current?.animateToRegion({ ...group.coordinate, latitudeDelta: Math.max(0.008, region.latitudeDelta / 2), longitudeDelta: Math.max(0.008, region.longitudeDelta / 2) }, 350)}>
+          <Marker key={`cluster-${group.key}`} coordinate={group.coordinate} tracksViewChanges={refreshingMarkers} onPress={() => mapRef.current?.animateToRegion({ ...group.coordinate, latitudeDelta: Math.max(0.008, region.latitudeDelta / 2), longitudeDelta: Math.max(0.008, region.longitudeDelta / 2) }, 350)}>
             <View style={styles.clusterMarker}><Text style={styles.clusterText}>{group.rows.length}</Text></View>
           </Marker>
         ) : (
-          <Marker key={group.rows[0]!.biz.id} coordinate={{ latitude: group.rows[0]!.biz.latitude!, longitude: group.rows[0]!.biz.longitude! }} anchor={{ x: 0.5, y: 1 }} onPress={() => focusBusiness(group.rows[0]!.biz)}>
+          <Marker key={group.rows[0]!.biz.id} coordinate={{ latitude: group.rows[0]!.biz.latitude!, longitude: group.rows[0]!.biz.longitude! }} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={refreshingMarkers} onPress={() => focusBusiness(group.rows[0]!.biz)}>
             <View style={styles.markerStack}>
               <View style={[styles.pinLabel, selected?.id === group.rows[0]!.biz.id && styles.pinLabelSelected]}>
                 <Text numberOfLines={1} style={[styles.pinName, { color: selected?.id === group.rows[0]!.biz.id ? '#FFFFFF' : INK }]}>{displayName(group.rows[0]!.biz)}</Text>
