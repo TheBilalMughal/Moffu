@@ -92,6 +92,14 @@ async function visibleMapBounds(map: MapView | null, region: Region): Promise<Bo
   return boundsForRegion(region);
 }
 
+function sameBounds(a: BoundingBox, b: BoundingBox): boolean {
+  const epsilon = 0.001;
+  return Math.abs(a.northEast.latitude - b.northEast.latitude) < epsilon
+    && Math.abs(a.southWest.latitude - b.southWest.latitude) < epsilon
+    && Math.abs(a.northEast.longitude - b.northEast.longitude) < epsilon
+    && Math.abs(a.southWest.longitude - b.southWest.longitude) < epsilon;
+}
+
 async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
   const west = bounds.southWest.longitude;
   const east = bounds.northEast.longitude;
@@ -114,6 +122,16 @@ async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
     offset += pageSize;
   }
   return rows;
+}
+
+async function loadVisibleMapBusinesses(map: MapView | null, region: Region): Promise<Business[]> {
+  const mapBounds = await visibleMapBounds(map, region);
+  const regionBounds = boundsForRegion(region);
+  const boundsToQuery = sameBounds(mapBounds, regionBounds) ? [mapBounds] : [mapBounds, regionBounds];
+  const results = await Promise.all(boundsToQuery.map(loadMapBusinesses));
+  const byId = new Map<string, Business>();
+  for (const business of results.flat()) byId.set(business.id, business);
+  return [...byId.values()];
 }
 
 async function searchBusinesses(term: string): Promise<Business[]> {
@@ -182,8 +200,7 @@ export default function NearbyPage() {
     const requestId = ++viewportRequestId.current;
     const timer = setTimeout(async () => {
       try {
-        const bounds = await visibleMapBounds(mapRef.current, region);
-        const rows = await loadMapBusinesses(bounds);
+        const rows = await loadVisibleMapBusinesses(mapRef.current, region);
         if (requestId !== viewportRequestId.current) return;
         setBusinesses(rows);
         setRefreshingMarkers(true);
@@ -436,7 +453,7 @@ export default function NearbyPage() {
     setListLoading(true);
     try {
       const bounds = await visibleMapBounds(mapRef.current, region);
-      const rows = await loadMapBusinesses(bounds);
+      const rows = await loadVisibleMapBusinesses(mapRef.current, region);
       setMapListBusinesses(rows);
       const crossesDateLine = bounds.southWest.longitude > bounds.northEast.longitude;
       const longitude = crossesDateLine
