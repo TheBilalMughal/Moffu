@@ -1263,6 +1263,18 @@ export function ReviewsPage() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showChart, setShowChart] = useState(true);
   const [guideStep, setGuideStep] = useState<number | null>(null);
+  const filterBarRef = useRef<HTMLDivElement>(null);
+  const [filterBarHeight, setFilterBarHeight] = useState(0);
+
+  useEffect(() => {
+    const filterBar = filterBarRef.current;
+    if (!filterBar) return;
+    const measure = () => setFilterBarHeight(Math.ceil(filterBar.getBoundingClientRect().height));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(filterBar);
+    return () => observer.disconnect();
+  }, []);
 
   async function loadReviews() {
     const { data } = await supabase
@@ -1682,7 +1694,7 @@ async function handleFlag(id: string) {
   }).length;
 
   return (
-    <div className="relative h-full flex flex-col overflow-hidden bg-[#F3F4F6]">
+    <div className="relative min-h-full flex flex-col bg-[#F3F4F6]">
       {/* Ambient blobs */}
       <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#111827]/5 blur-3xl" aria-hidden="true"/>
       <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-[#111827]/4 blur-3xl" aria-hidden="true"/>
@@ -1731,7 +1743,7 @@ async function handleFlag(id: string) {
         />
       )}
       {/* Header */}
-      <div className="relative z-10 px-4 md:px-10 py-4 flex items-center justify-between gap-4 flex-shrink-0 backdrop-blur-sm">
+      <div className="relative z-50 px-4 md:px-10 py-4 flex items-center justify-between gap-4 flex-shrink-0 backdrop-blur-sm">
         <div>
           <h1 className="text-xl font-bold text-[#111827]">Reviews</h1>
         </div>
@@ -1834,12 +1846,12 @@ async function handleFlag(id: string) {
       )}
 
       {/* Filter bar + Table — unified card, same horizontal margin */}
-      <div className="flex-1 flex flex-col min-h-0">
-        <div className="flex-1 min-h-0 px-3 md:px-6 pt-4 flex flex-col">
-          <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-[#E5E7EB] shadow-sm">
+      <div className="flex flex-col">
+        <div className="px-3 md:px-6 pt-4 flex flex-col">
+          <div className="flex flex-col rounded-2xl border border-[#E5E7EB] shadow-sm">
 
         {/* Filter bar — top of card; no overflow-hidden here so dropdowns escape */}
-        <div className="relative z-20 flex-shrink-0 bg-white border-b border-[#E5E7EB] px-3 md:px-4 py-2.5 rounded-t-2xl">
+        <div ref={filterBarRef} className="sticky top-0 z-40 flex-shrink-0 bg-white border-b border-[#E5E7EB] px-3 md:px-4 py-2.5 rounded-t-2xl">
           <div className="flex items-center gap-2 flex-wrap">
 
             {/* Status tabs */}
@@ -1947,8 +1959,8 @@ async function handleFlag(id: string) {
           )}
         </div>
 
-        {/* Table content — overflow-hidden only here so corners clip correctly */}
-        <div className="flex-1 min-h-0 flex flex-col bg-white overflow-hidden">
+        {/* Table content flows with the page scrollbar. */}
+        <div className="flex flex-col bg-white">
         {loading ? (
           <div className="p-4 space-y-2">{[1,2,3,4,5].map(n => <div key={n} className="h-12 bg-white/60 backdrop-blur-sm rounded-xl border border-white/50 animate-pulse"/>)}</div>
         ) : paginated.length === 0 ? (
@@ -1962,15 +1974,15 @@ async function handleFlag(id: string) {
             {hasFilters && <button onClick={clearAll} className="text-xs text-[#6C55E8] underline mt-1">Clear filters</button>}
           </div>
         ) : (
-          <div className="flex-1 min-h-0 flex flex-col">
-            {/* One fixed-layout table keeps headings and review cells aligned while scrolling. */}
-            <div className="flex-1 overflow-auto">
+          <div className="flex flex-col">
+            {/* Page scrolling keeps the table header visible beneath the sticky filters. */}
+            <div>
               <table className="w-full min-w-[1080px] table-fixed">
                 <colgroup>
                   <col className="w-10"/><col className="w-28"/><col className="w-44"/><col className="w-32"/><col/>
                   <col className="w-28"/><col className="w-28"/><col className="w-44"/><col className="w-6"/>
                 </colgroup>
-                <thead className="sticky top-0 z-10 border-b border-[#E5E7EB] bg-[#F9FAFB]">
+                <thead className="sticky z-30 border-b border-[#E5E7EB] bg-[#F9FAFB]" style={{ top: filterBarHeight }}>
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
                       <div
