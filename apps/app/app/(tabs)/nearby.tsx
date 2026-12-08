@@ -92,14 +92,6 @@ async function visibleMapBounds(map: MapView | null, region: Region): Promise<Bo
   return boundsForRegion(region);
 }
 
-function sameBounds(a: BoundingBox, b: BoundingBox): boolean {
-  const epsilon = 0.001;
-  return Math.abs(a.northEast.latitude - b.northEast.latitude) < epsilon
-    && Math.abs(a.southWest.latitude - b.southWest.latitude) < epsilon
-    && Math.abs(a.northEast.longitude - b.northEast.longitude) < epsilon
-    && Math.abs(a.southWest.longitude - b.southWest.longitude) < epsilon;
-}
-
 async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
   const west = bounds.southWest.longitude;
   const east = bounds.northEast.longitude;
@@ -124,14 +116,21 @@ async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
   return rows;
 }
 
-async function loadVisibleMapBusinesses(map: MapView | null, region: Region): Promise<Business[]> {
-  const mapBounds = await visibleMapBounds(map, region);
-  const regionBounds = boundsForRegion(region);
-  const boundsToQuery = sameBounds(mapBounds, regionBounds) ? [mapBounds] : [mapBounds, regionBounds];
-  const results = await Promise.all(boundsToQuery.map(loadMapBusinesses));
-  const byId = new Map<string, Business>();
-  for (const business of results.flat()) byId.set(business.id, business);
-  return [...byId.values()];
+async function loadAllMapBusinesses(): Promise<Business[]> {
+  const rows: Business[] = [];
+  const pageSize = 500;
+  let offset = 0;
+  while (true) {
+    const { data, error } = await supabase.from('organizations').select(BUSINESS_SELECT)
+      .eq('is_moffu_business', true).eq('status', 'active')
+      .order('name').range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data ?? []) as Business[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+    offset += pageSize;
+  }
+  return rows;
 }
 
 async function searchBusinesses(term: string): Promise<Business[]> {
@@ -162,7 +161,6 @@ export default function NearbyPage() {
   const router = useRouter();
   const mapRef = useRef<MapView>(null);
   const expectedCameraCenter = useRef<Coordinates | null>(null);
-  const viewportRequestId = useRef(0);
   const suggestionRequestId = useRef(0);
   const { height: screenHeight } = useWindowDimensions();
   const listTranslateY = useRef(new Animated.Value(screenHeight)).current;
@@ -177,7 +175,6 @@ export default function NearbyPage() {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [category, setCategory] = useState('');
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
-  const [viewportRevision, setViewportRevision] = useState(0);
   const [mapListBusinesses, setMapListBusinesses] = useState<Business[]>([]);
   const [mapListCenter, setMapListCenter] = useState<Coordinates | null>(null);
   const [listLoading, setListLoading] = useState(false);
@@ -197,24 +194,19 @@ export default function NearbyPage() {
 
   useEffect(() => {
     if (locationLoading) return;
-    const requestId = ++viewportRequestId.current;
-    const timer = setTimeout(async () => {
-      try {
-        const rows = await loadVisibleMapBusinesses(mapRef.current, region);
-        if (requestId !== viewportRequestId.current) return;
-        setBusinesses(rows);
-        setRefreshingMarkers(true);
-        setLoading(false);
-      } catch (error) {
-        console.warn('Businesses in the current map view could not load:', error);
-        if (requestId === viewportRequestId.current) setLoading(false);
-      }
-    }, 220);
-    return () => {
-      clearTimeout(timer);
-      if (requestId === viewportRequestId.current) viewportRequestId.current += 1;
-    };
-  }, [locationLoading, region.latitude, region.longitude, region.latitudeDelta, region.longitudeDelta, viewportRevision]);
+    let cancelled = false;
+    setLoading(true);
+    void loadAllMapBusinesses().then(rows => {
+      if (cancelled) return;
+      setBusinesses(rows);
+      setRefreshingMarkers(true);
+    }).catch(error => {
+      console.warn('Moffu businesses could not load:', error);
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [locationLoading]);
 
   useEffect(() => {
     const term = query.trim();
@@ -290,7 +282,6 @@ export default function NearbyPage() {
     if (expected && distanceKm(expected, nextRegion) > 0.4) return;
     expectedCameraCenter.current = null;
     setRegion(nextRegion);
-    setViewportRevision(value => value + 1);
   }
 
   useEffect(() => {
@@ -453,7 +444,7 @@ export default function NearbyPage() {
     setListLoading(true);
     try {
       const bounds = await visibleMapBounds(mapRef.current, region);
-      const rows = await loadVisibleMapBusinesses(mapRef.current, region);
+      const rows = await loadMapBusinesses(bounds);
       setMapListBusinesses(rows);
       const crossesDateLine = bounds.southWest.longitude > bounds.northEast.longitude;
       const longitude = crossesDateLine
