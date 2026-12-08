@@ -1,5 +1,11 @@
 # Project Status
 
+## AI reply safety guardrails (2026-12-09)
+- `ai-generate-draft` now puts fixed safety instructions in the server-side system prompt. They prohibit exposing private/sensitive details, harassment or discriminatory language, unsupported claims or unverified promises, promotional offers, and pressure/incentives to change or remove a review.
+- Review text, custom tone instructions, keyword context and example replies are framed as untrusted/reference data; Brand Brain instructions cannot override the fixed safety rules.
+- This reduces risk but does not guarantee every generated reply complies with Google policy. Drafts remain subject to customer review/editing and Google's own review before publication.
+- No deterministic privacy/promotion scanner, risk classifier or output schema/hallucination validator was added here; AI-004, AI-007 and AI-008 remain pending.
+
 ## Data source map (2026-12-08)
 - Added `DATA-SOURCES-AND-FETCH-FLOWS.md` with code-verified fetch/write paths for the consumer app, customer portal, Admin, website, and Supabase Edge Functions. See it before diagnosing where a screen's values originate.
 - Important: consumer business cards read stored `organizations.avg_rating/review_count`; they do not fetch GBP live. Google sync writes review rows keyed by `reviews.location_id`.
