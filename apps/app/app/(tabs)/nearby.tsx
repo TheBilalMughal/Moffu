@@ -136,6 +136,7 @@ export default function NearbyPage() {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [category, setCategory] = useState('');
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
+  const [viewportRevision, setViewportRevision] = useState(0);
   const [mapListBusinesses, setMapListBusinesses] = useState<Business[]>([]);
   const [mapListCenter, setMapListCenter] = useState<Coordinates | null>(null);
   const [listLoading, setListLoading] = useState(false);
@@ -156,22 +157,24 @@ export default function NearbyPage() {
   useEffect(() => {
     if (locationLoading) return;
     const requestId = ++viewportRequestId.current;
-    const timer = setTimeout(() => {
-      const bounds = boundsForRegion(region);
-      void loadMapBusinesses(bounds).then(rows => {
+    const timer = setTimeout(async () => {
+      try {
+        const bounds = await mapRef.current?.getMapBoundaries() ?? boundsForRegion(region);
+        const rows = await loadMapBusinesses(bounds);
         if (requestId !== viewportRequestId.current) return;
         setBusinesses(rows);
+        setRefreshingMarkers(true);
         setLoading(false);
-      }).catch(error => {
+      } catch (error) {
         console.warn('Businesses in the current map view could not load:', error);
         if (requestId === viewportRequestId.current) setLoading(false);
-      });
+      }
     }, 220);
     return () => {
       clearTimeout(timer);
       if (requestId === viewportRequestId.current) viewportRequestId.current += 1;
     };
-  }, [locationLoading, region.latitude, region.longitude, region.latitudeDelta, region.longitudeDelta]);
+  }, [locationLoading, region.latitude, region.longitude, region.latitudeDelta, region.longitudeDelta, viewportRevision]);
 
   useEffect(() => {
     const term = query.trim();
@@ -397,7 +400,7 @@ export default function NearbyPage() {
     setListOpen(true);
     setListLoading(true);
     try {
-      const bounds = boundsForRegion(region);
+      const bounds = await mapRef.current?.getMapBoundaries() ?? boundsForRegion(region);
       const rows = await loadMapBusinesses(bounds);
       setMapListBusinesses(rows);
       const crossesDateLine = bounds.southWest.longitude > bounds.northEast.longitude;
@@ -464,7 +467,7 @@ export default function NearbyPage() {
           const { latitude, longitude } = coordinate;
           if (Number.isFinite(latitude) && Number.isFinite(longitude)) setUserLocation({ latitude, longitude });
         }}
-        onRegionChangeComplete={next => setRegion(next)}
+        onRegionChangeComplete={next => { setRegion(next); setViewportRevision(value => value + 1); }}
       >
         {markerRows.map(group => group.rows.length > 1 ? (
           <Marker key={`cluster-${group.key}`} coordinate={group.coordinate} tracksViewChanges={refreshingMarkers} onPress={() => mapRef.current?.animateToRegion({ ...group.coordinate, latitudeDelta: Math.max(0.008, region.latitudeDelta / 2), longitudeDelta: Math.max(0.008, region.longitudeDelta / 2) }, 350)}>
