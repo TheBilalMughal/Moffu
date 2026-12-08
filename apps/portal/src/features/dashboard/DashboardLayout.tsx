@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type React from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '@/features/auth/auth.service';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -361,13 +362,38 @@ function NotificationsBell() {
   const [broadcasts, setBroadcasts] = useState<BroadcastNotif[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const fn = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', fn);
     return () => document.removeEventListener('mousedown', fn);
   }, []);
+
+  useEffect(() => {
+    if (!open) { setMenuStyle(null); return; }
+    const update = () => {
+      const rect = ref.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(320, window.innerWidth - 16);
+      const below = window.innerHeight - rect.bottom - 8;
+      const above = rect.top - 8;
+      const openAbove = below < 240 && above > below;
+      const available = Math.max(120, Math.min(420, openAbove ? above : below));
+      setMenuStyle({ position: 'fixed', top: openAbove ? Math.max(8, rect.top - available - 8) : rect.bottom + 8,
+        left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), width, maxHeight: available, zIndex: 1000 });
+    };
+    update();
+    window.addEventListener('resize', update);
+    document.addEventListener('scroll', update, true);
+    return () => { window.removeEventListener('resize', update); document.removeEventListener('scroll', update, true); };
+  }, [open]);
 
   async function load() {
     try {
@@ -429,8 +455,8 @@ function NotificationsBell() {
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-50 flex flex-col" style={{ maxHeight: '420px' }}>
+      {open && menuStyle && createPortal(
+        <div ref={menuRef} className="bg-white border border-[#E5E7EB] rounded-xl shadow-lg flex flex-col overflow-hidden" style={menuStyle}>
           <div className="px-4 py-3 border-b border-[#F3F4F6] flex items-center justify-between flex-shrink-0">
             <p className="text-sm font-semibold text-[#111827]">Notifications</p>
             {unreadBroadcasts > 0 && (
@@ -440,7 +466,7 @@ function NotificationsBell() {
             )}
           </div>
 
-          <div className="overflow-y-auto overscroll-contain divide-y divide-[#F9FAFB]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-[#F9FAFB]">
             {/* Pending reviews row */}
             {pendingCount > 0 && (
               <button
@@ -490,7 +516,7 @@ function NotificationsBell() {
               );
             })}
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   );
@@ -608,6 +634,8 @@ function TopbarProfile() {
   const { user } = useAuthStore();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
 
   const displayName = user?.user_metadata?.display_name ?? user?.user_metadata?.full_name ?? '';
   const email = user?.email ?? '';
@@ -620,11 +648,32 @@ function TopbarProfile() {
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
+
+  useEffect(() => {
+    if (!open) { setMenuStyle(null); return; }
+    const update = () => {
+      const rect = ref.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(256, window.innerWidth - 16);
+      const below = window.innerHeight - rect.bottom - 8;
+      const above = rect.top - 8;
+      const openAbove = below < 180 && above > below;
+      const height = Math.max(120, Math.min(280, openAbove ? above : below));
+      setMenuStyle({ position: 'fixed', top: openAbove ? Math.max(8, rect.top - height - 8) : rect.bottom + 8,
+        left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), width, maxHeight: height, zIndex: 1000 });
+    };
+    update();
+    window.addEventListener('resize', update);
+    document.addEventListener('scroll', update, true);
+    return () => { window.removeEventListener('resize', update); document.removeEventListener('scroll', update, true); };
+  }, [open]);
 
   async function handleLogout() {
     await authService.logout();
@@ -650,8 +699,8 @@ function TopbarProfile() {
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-[#E5E7EB] rounded-xl shadow-lg overflow-hidden z-50">
+      {open && menuStyle && createPortal(
+        <div ref={menuRef} className="bg-white border border-[#E5E7EB] rounded-xl shadow-lg overflow-hidden" style={menuStyle}>
           {/* Profile card */}
           <div className="px-4 py-4 bg-[#FAFAF7] border-b border-[#E5E7EB] flex items-center gap-3">
             {user?.user_metadata?.avatar_url ? (
@@ -689,7 +738,7 @@ function TopbarProfile() {
             </svg>
             Sign out
           </button>
-        </div>
+        </div>, document.body
       )}
     </div>
   );

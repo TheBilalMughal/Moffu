@@ -1,4 +1,6 @@
 ﻿import { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import type { CSSProperties } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAdminAuthStore } from '@/features/auth/auth.store';
 import { adminAuthService } from '@/features/auth/auth.service';
@@ -684,13 +686,38 @@ function AdminNotificationsBell() {
   const [open, setOpen] = useState(false);
   const [notifs, setNotifs] = useState<AdminNotif[]>([]);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const fn = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', fn);
     return () => document.removeEventListener('mousedown', fn);
   }, []);
+
+  useEffect(() => {
+    if (!open) { setMenuStyle(null); return; }
+    const update = () => {
+      const rect = ref.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(320, window.innerWidth - 16);
+      const below = window.innerHeight - rect.bottom - 8;
+      const above = rect.top - 8;
+      const openAbove = below < 240 && above > below;
+      const available = Math.max(120, Math.min(420, openAbove ? above : below));
+      setMenuStyle({ position: 'fixed', top: openAbove ? Math.max(8, rect.top - available - 8) : rect.bottom + 8,
+        left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), width, maxHeight: available, zIndex: 1000 });
+    };
+    update();
+    window.addEventListener('resize', update);
+    document.addEventListener('scroll', update, true);
+    return () => { window.removeEventListener('resize', update); document.removeEventListener('scroll', update, true); };
+  }, [open]);
 
   useEffect(() => {
     supabase
@@ -742,8 +769,8 @@ function AdminNotificationsBell() {
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-lg z-50 flex flex-col border border-[#E5E7EB]" style={{ maxHeight: '420px' }}>
+      {open && menuStyle && createPortal(
+        <div ref={menuRef} className="bg-white rounded-xl shadow-lg flex flex-col border border-[#E5E7EB] overflow-hidden" style={menuStyle}>
           <div className="px-4 py-3 border-b border-[#F3F4F6] flex items-center justify-between flex-shrink-0">
             <p className="text-sm font-semibold text-[#111827]">Notifications</p>
             <button
@@ -759,7 +786,7 @@ function AdminNotificationsBell() {
           {notifs.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-[#9CA3AF]">All caught up!</div>
           ) : (
-            <div className="divide-y divide-[#F9FAFB] overflow-y-auto">
+            <div className="min-h-0 flex-1 divide-y divide-[#F9FAFB] overflow-y-auto">
               {notifs.map(n => {
                 const style = NOTIF_STYLE[n.type] ?? { bg: 'bg-[#F3F4F6]', text: 'text-[#374151]', icon: NOTIF_ICON.default };
                 return (
@@ -782,7 +809,7 @@ function AdminNotificationsBell() {
               })}
             </div>
           )}
-        </div>
+        </div>, document.body
       )}
     </div>
   );
@@ -797,6 +824,8 @@ function AdminProfile() {
   const [profileName, setProfileName] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -823,10 +852,33 @@ function AdminProfile() {
   const roleLabel = ROLE_LABEL[platformRole ?? ''] ?? platformRole ?? '';
 
   useEffect(() => {
-    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const fn = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', fn);
     return () => document.removeEventListener('mousedown', fn);
   }, []);
+
+  useEffect(() => {
+    if (!open) { setMenuStyle(null); return; }
+    const update = () => {
+      const rect = ref.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(256, window.innerWidth - 16);
+      const below = window.innerHeight - rect.bottom - 8;
+      const above = rect.top - 8;
+      const openAbove = below < 180 && above > below;
+      const height = Math.max(120, Math.min(280, openAbove ? above : below));
+      setMenuStyle({ position: 'fixed', top: openAbove ? Math.max(8, rect.top - height - 8) : rect.bottom + 8,
+        left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), width, maxHeight: height, zIndex: 1000 });
+    };
+    update();
+    window.addEventListener('resize', update);
+    document.addEventListener('scroll', update, true);
+    return () => { window.removeEventListener('resize', update); document.removeEventListener('scroll', update, true); };
+  }, [open]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -857,8 +909,8 @@ function AdminProfile() {
         </svg>
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-lg overflow-hidden z-50 border border-[#E5E7EB]">
+      {open && menuStyle && createPortal(
+        <div ref={menuRef} className="bg-white rounded-xl shadow-lg overflow-hidden border border-[#E5E7EB]" style={menuStyle}>
           <div className="px-4 py-4 bg-[#FAFAF7] border-b border-[#E5E7EB] flex items-center gap-3">
             <Avatar size="lg" />
             <div className="min-w-0">
@@ -885,7 +937,7 @@ function AdminProfile() {
             </svg>
             {signingOut ? 'Signing out�' : 'Sign out'}
           </button>
-        </div>
+        </div>, document.body
       )}
     </div>
   );
