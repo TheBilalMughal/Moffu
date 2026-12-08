@@ -1,6 +1,6 @@
 # Data Sources and Fetch Flows
 
-**Audit date:** 2026-12-08
+**Audit date:** 2026-12-09
 **Scope:** Local repository implementation for the customer portal, Moffu consumer app, Admin portal, public website, and Supabase Edge Functions. This documents code paths and configured data sources; it does not claim every migration or provider integration is currently active in production.
 
 ## Source of truth at a glance
@@ -35,7 +35,7 @@
 ### Category list — `apps/app/app/category/[name].tsx`
 
 - Reads active Moffu businesses from `organizations`, filtered by the selected category.
-- Reads `featured_listings` and promotes businesses with an active-status listing. Unlike Discover, this screen currently checks listing status but does **not** apply the start/end time window locally; verify/correct the query if expired or future listings must never appear here.
+- Reads `featured_listings` and promotes businesses with an active-status listing. Live `featured_listings` RLS additionally restricts ordinary authenticated reads to active rows inside their start/end window (platform admins can inspect all rows); the category UI does not independently duplicate the window check.
 - It uses the same stored rating/count and GBP display fields as Discover.
 
 ### Business details — `apps/app/app/business/[id].tsx`
@@ -76,6 +76,9 @@
 - Generate draft → `ai-generate-draft` Edge Function → reads review + Brand Brain, calls Gemini server-side, saves `reply_draft` and status to `reviews`.
 - Publish → `google-publish-reply` Edge Function → validates authorization/entitlements, calls GBP, then updates `reviews` and usage records.
 - Sync → `google-sync-reviews` Edge Function → Google Business Profile Reviews API → upserts `reviews` keyed to `google_locations.id` (`location_id`). OAuth tokens are stored in `google_connection_tokens` and only used server-side.
+- First sync → portal records the user's Auto Draft choice and timezone on `google_connections`; Auto Draft remains opt-in and schedule-gated. Subsequent work is run by active `review-automation-hourly` cron at minute 15 → `cron_run_review_automation()` → `review-automation-runner` v5. It processes selected locations with plan quotas and retries quota-deferred reviews after reset.
+- Auto Publish is a distinct per-connection opt-in and schedule. `google-publish-reply` verifies internal automation auth, stored consent, schedule/timezone, selected location, saved `DRAFT_READY` content and quota before calling Google. It is off by default; manual user publication remains a separate path. Google approval status is user-reported and was not independently verified in this audit.
+- Quota checks reserve usage through `public.reserve_plan_usage` before AI/Google work; successful results are recorded server-side. Free usage is rolling 7 days; paid usage is calendar-month, including annual billing. The active worker retries deferred work hourly.
 - Insights (`features/insights/InsightsPage.tsx`) reads `reviews(id, body, rating, published_at, location_id)` and Brand Brain's `keyword_contexts`. Keyword/bigram frequency and sentiment counts are computed client-side from fetched review text; adding/editing/removing an agent keyword writes `brand_brain.keyword_contexts`.
 
 ### Overview, Brand Brain, Google integration, billing, and team
@@ -83,7 +86,7 @@
 - Overview (`features/dashboard/pages/OverviewPage.tsx`) reads connection state from `google_connections`, enabled location state from `google_locations`, Brand Brain existence from `brand_brain`, reply completion and dashboard review data from `reviews`; campaign summary reads `campaigns`. Dashboard aggregates shown in the client are derived from those fetched records.
 - Brand Brain (`features/brand-brain/brandBrain.service.ts`) reads/writes per-user `brand_brain`, location options from `google_locations`, and per-location settings from `brand_brain_overrides`. Voice preview/analyze use `ai-preview-voice` and `ai-analyze-voice` Edge Functions; those call Gemini server-side.
 - Google service (`features/google/google.service.ts`) reads connection/location metadata from `google_connections` and `google_locations`; OAuth, syncing, drafting, publishing, profile/posts/Q&A/photos/insights actions call named Edge Functions. Google provider data is not fetched directly from the browser for token-protected actions.
-- Billing (`features/billing/billing.service.ts`) reads catalog tables `plans`, `plan_prices`, `plan_entitlements`, `plan_location_addons`, current `subscriptions` and `subscription_addons`, usage from `usage_events`, and Paddle transaction history from `paddle_transactions`. Billing writes and usage checks may be handled by server functions/webhooks depending on the action; a catalog read does not itself prove a payment flow is active.
+- Billing (`features/billing/billing.service.ts`) reads catalog tables `plans`, `plan_prices`, `plan_entitlements`, `plan_location_addons`, current `subscriptions` and `subscription_addons`, usage from `usage_events`, and Paddle transaction history from `paddle_transactions`. `paddle-webhook` reconciles subscription/transaction events; `reserve_plan_usage` is the server-side authority for AI draft/published-reply quota before provider work. A database catalog read alone does not prove checkout configuration or successful payment delivery.
 - Team (`features/team/team.service.ts`) reads via `get_team_members`, `get_invitation_details`, and `get_seat_usage` RPCs plus `invitations`; invites call `team-invite` Edge Function. Role/member/invitation mutations use RPCs.
 - Moffu Business portal (`features/moffu-business/MoffuBusinessPage.tsx`) gets organization membership/business details from `org_members` and `organizations`, join status from `business_join_requests`, and placement requests from `featured_placement_requests`.
 
@@ -92,7 +95,7 @@
 - Admin dashboard (`features/dashboard/DashboardPage.tsx`) queries Supabase aggregates and recent records from `profiles`, `platform_members`, `plans`, `plan_prices`, `subscriptions`, `organizations`, `org_members`, `reviews`, `google_connections`, `usage_events`, and `audit_events`; charts/status summaries are computed from those query results.
 - Client list (`features/orgs/ClientsPage.tsx`) combines `organizations`, `org_members`, `google_connections`, `google_locations`, plan/subscription data, usage events, plan overrides, email lookup via `get_users_email`, and audit/outreach rows. User email is obtained through an RPC rather than a public auth table query.
 - Moffu Business client list combines `organizations`, `org_members`, `google_locations`, `business_join_requests`, `plans`, `subscriptions`, and active `featured_listings`. The business detail view reads/updates `organizations`, join requests and featured listings; logo/cover files use Supabase Storage `business-covers`.
-- Featured placements admin reads `featured_listings`, `featured_placement_requests`, and active Moffu `organizations`; analytics are requested via `get_featured_placement_analytics` RPC. Availability of report data depends on the matching analytics migration/RPC being applied to the target database.
+- Featured placements admin reads `featured_listings`, `featured_placement_requests`, and active Moffu `organizations`; analytics are requested via `get_featured_placement_analytics` RPC and exported from the client as CSV. Live checks confirmed all three tables have RLS and policies, and both tracking/report RPCs exist. The report RPC checks active platform-admin membership and cannot be executed by `anon`.
 - These are direct client Supabase calls in the Admin app, not a separate Admin REST API. Authorization still depends on the admin auth/session checks and database RLS/RPC guards; verify those against the deployed policies when auditing access.
 
 ## Public website (`apps/web`)
@@ -115,11 +118,11 @@
 ## Data freshness, derivation, and known caveats
 
 1. Business-card rating and count are cached/denormalized in `organizations`; they are not live Google calls from the consumer app. Reviews arrive through sync and are keyed by `reviews.location_id`.
-2. Migration `20261205000005_organizations_gbp_rating_denorm.sql` contains an old trigger definition that refers to `reviews.org_id`, a column absent from the current review-sync model. The corrective local migration `20261207202815_sync_business_rating_stats_by_location.sql` recalculates using `reviews.location_id = organizations.google_location_id` and refreshes on relevant review/org changes. The corrective migration's **live application status has not been verified in this audit**. If still pending, apply it to the intended Supabase project before treating aggregate freshness as production-confirmed.
+2. Migration `20261205000005_organizations_gbp_rating_denorm.sql` contains an old trigger definition that refers to `reviews.org_id`, a column absent from the current review-sync model. The live `refresh_business_review_stats` definition was queried and uses `reviews.location_id = organizations.google_location_id`, so the runtime function has the correction. The corresponding local corrective migration is absent from the live migration ledger; reconcile history before migration replay.
 3. Discover “Trending” is currently just the first eight name-sorted businesses, not a data-backed trend; “New Arrivals” uses `organizations.created_at`.
 4. Nearby map pins require `organizations.latitude/longitude`. Coordinates are synchronized from the linked Google location by migrations/triggers; no runtime address geocoder fills missing coordinates.
-5. Featured placement analytics requires the analytics migration/RPC in the same Supabase project. Local UI/code presence alone does not establish live table/RPC availability.
-6. Repository inspection cannot prove current production secrets, provider quotas/approval, deployed Edge Function versions, live migration state, or end-to-end data freshness. Check Supabase migration/function logs and a live read when those claims are required.
+5. Featured tables/RPCs are live and RLS-enabled, but the local workflow/analytics migration names were absent from `supabase_migrations.schema_migrations`. Live behavior exists; clean rebuild/replay is not proven until the migration-ledger drift is reconciled.
+6. Supabase checks on 2026-12-09 confirmed active functions and cron jobs listed above. This audit did not inspect secret values or independently verify provider-side Google approval, Resend inbox delivery, Paddle live checkout, or complete production data freshness.
 
 ## Code entry points
 

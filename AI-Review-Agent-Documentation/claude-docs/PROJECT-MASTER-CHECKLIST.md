@@ -10,14 +10,14 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | CORE-003 | No Dead UI | IN_PROGRESS | - | Auth pages fully wired. Placeholder dashboard pages clearly marked, not presented as real features. |
 | CORE-004 | Human reference IDs | IMPLEMENTED | - | migration 000001: `ref_id_sequences` table, `next_ref_id()` function; used in profiles/orgs/invitations |
 | CORE-005 | Environment separation | IMPLEMENTED | - | .env.example in all 3 apps; variable names only; requireEnv() startup validation; secrets never committed |
-| AUTH-001 | Signup | IMPLEMENTED | Supabase credentials | apps/portal/src/features/auth/pages/SignupPage.tsx; authService.signup(); profile auto-created via DB trigger |
-| AUTH-002 | Email verification/resend | IMPLEMENTED | Supabase credentials | VerifyEmailPage.tsx + authService.resendVerification(); PKCE flow with detectSessionInUrl |
-| AUTH-003 | Login | IMPLEMENTED | Supabase credentials | LoginPage.tsx + authService.login(); error normalization (no credential leakage) |
+| AUTH-001 | Signup | IMPLEMENTED | Supabase Google OAuth | New and returning portal users use the same Google OAuth entry (`authService.loginWithGoogle()`); `/auth/signup` redirects to `/auth/login`; profile/org creation is handled after auth |
+| AUTH-002 | Email verification/resend | REMOVED | - | Portal email/password signup was replaced by Google OAuth; provider handles identity verification. Unused legacy email verification screens are not the active signup flow. |
+| AUTH-003 | Login | IMPLEMENTED | Supabase Google OAuth | `LoginPage.tsx` calls `authService.loginWithGoogle()`; `/auth/login` is the shared new/returning-user entry |
 | AUTH-004 | Forgot/reset password | IMPLEMENTED | Supabase credentials | ForgotPasswordPage.tsx + ResetPasswordPage.tsx; email enumeration protection (always returns success) |
 | AUTH-005 | Session refresh/logout | IMPLEMENTED | Supabase credentials | auth.store.ts onAuthStateChange listener; authService.logout(); autoRefreshToken=true |
 | AUTH-006 | Suspended state | PENDING | - | user_status enum in DB, not yet checked in auth flow |
 | AUTH-007 | Profile/security | PENDING | - | profiles table exists; update profile UI not yet built |
-| AUTH-008 | Invitation acceptance | PENDING | - | invitations table exists; acceptance flow not yet built |
+| AUTH-008 | Invitation acceptance | IMPLEMENTED | CUSTOMER-006 | Public `/invite/:token` details page; authenticated accept RPC validates the invited email and updates org membership |
 | RBAC-001 | Customer roles/custom roles | IMPLEMENTED | - | migration 000004: role_permissions, user_permission_overrides, has_permission() |
 | RBAC-002 | Platform roles/custom roles | IMPLEMENTED | - | migration 000004: platform_members table, platform_role enum; admin auth store checks platform_members |
 | RBAC-003 | Permission overrides/deny wins | IMPLEMENTED | - | migration 000004: has_permission() implements deny-wins logic with location scoping |
@@ -25,26 +25,26 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | RBAC-005 | Sole owner/final super admin protection | IMPLEMENTED | - | migration 000003: check_sole_owner() trigger; migration 000004: check_last_super_admin() trigger |
 | RBAC-006 | RLS isolation tests | PENDING | Docker/Supabase creds | RLS policies written; tests not yet run — blocked on Supabase setup |
 | RBAC-007 | Impersonation controls | PENDING | - | Pending Phase 7 admin work |
-| ONBOARD-001 | Create org | IMPLEMENTED | AUTH-001 | `create_organization` RPC (migration 009); OnboardingPage Step 1 — name + slug; slug uniqueness error handled |
-| ONBOARD-002 | Country/timezone | IMPLEMENTED | ONBOARD-001 | `update_org_location` RPC; OnboardingPage Step 2 — country from DB, tz auto-detected from browser; skippable |
-| ONBOARD-003 | Google connect | IMPLEMENTED | - | OnboardingPage Step 3 — Connect Google button; sessionStorage flag routes callback back to /onboard?connected=1 |
-| ONBOARD-004 | Location selection | PENDING | ONBOARD-003 | Locations shown in SettingsPage; dedicated onboarding step TBD |
-| ONBOARD-005 | Brand Brain steps | PENDING | - | BrandBrainPage exists at /brand-brain; dedicated onboarding step TBD |
+| ONBOARD-001 | Create org | IMPLEMENTED | AUTH-001 | `App.tsx` calls `useOrgStore.ensureOrg(user)` after auth; `create_organization` RPC silently creates the client org and owner membership when missing |
+| ONBOARD-002 | Country/timezone | REMOVED | ONBOARD-001 | Previous wizard country/timezone steps are not part of the current user flow; setup does not block dashboard entry |
+| ONBOARD-003 | Google connect | IMPLEMENTED | - | Google Business Profile connection is available from Settings; Overview setup guide links there. OAuth callback returns to Settings, not a wizard. |
+| ONBOARD-004 | Location selection | IMPLEMENTED | ONBOARD-003 | GBP locations are managed in Settings; `is_selected=true` controls portal-wide location visibility/data scope. Setup guide links to Settings. |
+| ONBOARD-005 | Brand Brain steps | IMPLEMENTED | ONBOARD-001 | Non-blocking Overview `SetupGuide` links to `/brand-brain`; no wizard step is required |
 | ONBOARD-006 | Synthetic Test Agent | PENDING | - | FUTURE |
-| ONBOARD-007 | Server-derived READY | IMPLEMENTED | - | `complete_onboarding` RPC sets org.status='active'; called on Step 4 Done |
-| ONBOARD-008 | Resume incomplete onboarding | IMPLEMENTED | - | OnboardingGuard checks org_members; users with no org always land at /onboard; org_id persisted in sessionStorage across OAuth redirect |
+| ONBOARD-007 | Server-derived READY | REMOVED | - | Blocking READY/onboarding state was removed from the active portal flow; users enter the dashboard after auth and can complete the dismissible setup guide progressively |
+| ONBOARD-008 | Resume incomplete onboarding | IMPLEMENTED | - | `ensureOrg` creates/loads org after authentication; dashboard guide derives progress from Google connection, selected location, Brand Brain and published reply. No wizard/sessionStorage resume is used. |
 | GOOGLE-001 | OAuth state/PKCE | IMPLEMENTED | - | `google-oauth-start` edge function v7 — generates state, returns Google auth URL; `GoogleCallbackPage` handles redirect |
 | GOOGLE-002 | Secure token storage | IMPLEMENTED | - | `google_connection_tokens` table; service-role only (no authenticated RLS policy); stored server-side in edge function only |
 | GOOGLE-003 | Accounts/locations fetch | IMPLEMENTED | - | `google-oauth-callback` v4 — exchanges code, fetches GBP locations, inserts into `google_locations` |
 | GOOGLE-004 | Explicit location mapping | IMPLEMENTED | - | `google_locations.is_selected` toggle in SettingsPage; only selected locations propagate to Reviews/Insights/sidebar |
-| GOOGLE-005 | Initial sync | IMPLEMENTED | - | `google-sync-reviews` v52 ACTIVE; scheduled token refresh plus one refresh-and-retry on GBP 401; "Sync now" button in SettingsPage |
+| GOOGLE-005 | Initial sync | IMPLEMENTED | - | `google-sync-reviews` v54 ACTIVE; scheduled token refresh plus one refresh-and-retry on GBP 401; "Sync now" button in SettingsPage |
 | GOOGLE-006 | Connection health | IMPLEMENTED | - | `google_connections` state machine: PENDING/CONNECTED/REFRESH_FAILED/REVOKED/DISCONNECTED/ERROR; shown in SettingsPage |
 | GOOGLE-007 | Reconnect | IMPLEMENTED | - | Re-running OAuth flow reconnects; status resets to CONNECTED |
 | GOOGLE-008 | Disconnect/revoke cleanup | IMPLEMENTED | - | `google-disconnect` v4 — revokes Google token, sets DISCONNECTED, clears is_selected |
 | GOOGLE-009 | Quota/backoff | PENDING | - | Retry/backoff logic not yet added to edge functions |
 | GOOGLE-010 | Ambiguous write reconciliation | PENDING | - | - |
 | GOOGLE-011 | GBP post creation from portal | IN_PROGRESS | GOOGLE-001 | `google-create-post` Edge Function + `createGooglePost` service method + `PostCreatePanel` UI implemented locally; Edge Function not yet deployed (push nai krna) |
-| GOOGLE-012 | Recover GBP sync when Google rejects a token before its stored expiry | DEPLOYED, AWAITING LIVE CONFIRMATION | GOOGLE-002 | `google-sync-reviews` v52 ACTIVE; refreshes and retries a single GBP 401; Supabase logs confirmed `UNAUTHENTICATED`; authenticated post-deploy sync not yet observed |
+| GOOGLE-012 | Recover GBP sync when Google rejects a token before its stored expiry | DEPLOYED, AWAITING LIVE CONFIRMATION | GOOGLE-002 | `google-sync-reviews` v54 ACTIVE; refreshes and retries a single GBP 401. A fresh authenticated post-deploy sync was not re-run in this documentation audit. |
 | REVIEWS-001 | Inbox filters/pagination | IMPLEMENTED | - | ReviewsPage: filter tabs, star/date/search/location/flag filters, saved presets, pagination; compact aligned table, separate status/timing columns; scoped to selected locations |
 | REVIEWS-002 | Review detail | IMPLEMENTED | - | Review cards with reviewer name, rating stars, date, review text, location label |
 | REVIEWS-003 | Generate draft | IMPLEMENTED | - | "Generate Draft" button → `ai-generate-draft` edge function → populates editable textarea; records ai_draft usage event |
@@ -71,13 +71,13 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | AI-010 | Preference confirmation | PENDING | - | - |
 | AI-011 | Roman Urdu/mixed language | PENDING | - | - |
 | AI-012 | Telemetry minimization | PENDING | - | - |
-| CUSTOMER-001 | Dashboard | IN_PROGRESS | AUTH-001 | OverviewPage exists with stat cards; wired to real review data via activeReviews. Full reports/charts TBD Phase 7 |
+| CUSTOMER-001 | Dashboard | IMPLEMENTED | AUTH-001 | OverviewPage reads reviews scoped to enabled locations, connection/location state, Brand Brain and published-reply state; includes dashboard metrics and a non-blocking setup guide. Formal exports remain under reporting scope. |
 | CUSTOMER-002 | Reviews navigation | IMPLEMENTED | - | ReviewsPage at `/reviews` — filter tabs, search, star/date filters, AI draft, publish flow |
 | CUSTOMER-003 | Brand Brain pages | IMPLEMENTED | - | BrandBrainPage at `/brand-brain` — full settings form, save/load via brandBrain.service.ts |
 | CUSTOMER-004 | Locations | IMPLEMENTED | - | Location toggles in SettingsPage (is_selected); global location store (Zustand); sidebar selector for 2+ locations |
-| CUSTOMER-005 | Reports | PENDING | - | InsightsPage exists with keyword/sentiment analysis; formal Reports section TBD |
-| CUSTOMER-006 | Team | PENDING | - | Team seats meter shown in BillingPage; invite/manage team UI TBD Phase 7 |
-| CUSTOMER-007 | Billing | IN_PROGRESS | - | BillingPage at `/billing` — plan cards, usage meters, history chart, add-on UI, compare modal. Stripe integration pending |
+| CUSTOMER-005 | Reports | IN_PROGRESS | - | `/insights` provides keyword/bigram, sentiment, trend, review drill-down, filters and Brand Brain keyword integration. Dedicated downloadable business reports remain future scope. |
+| CUSTOMER-006 | Team | IMPLEMENTED | BILLING-003 | `/team`: member/invitation lists, seat enforcement, invite, role change, removal, revoke and `/invite/:token` acceptance. `team-invite` is ACTIVE v34; Resend secret presence and end-to-end delivery were not re-tested in this audit. |
+| CUSTOMER-007 | Billing | IMPLEMENTED | - | `/billing` uses DB catalog, usage/history, location add-ons and Paddle checkout/webhook. Usage limits are server-enforced. Remaining lifecycle actions are tracked in BILLING-009 and BILLING-012–016; this is Paddle, not Stripe. |
 | CUSTOMER-008 | Integrations | IMPLEMENTED | - | SettingsPage — Google OAuth connect/disconnect, location toggles, sync now |
 | CUSTOMER-009 | Notifications | PENDING | - | - |
 | CUSTOMER-010 | Organization settings | PENDING | - | - |
@@ -99,23 +99,24 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | ADMIN-012 | Refund workflow | IMPLEMENTED | - | `RefundsPage` — refund list with status badges; `PaymentsPage` — payment history; both wired to Paddle data |
 | ADMIN-013 | Regions/countries/currencies | REMOVED | - | USD-only globally for V1 and beyond. Paddle handles currency conversion. Reference tables in DB are unused and will remain so. No admin UI needed. |
 | ADMIN-014 | Feature/config controls | IMPLEMENTED | - | `FeatureFlagsPage` — create/toggle/delete feature flags per org or globally; owner/super_admin only |
-| ADMIN-016 | Moffu Business client management | IMPLEMENTED | Moffu Business | `MoffuBusinessClientsPage`: Add Business flow includes category, optional logo and cover uploads; approved business rows show Active/Inactive from `organizations.status` with Set inactive/Set active actions and matching filters. Deactivation keeps `is_moffu_business=true`, preserving the business/client-record separation. `MoffuBusinessClientDetailPage`: full-width responsive business/reviews split on a light-gray page canvas, `MoffuBusiness > Business Clients > [business name]` breadcrumb and local header with back icon only, business-reference-ID route (legacy UUID URLs canonicalize), Google reply filters and server-side pagination (10/25/50 rows, numbered navigation); reviews read from `reviews` by linked `location_id`. UI/data queries implemented; production RLS and live data availability remain environment-dependent. |
+| ADMIN-016 | Moffu Business client management | IMPLEMENTED | Moffu Business | Add Business creates a separate business org linked to its signup client; Clients shows signup clients only. Add Business includes category/logo/cover. Business Clients has Active/Inactive controls, reference-ID details, breadcrumb, full-width business/reviews split, Google reply filters and server-side pagination. Live featured-table RLS and business review-stat function verified. Corrective rating/featured SQL objects exist live, but matching migration-ledger rows are absent; migration replay drift remains open. |
 | BILLING-001 | Versioned plans | IMPLEMENTED | - | `plans` table seeded: Free/Starter/Growth/Scale; migration 008 applied to `kgttncfkzdrgswfkkdji` |
 | BILLING-002 | Versioned prices | IMPLEMENTED | - | `plan_prices`: monthly + annual per plan; USD only V1 |
 | BILLING-003 | Entitlements | IMPLEMENTED | - | `plan_entitlements`: LIMIT/UNLIMITED/BOOLEAN/ENUM per plan; Free rolling 7-day quota, all paid plans calendar-month quota including annual; frontend and `reserve_plan_usage` aligned; hourly review worker retries after reset |
 | BILLING-004 | Add-on catalog | IMPLEMENTED | - | `plan_location_addons`: Starter $5/loc, Growth $10/loc, Scale $15/loc |
 | BILLING-005 | Add-on quantities | IMPLEMENTED | - | `subscription_addons` table with quantity column; UI shows line items + add location dialog |
-| BILLING-006 | Effective entitlement service | IMPLEMENTED | - | `billingService.checkLimit()` — period window + usage_events count vs plan entitlement; `recordUsage()` inserts events |
-| BILLING-007 | Checkout server validation | IMPLEMENTED | - | `_shared/billing.ts` — `checkAndRecordUsage()` checks entitlement before Gemini/Google calls; records usage after success; returns 429 on limit exceeded; client-side `recordUsage()` calls removed (server-side is authoritative); deployed v17/v13 |
+| BILLING-006 | Effective entitlement service | IMPLEMENTED | - | Portal `billingService` displays usage from plan entitlements and usage events; server-side reservation RPC is authoritative for draft/publish limits |
+| BILLING-007 | Server-side quota enforcement | DEPLOYED | BILLING-003 | Live `reserve_plan_usage` RPC is not directly executable by anon/authenticated; `ai-generate-draft` v66 and `google-publish-reply` v54 invoke it before provider work and record successful usage server-side. Free rolling 7-day; paid calendar-month including annual. |
 | BILLING-008 | Verified webhooks | IMPLEMENTED | - | `paddle-webhook` edge function — HMAC-SHA256 signature verification; handles `subscription.*`, `transaction.completed`, `transaction.payment_failed` |
-| BILLING-009 | Subscription lifecycle | PENDING | - | Upgrade/downgrade flows pending Paddle live approval |
-| BILLING-010 | Invoices/payments | PENDING | - | - |
+| BILLING-009 | Subscription lifecycle | IN_PROGRESS | - | Paddle checkout and webhook reconciliation exist; complete upgrade/downgrade/cancel/reactivation lifecycle and production verification remain open |
+| BILLING-010 | Invoices/payments | IN_PROGRESS | BILLING-008 | Paddle transactions are stored and shown in portal/Admin; portal print-to-PDF receipt exists. Official invoice/tax-document coverage and complete payment reconciliation remain unverified. |
 | BILLING-011 | Payment recovery | IMPLEMENTED | - | `paddle-webhook` `transaction.payment_failed` handler: increments `payment_failure_count`; sends warning email (attempts 1-2); auto-suspends org + sends suspended email (attempt 3); resets count on `transaction.completed` |
-| BILLING-012 | Upgrade/downgrade | PENDING | - | - |
-| BILLING-013 | Cancellation/reactivation | PENDING | - | - |
+| BILLING-012 | Upgrade/downgrade | IN_PROGRESS | BILLING-008 | Paddle plan checkout/webhook paths exist; full lifecycle behavior and edge cases need verification |
+| BILLING-013 | Cancellation/reactivation | PENDING | BILLING-008 | Customer self-serve cancellation/reactivation flow is not verified complete |
 | BILLING-014 | Refund reconciliation | PENDING | - | - |
 | BILLING-015 | Tax adapter | PENDING | - | TBD: tax/GST treatment not decided |
 | BILLING-016 | Historical price/FX snapshots | PENDING | - | - |
+| BILLING-017 | Admin-managed versioned pricing catalog | PENDING | BILLING-001, BILLING-002, BILLING-003 | No Admin plan catalog editor/publish workflow was found; plan catalog currently exists in DB and is consumed by website/portal. Build in Phase 7 with draft/published versioning and preserve existing subscriber entitlements. |
 | SEO-001 | H1 keyword optimisation | IMPLEMENTED | - | `HeroHeadline.tsx` — `aria-label` with keyword-rich text added to `<h1>` (no visual change) |
 | SEO-002 | Semantic heading hierarchy | IMPLEMENTED | - | `page.tsx` — section labels as `<h2>`, FAQ questions as `<h3>`; correct h1→h2→h3 nesting throughout homepage |
 | SEO-003 | Open Graph metadata | IMPLEMENTED | - | `og:type`, `siteName`, `locale` added to homepage and all marketing pages |
@@ -137,7 +138,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | JOB-009 | Cleanup jobs | PENDING | - | - |
 | JOB-010 | Usage aggregation | PENDING | - | - |
 | JOB-011 | Fair throttling | PENDING | - | - |
-| EMAIL-001 | Resend adapter | IMPLEMENTED | - | Resend API used by transactional and campaign Edge Functions; `RESEND_API_KEY` set in Supabase secrets. Shared actual Moffu wordmark and flat email shells are used in code-managed templates. New-signup welcome email includes a personal note signed by Bilal Mughal, Founder & CEO. The latest welcome-email copy change is local and needs a function redeploy. |
+| EMAIL-001 | Resend adapter | IMPLEMENTED | - | Active `welcome-email` v8, `send-onboarding-emails` v4 and `team-invite` v34 use Resend and branded templates. Secret values were not inspected; actual delivery/configuration needs a provider/log smoke check before claiming verified. |
 | EMAIL-002 | Template versions/locales | PENDING | - | - |
 | EMAIL-003 | Recipient permission recheck | PENDING | - | - |
 | EMAIL-004 | Delivery webhooks | PENDING | - | - |
@@ -240,7 +241,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | APP-004 | Floating WhatsApp-style navbar | IMPLEMENTED | - | `apps/app/app/(tabs)/_layout.tsx`; borderRadius 60, spring indicator, scan bubble, onLayout centering |
 | APP-005 | Profile page — flat design + avatar upload | IMPLEMENTED | - | `apps/app/app/(tabs)/profile.tsx`; expo-image-picker; Supabase avatars bucket; RLS policies applied |
 | APP-006 | Avatar in navbar profile tab | IMPLEMENTED | - | `_layout.tsx`; 32px ring, 1.5px purple border when active; falls back to Feather user icon |
-| APP-007 | Discover tab | IMPLEMENTED | - | `apps/app/app/(tabs)/index.tsx`: active Moffu organizations from `organizations`; featured data from `featured_listings` with start/end checks; stored org rating/count; Trending is currently first 8 name-sorted rows, New Arrivals uses `created_at`; see `DATA-SOURCES-AND-FETCH-FLOWS.md` |
+| APP-007 | Discover tab | IMPLEMENTED | - | `apps/app/app/(tabs)/index.tsx`: active Moffu organizations from `organizations`; Featured carousel reads active `featured_listings` in the date window; stored org rating/count; Trending is currently the first 8 name-sorted rows, New Arrivals uses `created_at`; see `DATA-SOURCES-AND-FETCH-FLOWS.md` |
 | APP-015 | Business detail page — profile strip + back navigation | IMPLEMENTED | 2026-12-08 | Rounded top corners on both scrollable and sticky strips; cross-fade animation; address tap opens Google Maps (place_id or encoded address); root `_layout.tsx` Slot→Stack restores iOS swipe-back + Android back |
 | APP-008 | Rewards tab | IMPLEMENTED | - | Real `consumer_users.total_points` + tier + `points_transactions` history; tier progress bar |
 | APP-009 | Scan tab + app-award-points Edge Function | IMPLEMENTED | - | QR scan → `app-award-points`; rate-limited 1/business/day; animated scan line |
@@ -249,6 +250,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | APP-012 | Redemption flow (consumer + business portal) | IMPLEMENTED | app-redeem-points EF + scan.tsx mode toggle + portal RedemptionsPage | Phase 3 |
 | APP-013 | AdMob integration | IMPLEMENTED | react-native-google-mobile-ads 14.0.1; BannerAd on Discover; RewardedAd+app-reward-ad EF on Rewards; test IDs; prod via env vars | Phase 4 |
 | APP-014 | Store publish (Play Store + App Store) | PENDING | - | Phase 5 |
+| APP-016 | Featured placement tracking | DEPLOYED | APP-007 | Consumer app records qualified impressions, clicks, detail views and dwell/device metadata through `track_featured_placement_event`; Admin aggregates via `get_featured_placement_analytics` and exports CSV. Live RLS and RPCs verified; corresponding local migrations are missing from live migration history. |
 | BACKUP-001 | Retention policy matrix | PENDING | - | TBD: retention periods not decided |
 | BACKUP-002 | Provider-derived cache cleanup | PENDING | - | - |
 | BACKUP-003 | DB backup verification | PENDING | - | REQUIRES EXTERNAL SETUP: Supabase backup/PITR config |
@@ -260,7 +262,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | BACKUP-009 | Restore tests | PENDING | - | - |
 | BACKUP-010 | Backup health monitoring | PENDING | - | - |
 | BACKUP-011 | RPO/RTO documentation | PENDING | - | TBD: RPO/RTO not decided |
-| TEST-001 | Static checks | TESTED | - | `pnpm typecheck` passed 6/6 packages 2026-10-09. `npx tsc --noEmit` passes clean on apps/portal as of 2026-10-11 (Phase 6 billing code included). |
+| TEST-001 | Static checks | TESTED | - | Last recorded portal `pnpm --filter @moffu/portal typecheck` passed after the 2026-12-09 review-automation changes. This docs-only change was checked with `git diff --check`; full workspace tests were not run in this audit. |
 | TEST-002 | Unit tests | PENDING | - | - |
 | TEST-003 | API contracts | PENDING | - | - |
 | TEST-004 | RLS/tenant tests | PENDING | Docker/Supabase | Migrations written; tests blocked on Supabase local stack |

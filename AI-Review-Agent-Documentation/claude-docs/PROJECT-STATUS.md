@@ -1,5 +1,19 @@
 # Project Status
 
+Current implementation state is summarized in the dated snapshot at the top of this file and in `IMPLEMENTATION-STATUS.md`. Older phase entries below preserve implementation history; where they conflict with the current snapshot, the current verified flow takes precedence.
+
+## Verified project snapshot — 2026-12-09
+- **Customer authentication/onboarding:** Portal uses Google OAuth only. Signup and login resolve to the same Google button; `/auth/signup` redirects to `/auth/login`. On authentication the client organization is created silently if needed, then the user goes to the dashboard. The dashboard has a dismissible setup guide; the old blocking onboarding wizard is not part of routing.
+- **Reviews automation:** Sync and hourly automation are live in Supabase. `daily-review-sync` runs hourly at minute 0; `review-automation-hourly` runs at minute 15. `review-automation-runner` v5, `google-sync-all` v29, `google-sync-reviews` v54, `ai-generate-draft` v66 and `google-publish-reply` v54 are ACTIVE. Auto Draft is consent/schedule-gated; Auto Publish is a separate per-connection opt-in, off by default. The user reported Google permission for this use case; that approval was not independently checked here. The latest consent UI is committed locally but this branch has not been pushed, so production UI parity is unverified.
+- **Quota enforcement:** `reserve_plan_usage` is present in live Supabase and is called by draft/publish Edge Functions before provider work. Free limits use a rolling 7-day window; paid plans use calendar-month limits, including annual subscriptions. The hourly worker retries quota-deferred work after reset.
+- **Billing:** Paddle is the implemented checkout/webhook provider, not Stripe. Catalog, usage UI, add-ons and server-side quota enforcement exist. Subscription lifecycle actions are still incomplete; do not describe the entire billing lifecycle as complete.
+- **Team and email:** Team page, invitations, acceptance, roles/removal, seat checks and invite Edge Function are implemented. Live `team-invite` v34, `welcome-email` v8 and `send-onboarding-emails` v4 are ACTIVE. This audit did not inspect secret values or confirm a fresh end-to-end delivery, so provider configuration/delivery must not be inferred solely from deployed function status.
+- **Featured placements:** The feature tables, RLS policies, tracking RPC and admin analytics RPC are present in live Supabase. Admin reporting and CSV export are wired. The two matching local migration files are absent from the live migration ledger, so database migration history is drifted and needs reconciliation before a clean environment can be rebuilt reliably. Paid placement checkout is not integrated; staff records external payment confirmation.
+- **Moffu Business ratings:** Live `refresh_business_review_stats` uses `reviews.location_id = organizations.google_location_id`, so the old `reviews.org_id` error is fixed in the live function definition. The corrective local migration is missing from the live migration ledger; reconcile it before relying on migration replay.
+- **Consumer app:** Discover/Featured, Nearby map, business details, Rewards, profile, scan/redeem and featured analytics code exist. The Nearby map bundle was exported, but physical device interaction QA and app-store release remain pending.
+- **Git/deployment boundary:** Workspace branch is `main`, 12 commits ahead of `origin/main` at audit time. These changes are not pushed. Supabase Edge Function deployment status is verified separately above; portal website deployment parity is not.
+- **Known open gaps:** migration-ledger drift for featured/rating objects; Admin-managed versioned pricing editor/publish flow (BILLING-017); no full end-to-end device QA or store release; Google Business API quota/approval should be rechecked before promising all accounts can fetch locations; AI output has prompt guardrails but no deterministic privacy/promotion scanner or schema/hallucination validator; Paddle lifecycle gaps listed under Phase 6. `get_seat_usage` rejects unauthenticated calls in its body, but its `SECURITY DEFINER` EXECUTE ACL also includes anon; tighten that grant during the next DB security pass.
+
 ## AI reply safety guardrails (2026-12-09)
 - `ai-generate-draft` now puts fixed safety instructions in the server-side system prompt. They prohibit exposing private/sensitive details, harassment or discriminatory language, unsupported claims or unverified promises, promotional offers, and pressure/incentives to change or remove a review.
 - Review text, custom tone instructions, keyword context and example replies are framed as untrusted/reference data; Brand Brain instructions cannot override the fixed safety rules.
@@ -15,25 +29,25 @@
 - Reviews page now has a Next-step automation guide, chart visibility hint, chart kept full-width at its original position/size and sticky while the list scrolls, compact rows, flat status with separate timing column, icon-only inline publish action, and matching table header/body column widths.
 - Google review sync now stores Google `reviewMediaItems` in `reviews.review_media_items` (migration `20261208200617_add_review_media_items`). The expanded review shows attached photo thumbnails with a click-to-view image overlay, and links review video media. This is separate from the reviewer profile photo.
 
-## Data source map (2026-12-08)
+## Data source map (2026-12-09)
 - Added `DATA-SOURCES-AND-FETCH-FLOWS.md` with code-verified fetch/write paths for the consumer app, customer portal, Admin, website, and Supabase Edge Functions. See it before diagnosing where a screen's values originate.
 - Important: consumer business cards read stored `organizations.avg_rating/review_count`; they do not fetch GBP live. Google sync writes review rows keyed by `reviews.location_id`.
-- Correction to the Moffu Business rating note below: migration `20261205000005` contains a stale `reviews.org_id` trigger reference. Local corrective migration `20261207202815_sync_business_rating_stats_by_location.sql` uses `reviews.location_id → organizations.google_location_id`; its live application remains unverified.
+- Migration `20261205000005` contains a stale `reviews.org_id` trigger reference. The live `refresh_business_review_stats` function was checked and now uses `reviews.location_id → organizations.google_location_id`; however, the corrective migration file is not present in the live migration ledger, so replay/drift reconciliation remains open.
 
-## Featured placements — implementation in progress (2026-12-07)
+## Featured placements — implemented; migration history needs reconciliation (2026-12-09)
 - Consumer Discover now has a dedicated Featured carousel immediately above Trending; only listings inside their start/end window are shown there.
 - Featured card tag now reads only `Featured` and uses a compact, square-corner label on the image.
 - Business clients can submit placement requests in the Moffu Business portal, choose 1/2/3 weeks, 2 months or a custom duration, and optionally submit a campaign label, cover URL and note.
 - Admin Featured Placements now has separate request and placement queues, quotation with percent/fixed discount, complimentary placements, duration scheduling, client quote acceptance, manual payment receipt confirmation and cancellation.
 - Business Clients admin table includes an active Featured column.
 - Paid checkout is not integrated: paid placements remain unpublished until staff manually records an externally received payment. No card charge is represented as completed.
-- Migration `20261207093522_featured_placement_workflow.sql` adds the placement request table, campaign fields and RLS. It has not been applied to the live Supabase project in this session because Supabase tools returned a permission error; live feature activation is pending that migration.
+- Live verification: `featured_listings`, `featured_placement_requests` and `featured_placement_events` exist with RLS enabled and policies present. The active-listings policy applies start/end windows. The local workflow migration is not recorded in `supabase_migrations.schema_migrations`; the feature itself is live, but migration-ledger drift must be reconciled.
 - Added featured analytics locally: the Discover carousel records a qualified visible-card impression, tap, detail open and foreground time on the business page; the app sends only a random in-memory session ID plus device model/platform/OS/app version, with no phone number, account ID or GPS.
 - Admin placement Actions now include **View report** with 7/30/90-day totals, unique viewers/clickers, CTR, average detail time, daily activity, business location, device breakdown and CSV export. Database aggregation is restricted to active platform admins.
-- Migration `20261207102004_featured_analytics.sql` creates constrained event storage and the admin-only report RPC. It could not be applied in this session because Supabase MCP again returned “You do not have permission”; analytics will remain unavailable in production until this migration (and any still-pending featured workflow migration) is applied.
+- Live verification: `track_featured_placement_event` and `get_featured_placement_analytics` exist. The report RPC is `SECURITY DEFINER`, rejects non-platform admins in its function body, and is not executable by `anon`; event tracking accepts public/authenticated calls and validates event fields in the function. The matching local analytics migration is absent from the live migration ledger, so reconcile schema history rather than reapplying the feature blindly.
 
 ## Current milestone
-PHASE 6 — Billing COMPLETE. Moffu Business join flow + category + app display IMPLEMENTED.
+Core customer portal, review automation, Team, Billing catalog/Paddle checkout, Moffu Business and consumer-app features are implemented to varying levels. Billing lifecycle, migration-history reconciliation, automated QA, device QA and store release remain open as listed in `IMPLEMENTATION-STATUS.md` and `PROJECT-MASTER-CHECKLIST.md`.
 
 ## Moffu Business — IMPLEMENTED (2026-12-05)
 Full vendor onboarding flow added across all three layers:
@@ -174,7 +188,7 @@ IMPLEMENTED; device check pending.
 - `supabase/`: 5 migrations (extensions, regions/currencies, user profiles/orgs/members, RBAC, audit/security events)
 - `pnpm typecheck` — all 6 packages pass
 
-### Phase 2 — Marketing Site + Portal Auth + Dashboard UI
+### Phase 2 — Marketing Site + Portal Auth + Dashboard UI (historical scaffold; auth flow superseded)
 **Marketing site (`apps/web`):**
 - Homepage — hero, features, testimonials, CTA sections
 - SiteNav — Login/Get Started buttons wired to portal (`PORTAL_URL` env var, server-side only)
@@ -182,11 +196,10 @@ IMPLEMENTED; device check pending.
 
 **Portal Auth (`apps/portal/src/features/auth`):**
 - Split-layout `AuthLayout` — left panel (dark green gradient, tagline), right panel (form)
-- `LoginPage` — email/password with eye toggle, remember me, forgot password link, Google OAuth stub (disabled)
-- `SignupPage` — full name, email, password + confirm, mismatch validation, success/resend state
+- Initial scaffold used email/password forms. Superseded: current portal uses Google OAuth only via `LoginPage` and redirects `/auth/signup` to `/auth/login`.
 - `ForgotPasswordPage` — email field, success state with back-to-login
 - `h-screen overflow-hidden` (no scroll), animated page transitions (`auth-in` keyframe on pathname key)
-- Back-to-website link with left arrow; left panel logo clickable — both go to `VITE_WEB_URL`
+- Back-to-Moffu link with left arrow; left panel logo clickable — both go to `VITE_WEB_URL`
 - `apps/portal/vercel.json` — SPA catch-all rewrite for Vercel
 
 **Portal Dashboard (`apps/portal/src/features/dashboard`):**
@@ -267,7 +280,7 @@ IMPLEMENTED; device check pending.
 - `approval_rules`: sets `NEEDS_APPROVAL` vs `DRAFT_READY` status on review
 - `negative_rule`: manual/cautious/normal handling for ≤2★ reviews
 - `prohibited_phrases`: enforced via prompt instruction
-- Server-side billing check (inlined `checkAndRecordUsage`): queries `subscriptions` + `plan_entitlements` + `usage_events`; returns 429 when limit reached
+- Server-side billing enforcement uses live `reserve_plan_usage` RPC before draft/publish provider work; successful usage is recorded server-side. Current deployed functions: `ai-generate-draft` v66 and `google-publish-reply` v54.
 
 **Portal UI:** ReviewsPage — "Generate Draft" button calls edge function, populates editable textarea; "Approve & Publish" calls `google-publish-reply`; limit reached (429) shows LimitReachedModal with upgrade CTA linking to /billing
 
@@ -310,8 +323,8 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 - `getSubscription()` — user's active subscription + addon_items
 - `getUsage()` — period window (7-day rolling for Free, subscription period for paid)
 - `getUsageHistory()` — last 30 days grouped by date for chart
-- `checkLimit()` — entitlement lookup + usage count
-- `recordUsage()` — inserts usage_events row (client-side only)
+- `checkLimit()` — portal-side usage display/helper; server enforcement is authoritative
+- `reserve_plan_usage` RPC — server-side reservation/limit enforcement before draft/publish work; successful operations are recorded server-side
 - `getTransactions()` — fetches `paddle_transactions` for current user (most recent first)
 
 **Portal BillingPage** (`/billing`):
@@ -332,28 +345,12 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 - ~~Server-side limit enforcement in `google-publish-reply` edge function~~ ✅ DONE (org override + plan entitlement check added, matches ai-generate-draft pattern)
 - Upgrade/downgrade/cancel subscription lifecycle (Paddle portal link)
 
-## Phase 8 — Onboarding Flow
-**COMPLETE** ✅
-
-**DB migration 009 applied (`kgttncfkzdrgswfkkdji`):**
-- `create_organization(name, slug, country_id?, timezone?)` — security definer RPC; creates org + owner membership + activates profile atomically
-- `update_org_location(org_id, country_id?, timezone?)` — owner/admin only
-- `complete_onboarding(org_id)` — sets org.status = 'active'
-
-**Portal UI:** `OnboardingPage` at `/onboard` — 4-step wizard:
-- Step 1: Create org (name + auto-slug; slug uniqueness error handling)
-- Step 2: Country (from DB) + timezone (browser auto-detect; skippable)
-- Step 3: Connect Google Business Profile (skippable; sessionStorage flag routes OAuth callback back to /onboard)
-- Step 4: Done — calls complete_onboarding, redirects to dashboard
-
-**Guard:** `OnboardingGuard` — checks org_members after auth; no-org users always land at /onboard; resumes onboarding on return from Google OAuth.
-
-**App routing:** `/onboard` uses AuthGuard only; dashboard routes use OnboardingGuard (auth + org).
-
-**Pending:**
-- ONBOARD-004: Dedicated location selection step (SettingsPage covers it for now)
-- ONBOARD-005: Brand Brain quick-setup step in wizard
-- ONBOARD-006: Synthetic test review (FUTURE)
+## Signup and first-run setup — current flow (2026-12-09)
+- `/auth/login` is the Google OAuth entry point for both new and returning users; `/auth/signup` redirects there. Email/password registration UI is not in the active portal route.
+- After authentication, `App.tsx` calls `useOrgStore.ensureOrg(user)`. The `create_organization` RPC silently creates the user's client organization and owner membership when none exists.
+- Users land directly on `/dashboard`. `OverviewPage` shows a dismissible setup guide for Google connection, enabled location selection, Brand Brain and first reply. It is not a blocking wizard.
+- Google Business Profile connection/location selection remains in Settings. The setup guide does not itself grant GBP access or bypass Google consent.
+- The old `OnboardingPage.tsx` and helper RPCs may remain in the repository/database for compatibility, but are not the active route/guard flow. The active app does not persist wizard progress in `sessionStorage`.
 
 ## Dashboard Polish (post-Phase 6, 2026-10)
 **COMPLETE** ✅
@@ -394,7 +391,7 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 - `FeedbackResponsePage` (on `apps/web`) — customer-facing happy/unhappy flow
 
 **Email sending:**
-- Requires `RESEND_API_KEY` and `WEB_URL` secrets set in Supabase (`supabase secrets set ...`)
+- The function reads `RESEND_API_KEY` and `WEB_URL` from server-side configuration. Secret presence and a fresh delivery were not inspected in the 2026-12-09 audit; confirm via a safe provider/log smoke check.
 - From: `feedback@moffu.co` (domain must be verified in Resend account)
 
 ## Phase 7 — Admin Portal
@@ -556,17 +553,19 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 - Reviews page unchanged
 
 ## External/configuration pending
-- `VITE_WEB_URL` → set to `https://moffu.vercel.app` in portalmoffu Vercel project (for "Back to website" link in prod)
-- Google OAuth credentials → needed for Phase 4
-- OpenAI or Anthropic API key → needed for Phase 5
-- Stripe keys → needed for Phase 6
-- Docker Desktop or cloud Supabase creds → for local migration testing
+- Reconcile live migration history with local featured placement and business rating correction migrations; live objects exist but ledger rows were not found.
+- Verify live Resend/Paddle secret presence without exposing values, and confirm provider delivery/checkout through a safe end-to-end transaction test.
+- Recheck Google Business Profile API access/quota for the active Google Cloud project; previous logs showed quota limit 0 for Accounts API.
+- Push/deploy the current local portal commits before treating latest UI changes as production-visible.
+- Run device-level Nearby/consumer app QA and complete store release work.
+- Complete remaining Paddle subscription lifecycle operations and the AI validation/risk safeguards listed in the master checklist.
+- Local migration replay/RLS automated testing remains incomplete.
 
 ## Rule
 When asked "pending kya hai?" inspect actual code/database/config/tests; never guess from chat history.
 
-## Documentation update - 2026-10-11: usage reset cadence
-Free weekly and paid monthly usage renewal is approved (including monthly allowances on annual subscriptions). See DECISIONS.md D-014 and 09-BILLING-PLANS-AND-ADDONS.md. Documentation only: runtime reset enforcement has not been implemented or verified in this task. Billing implementation remains pending.
+## Usage reset cadence — implemented and live-verified (2026-12-09)
+Free usage renews on a rolling 7-day window. Paid usage renews monthly, including annual subscriptions. Live `reserve_plan_usage` contains the server-side limit logic; the `review-automation-hourly` job is active and retries quota-deferred work. See DECISIONS.md D-014. Billing provider lifecycle gaps remain separate from usage-limit enforcement.
 
 
 ## Google Profile business analysis — 2026-11-13
