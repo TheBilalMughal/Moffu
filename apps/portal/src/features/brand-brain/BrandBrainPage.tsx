@@ -87,8 +87,8 @@ const WIZARD_STEPS = [
   { id: 4, label: 'Rules',     icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2' },
   { id: 5, label: 'Guardrails',icon: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z' },
   { id: 6, label: 'Locations', icon: 'M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z' },
-  { id: 7, label: 'Preview',   icon: 'M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z' },
-  { id: 8, label: 'Marketing', icon: 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z' },
+  { id: 7, label: 'Marketing', icon: 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z' },
+  { id: 8, label: 'Preview',   icon: 'M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z' },
 ];
 
 // ── Default state ─────────────────────────────────────────────────────────────
@@ -297,7 +297,7 @@ function StepIndicator({ current, steps, completed, stepMask, onJump }: {
       {steps.map((step, idx) => {
         const isActive = step.id === current;
         const isDone = completed.has(step.id) && !isActive;
-        const isLocked = step.id !== 7 && !(stepMask & (1 << (step.id - 1)));
+        const isLocked = step.id !== 8 && !(stepMask & (1 << (step.id - 1)));
         const isReachable = !isLocked && (isDone || isActive || completed.has(step.id - 1) || step.id === 1);
         return (
           <div key={step.id} className="flex items-center flex-shrink-0">
@@ -1577,8 +1577,8 @@ export function BrandBrainPage() {
       }
     }
 
-    // Save marketing settings if on step 8
-    if (step === 8) {
+    // Save marketing settings if on step 7
+    if (step === 7) {
       const { error: mktErr } = await marketingService.saveSettings(mktSettings);
       if (mktErr) { setToast({ message: mktErr, type: 'error' }); setSaving(false); return; }
     }
@@ -1592,7 +1592,7 @@ export function BrandBrainPage() {
     setSaving(true);
     const { error } = await marketingService.saveSettings(mktSettings);
     if (error) { setToast({ message: error, type: 'error' }); }
-    else { setToast({ message: 'Marketing settings saved.', type: 'success' }); setCompleted(prev => new Set([...prev, 8])); }
+    else { setToast({ message: 'Marketing settings saved.', type: 'success' }); setCompleted(prev => new Set([...prev, 7])); }
     setSaving(false);
   }
 
@@ -1717,8 +1717,8 @@ export function BrandBrainPage() {
             {step === 4 && <Step4 data={data} onChange={patch}/>}
             {step === 5 && <Step5 data={data} onChange={patch}/>}
             {step === 6 && locations.length > 0 && <Step6 locations={locations} locCache={locCache} globalData={data} onDataChange={patchLocData} onFlagToggle={toggleLocFlag}/>}
-            {step === 7 && <Step7 data={data} onGeneratePreview={async (tr) => { const r = await brandBrainService.previewVoice(data, tr); if (r.error) setToast({ message: r.error, type: 'error' }); return; }} onSave={handleSave} saving={saving}/>}
-            {step === 8 && <Step8 settings={mktSettings} onChange={p => setMktSettings(prev => ({ ...prev, ...p }))} saving={saving} onSave={handleSaveMkt}/>}
+            {step === 7 && <Step8 settings={mktSettings} onChange={p => setMktSettings(prev => ({ ...prev, ...p }))} saving={saving} onSave={handleSaveMkt}/>}
+            {step === 8 && <Step7 data={data} onGeneratePreview={async (tr) => { const r = await brandBrainService.previewVoice(data, tr); if (r.error) setToast({ message: r.error, type: 'error' }); return; }} onSave={handleSave} saving={saving}/>}
           </>
         )}
       </div>

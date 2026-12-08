@@ -103,12 +103,13 @@ Reply (output the reply text only, nothing else):`;
     let draft = '';
     for (const { model, body: geminiBody } of modelConfigs) {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(geminiBody) }
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY }, body: JSON.stringify(geminiBody) }
       );
-      if (!res.ok) { console.error(`Gemini ${model} error:`, res.status); continue; }
+      if (!res.ok) { console.error(`Gemini ${model} HTTP error:`, res.status, await res.text()); continue; }
       const data = await res.json();
       draft = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? '';
+      if (!draft) console.error(`Gemini ${model} empty draft:`, JSON.stringify(data).slice(0, 300));
       if (draft) break;
     }
 
