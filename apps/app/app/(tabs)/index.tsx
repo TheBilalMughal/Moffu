@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, FlatList, TextInput, TouchableOpacity, type ViewToken,
+  View, Text, ScrollView, FlatList, TouchableOpacity, type ViewToken,
   ActivityIndicator, Platform, StyleSheet, Image, Dimensions, Animated,
   RefreshControl,
 } from 'react-native';
@@ -14,6 +14,7 @@ import { trackFeaturedEvent } from '@/lib/featuredAnalytics';
 import { getNativeBannerAd, getNativeBannerAdSize } from '@/lib/ads-safe';
 import { AD_UNIT_IDS } from '@/lib/ads';
 import { Business, BusinessCard, FeaturedBusinessCard, StripCard } from '@/components/BusinessCard';
+import { BusinessSearchBar } from '@/components/BusinessSearchBar';
 
 const SCREEN_W = Dimensions.get('window').width;
 
@@ -555,27 +556,7 @@ export default function DiscoverPage() {
         </View>
 
         {/* Search bar */}
-        <View style={styles.searchWrap}>
-          <View style={[
-            styles.searchBar,
-            { backgroundColor: isDark ? '#1E1A2E' : '#FFFFFF' },
-            !isDark && styles.searchShadow,
-          ]}>
-            <Feather name="search" size={17} color={isDark ? '#9CA3AF' : '#6B7280'} />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Restaurants, cafes, hotels..."
-              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
-              style={[styles.searchInput, { color: isDark ? '#fff' : '#111827' }]}
-            />
-            {search.length > 0 && (
-              <TouchableOpacity onPress={() => setSearch('')}>
-                <Feather name="x" size={16} color={isDark ? '#9CA3AF' : '#6B7280'} />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <BusinessSearchBar value={search} onChangeText={setSearch} />
 
         {/* Banner slides up under the search bar as the page scrolls */}
         <Animated.View style={[styles.bannerClip, {
@@ -603,20 +584,6 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
   headerGreeting: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
   headerTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-
-  searchWrap: { paddingHorizontal: 20, marginBottom: 12 },
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 14,
-    borderRadius: 24, overflow: 'hidden',
-  },
-  searchShadow: {
-    ...Platform.select({
-      ios: { shadowColor: '#6C55E8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 10 },
-      android: { elevation: 4 },
-    }),
-  },
-  searchInput: { flex: 1, fontSize: 15 },
 
   // Category scroll
   catScroll: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 4, gap: 10 },

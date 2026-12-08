@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Animated, FlatList, Image, Keyboard, Linking, Modal,
-  PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
+  PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text,
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { useColorScheme } from 'nativewind';
 import * as Location from 'expo-location';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
+import { BusinessSearchBar } from '@/components/BusinessSearchBar';
 
 type Coordinates = { latitude: number; longitude: number };
 type Business = {
@@ -487,22 +488,13 @@ export default function NearbyPage() {
       </MapView>
 
       <View pointerEvents="box-none" style={[styles.topControls, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.searchWrap}>
-          <View style={[styles.searchBar, { backgroundColor: isDark ? '#1E1A2E' : '#FFFFFF' }, !isDark && styles.searchShadow]}>
-            <Feather name="search" size={17} color={isDark ? '#9CA3AF' : '#6B7280'} />
-            <TextInput
-              value={query}
-              onChangeText={value => { setQuery(value); setSuggestionsOpen(true); }}
-              onFocus={() => setSuggestionsOpen(true)}
-              placeholder="Restaurants, cafes, hotels..."
-              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
-              returnKeyType="search"
-              style={[styles.searchInput, { color: isDark ? '#FFFFFF' : '#111827' }]}
-              accessibilityLabel="Search businesses"
-            />
-            {query.length > 0 && <TouchableOpacity accessibilityLabel="Clear search" onPress={() => { setQuery(''); setSuggestionsOpen(false); Keyboard.dismiss(); }}><Feather name="x" size={16} color={isDark ? '#9CA3AF' : '#6B7280'} /></TouchableOpacity>}
-          </View>
-        </View>
+        <BusinessSearchBar
+          value={query}
+          onChangeText={value => { setQuery(value); setSuggestionsOpen(true); }}
+          onFocus={() => setSuggestionsOpen(true)}
+          onClear={() => { setQuery(''); setSuggestionsOpen(false); Keyboard.dismiss(); }}
+          containerStyle={{ marginBottom: 0 }}
+        />
         {suggestionsOpen && query.trim().length >= 2 && <View style={[styles.suggestionsPanel, { backgroundColor: surface, borderColor: outline }]}>
           {suggestionsLoading && <View style={styles.suggestionStatus}><ActivityIndicator size="small" color={PURPLE} /></View>}
           {!suggestionsLoading && suggestionRows.length === 0 && <Text style={[styles.suggestionEmpty, { color: secondary }]}>No matching businesses</Text>}
@@ -622,10 +614,6 @@ function SortButton({ title, active, onPress, isDark }: { title: string; active:
 
 const styles = StyleSheet.create({
   topControls: { position: 'absolute', left: 0, right: 0, gap: 10, zIndex: 20, elevation: 20 },
-  searchWrap: { paddingHorizontal: 20 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, minHeight: 52, borderRadius: 24, overflow: 'hidden' },
-  searchShadow: { ...Platform.select({ ios: { shadowColor: '#6C55E8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 10 }, android: { elevation: 4 } }) },
-  searchInput: { flex: 1, minHeight: 32, fontSize: 15 },
   suggestionsPanel: { position: 'absolute', top: 62, left: 20, right: 20, zIndex: 30, elevation: 12, maxHeight: 360, borderWidth: 1, borderRadius: 16, overflow: 'hidden', shadowColor: '#111827', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 12 },
   suggestionStatus: { height: 54, justifyContent: 'center', alignItems: 'center' },
   suggestionEmpty: { paddingHorizontal: 16, paddingVertical: 18, fontSize: 13 },
