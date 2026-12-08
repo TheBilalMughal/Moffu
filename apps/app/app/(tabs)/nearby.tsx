@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Image, Keyboard, Linking, Modal,
+  ActivityIndicator, Alert, Animated, FlatList, Image, Keyboard, Linking, Modal,
   PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
@@ -67,6 +67,7 @@ export default function NearbyPage() {
   const radiusTrackRef = useRef<View>(null);
   const radiusTrackTop = useRef(0);
   const { height: screenHeight } = useWindowDimensions();
+  const listTranslateY = useRef(new Animated.Value(screenHeight)).current;
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [loading, setLoading] = useState(true);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
@@ -81,6 +82,9 @@ export default function NearbyPage() {
   const [searchedBounds, setSearchedBounds] = useState<BoundingBox | null>(null);
   const [areaBusinesses, setAreaBusinesses] = useState<Business[] | null>(null);
   const [areaSearching, setAreaSearching] = useState(false);
+  const [mapListBusinesses, setMapListBusinesses] = useState<Business[]>([]);
+  const [mapListCenter, setMapListCenter] = useState<Coordinates | null>(null);
+  const [listLoading, setListLoading] = useState(false);
   const [refreshingMarkers, setRefreshingMarkers] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('best');
   const [listOpen, setListOpen] = useState(false);
@@ -114,6 +118,14 @@ export default function NearbyPage() {
     const timer = setTimeout(() => setRefreshingMarkers(false), 700);
     return () => clearTimeout(timer);
   }, [refreshingMarkers]);
+
+  useEffect(() => {
+    if (listOpen) {
+      Animated.spring(listTranslateY, { toValue: 0, useNativeDriver: true, damping: 26, stiffness: 220, mass: 0.8 }).start();
+    } else {
+      listTranslateY.setValue(screenHeight);
+    }
+  }, [listOpen, listTranslateY, screenHeight]);
 
   const locate = useCallback(async (showDenied: boolean) => {
     setLocationLoading(true);
@@ -184,6 +196,29 @@ export default function NearbyPage() {
     });
     return rows;
   }, [businessesWithDistance, category, filterCenter, query, radiusKm, searchedBounds, sortMode]);
+
+  const listRows = useMemo(() => {
+    const center = mapListCenter ?? { latitude: region.latitude, longitude: region.longitude };
+    let rows = mapListBusinesses
+      .map(biz => ({
+        biz,
+        km: Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)
+          ? distanceKm(center, { latitude: biz.latitude!, longitude: biz.longitude! }) : null,
+      }))
+      .filter(({ biz }) => {
+        if (category && biz.category !== category) return false;
+        const search = query.trim().toLocaleLowerCase();
+        return !search || [biz.name, biz.gbp_name, biz.category, biz.gbp_address].some(value => value?.toLocaleLowerCase().includes(search));
+      });
+    rows = [...rows].sort((a, b) => {
+      if (sortMode === 'nearest') return (a.km ?? Infinity) - (b.km ?? Infinity);
+      if (sortMode === 'rated') return (b.biz.avg_rating ?? 0) - (a.biz.avg_rating ?? 0) || (b.biz.review_count ?? 0) - (a.biz.review_count ?? 0);
+      return (b.biz.avg_rating ?? 0) - (a.biz.avg_rating ?? 0)
+        || (b.biz.review_count ?? 0) - (a.biz.review_count ?? 0)
+        || (a.km ?? Infinity) - (b.km ?? Infinity);
+    });
+    return rows;
+  }, [category, mapListBusinesses, mapListCenter, query, region.latitude, region.longitude, sortMode]);
 
   const markerRows = useMemo(() => {
     const located = filtered.filter(({ biz }) => Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude));
@@ -281,36 +316,64 @@ export default function NearbyPage() {
     if (await Linking.canOpenURL(url)) await Linking.openURL(url);
   }
 
-  function openList() { Keyboard.dismiss(); setListOpen(true); }
+  async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
+    const west = bounds.southWest.longitude;
+    const east = bounds.northEast.longitude;
+    const rows: Business[] = [];
+    const pageSize = 500;
+    let offset = 0;
+    while (true) {
+      let request = supabase.from('organizations').select(BUSINESS_SELECT)
+        .eq('is_moffu_business', true).eq('status', 'active')
+        .gte('latitude', bounds.southWest.latitude).lte('latitude', bounds.northEast.latitude)
+        .order('name').range(offset, offset + pageSize - 1);
+      request = west <= east
+        ? request.gte('longitude', west).lte('longitude', east)
+        : request.or(`longitude.gte.${west},longitude.lte.${east}`);
+      const { data, error } = await request;
+      if (error) throw error;
+      const page = (data ?? []) as Business[];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      offset += pageSize;
+    }
+    return rows;
+  }
+
+  async function openList() {
+    Keyboard.dismiss();
+    setListOpen(true);
+    setListLoading(true);
+    try {
+      const bounds = await mapRef.current?.getMapBoundaries();
+      if (!bounds) return;
+      const rows = await loadMapBusinesses(bounds);
+      setMapListBusinesses(rows);
+      const crossesDateLine = bounds.southWest.longitude > bounds.northEast.longitude;
+      const longitude = crossesDateLine
+        ? ((bounds.southWest.longitude + bounds.northEast.longitude + 360) / 2 + 180) % 360 - 180
+        : (bounds.southWest.longitude + bounds.northEast.longitude) / 2;
+      setMapListCenter({
+        latitude: (bounds.southWest.latitude + bounds.northEast.latitude) / 2,
+        longitude,
+      });
+    } catch (error) {
+      console.warn('Could not load businesses in the current map view:', error);
+      Alert.alert('Could not load businesses', 'Please check your connection and try again.');
+    } finally {
+      setListLoading(false);
+    }
+  }
   function searchThisArea() {
     if (!mapRef.current || areaSearching) return;
     setAreaSearching(true);
     Keyboard.dismiss();
     void mapRef.current.getMapBoundaries().then(async bounds => {
-      const west = bounds.southWest.longitude;
-      const east = bounds.northEast.longitude;
       const center = {
         latitude: region.latitude,
         longitude: region.longitude,
       };
-      const pageSize = 500;
-      const rows: Business[] = [];
-      let offset = 0;
-      while (true) {
-        let request = supabase.from('organizations').select(BUSINESS_SELECT)
-          .eq('is_moffu_business', true).eq('status', 'active')
-          .gte('latitude', bounds.southWest.latitude).lte('latitude', bounds.northEast.latitude)
-          .order('name').range(offset, offset + pageSize - 1);
-        request = west <= east
-          ? request.gte('longitude', west).lte('longitude', east)
-          : request.or(`longitude.gte.${west},longitude.lte.${east}`);
-        const { data, error } = await request;
-        if (error) throw error;
-        const page = (data ?? []) as Business[];
-        rows.push(...page);
-        if (page.length < pageSize) break;
-        offset += pageSize;
-      }
+      const rows = await loadMapBusinesses(bounds);
       setAreaBusinesses(rows);
       setSearchedCenter(center);
       setSearchedBounds(bounds);
@@ -347,7 +410,7 @@ export default function NearbyPage() {
     setRefreshingMarkers(true);
   }
 
-  function renderBusinessRow({ item }: { item: typeof filtered[number] }) {
+  function renderBusinessRow({ item }: { item: typeof listRows[number] }) {
     const biz = item.biz;
     const title = displayName(biz);
     return (
@@ -490,14 +553,13 @@ export default function NearbyPage() {
         <Feather name="list" size={18} color="#FFFFFF" /><Text style={styles.resultsButtonText}>View businesses</Text><View style={styles.resultCount}><Text style={styles.resultCountText}>{filtered.length}</Text></View>
       </TouchableOpacity>
 
-      <Modal visible={listOpen} transparent animationType="slide" presentationStyle="overFullScreen" onRequestClose={closeList}>
-        <View style={styles.modalRoot}>
-          <Pressable style={styles.backdrop} onPress={closeList} />
-          <View style={[styles.listSheet, { height: Math.min(screenHeight * 0.73, 680), backgroundColor: surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
+      {listOpen && <View pointerEvents="box-none" style={styles.listOverlay}>
+          <Pressable style={[styles.listBackdrop, { bottom: insets.bottom + 84 }]} onPress={closeList} />
+          <Animated.View style={[styles.listSheet, { height: Math.min(screenHeight * 0.73, 680), backgroundColor: surface, paddingBottom: Math.max(insets.bottom + 76, 88), transform: [{ translateY: listTranslateY }] }]}>
             <View style={styles.sheetHandleArea} {...listSheetPan.panHandlers}><View style={[styles.sheetHandle, { backgroundColor: isDark ? '#55555C' : '#D7D7DE' }]} /></View>
             <View style={styles.sheetHeader}>
-              <View><Text style={[styles.sheetTitle, { color: textColor }]}>{sortMode === 'best' ? 'Best here' : sortMode === 'nearest' ? 'Nearest' : 'Top rated'}</Text><Text style={[styles.sheetSubtitle, { color: secondary }]}>{searchedBounds ? 'Businesses in this visible map area' : filterCenter ? `Within ${radiusKm} km${searchedCenter ? ' of map center' : ' of you'}` : 'Businesses around the map'}</Text></View>
-              <Text style={[styles.totalCount, { color: secondary }]}>{filtered.length} {filtered.length === 1 ? 'business' : 'businesses'}</Text>
+              <View><Text style={[styles.sheetTitle, { color: textColor }]}>{sortMode === 'best' ? 'Best here' : sortMode === 'nearest' ? 'Nearest' : 'Top rated'}</Text><Text style={[styles.sheetSubtitle, { color: secondary }]}>Businesses visible on this map</Text></View>
+              <Text style={[styles.totalCount, { color: secondary }]}>{listRows.length} {listRows.length === 1 ? 'business' : 'businesses'}</Text>
               <TouchableOpacity onPress={closeList} accessibilityLabel="Close business list" style={styles.sheetClose}><Feather name="x" size={18} color={secondary} /></TouchableOpacity>
             </View>
             <View style={[styles.sortRow, { borderBottomColor: outline }]}>
@@ -505,15 +567,13 @@ export default function NearbyPage() {
               <SortButton title="Nearest" active={sortMode === 'nearest'} onPress={() => setSortMode('nearest')} isDark={isDark} />
               <SortButton title="Top rated" active={sortMode === 'rated'} onPress={() => setSortMode('rated')} isDark={isDark} />
             </View>
-            {!filterCenter && <View style={styles.locationHint}><Feather name="info" size={14} color={PURPLE} /><Text style={[styles.locationHintText, { color: secondary }]}>Search this map area to calculate distances and apply the radius.</Text><TouchableOpacity onPress={() => void locate(true)}><Text style={styles.enableText}>My location</Text></TouchableOpacity></View>}
             <FlatList
-              data={filtered} keyExtractor={row => row.biz.id} renderItem={renderBusinessRow}
-              keyboardShouldPersistTaps="handled" contentContainerStyle={filtered.length ? styles.listContent : styles.emptyList}
-              ListEmptyComponent={<View style={styles.emptyState}><Feather name="map" size={26} color={secondary} /><Text style={[styles.emptyTitle, { color: textColor }]}>No businesses found</Text><Text style={[styles.emptyBody, { color: secondary }]}>Try another category, search term or a wider radius.</Text></View>}
+              data={listRows} keyExtractor={row => row.biz.id} renderItem={renderBusinessRow}
+              keyboardShouldPersistTaps="handled" contentContainerStyle={listRows.length ? styles.listContent : styles.emptyList}
+              ListEmptyComponent={<View style={styles.emptyState}>{listLoading ? <ActivityIndicator color={PURPLE} /> : <><Feather name="map" size={26} color={secondary} /><Text style={[styles.emptyTitle, { color: textColor }]}>No businesses in this map view</Text><Text style={[styles.emptyBody, { color: secondary }]}>Move the map to another area or change the filters.</Text></>}</View>}
             />
-          </View>
-        </View>
-      </Modal>
+          </Animated.View>
+      </View>}
 
       <Modal visible={detailOpen && !!selected} transparent animationType="slide" presentationStyle="overFullScreen" onRequestClose={closeDetails}>
         <View style={styles.modalRoot}>
@@ -614,7 +674,9 @@ const styles = StyleSheet.create({
   resultCountText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,17,20,0.26)' },
-  listSheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, overflow: 'hidden' },
+  listOverlay: { ...StyleSheet.absoluteFill, zIndex: 30 },
+  listBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,17,20,0.26)' },
+  listSheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, overflow: 'hidden', zIndex: 1 },
   sheetHandleArea: { height: 26, alignItems: 'center', justifyContent: 'center' },
   sheetHandle: { width: 36, height: 4, borderRadius: 2 },
   sheetHeader: { paddingTop: 7, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
