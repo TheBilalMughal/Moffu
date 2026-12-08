@@ -387,11 +387,25 @@ export default function NearbyPage() {
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, gesture) => selectedCardTranslateX.setValue(gesture.dx),
     onPanResponderRelease: (_, gesture) => {
-      if (selectedIndex < 0 || Math.abs(gesture.dx) < 40) return;
+      const springBack = () => Animated.spring(selectedCardTranslateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        damping: 22,
+        stiffness: 240,
+        mass: 0.75,
+      }).start();
+      if (selectedIndex < 0 || Math.abs(gesture.dx) < 40) {
+        springBack();
+        return;
+      }
       const nextIndex = selectedIndex + (gesture.dx < 0 ? 1 : -1);
       const next = filtered[nextIndex];
-      if (!next) return;
+      if (!next) {
+        springBack();
+        return;
+      }
       const direction = gesture.dx < 0 ? -1 : 1;
       Animated.timing(selectedCardTranslateX, {
         toValue: direction * screenWidth,
