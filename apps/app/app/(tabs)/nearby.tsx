@@ -211,6 +211,9 @@ export default function NearbyPage() {
   const radiusPan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => !!filterCenter,
     onMoveShouldSetPanResponder: (_, gesture) => !!filterCenter && Math.abs(gesture.dy) > 2,
+    onStartShouldSetPanResponderCapture: () => !!filterCenter,
+    onMoveShouldSetPanResponderCapture: (_, gesture) => !!filterCenter && Math.abs(gesture.dy) > 2,
+    onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: event => changeRadiusAtY(event.nativeEvent.pageY),
     onPanResponderMove: event => changeRadiusAtY(event.nativeEvent.pageY),
   }), [changeRadiusAtY, filterCenter]);
@@ -355,11 +358,17 @@ export default function NearbyPage() {
             <View style={styles.clusterMarker}><Text style={styles.clusterText}>{group.rows.length}</Text></View>
           </Marker>
         ) : (
-          <Marker key={group.rows[0]!.biz.id} coordinate={group.coordinate} onPress={() => focusBusiness(group.rows[0]!.biz)}>
-            <View style={[styles.pin, selected?.id === group.rows[0]!.biz.id && styles.pinSelected]}>
-              <Feather name="map-pin" size={20} color={selected?.id === group.rows[0]!.biz.id ? '#FFFFFF' : PURPLE} />
-              <Text numberOfLines={1} style={[styles.pinName, { color: selected?.id === group.rows[0]!.biz.id ? '#FFFFFF' : INK }]}>{displayName(group.rows[0]!.biz)}</Text>
-              {group.rows[0]!.biz.avg_rating != null && <Text style={styles.pinRating}>★ {group.rows[0]!.biz.avg_rating.toFixed(1)}</Text>}
+          <Marker key={group.rows[0]!.biz.id} coordinate={{ latitude: group.rows[0]!.biz.latitude!, longitude: group.rows[0]!.biz.longitude! }} anchor={{ x: 0.5, y: 1 }} onPress={() => focusBusiness(group.rows[0]!.biz)}>
+            <View style={styles.markerStack}>
+              <View style={[styles.pinLabel, selected?.id === group.rows[0]!.biz.id && styles.pinLabelSelected]}>
+                <Text numberOfLines={1} style={[styles.pinName, { color: selected?.id === group.rows[0]!.biz.id ? '#FFFFFF' : INK }]}>{displayName(group.rows[0]!.biz)}</Text>
+                {group.rows[0]!.biz.avg_rating != null && <Text style={[styles.pinRating, selected?.id === group.rows[0]!.biz.id && styles.pinRatingSelected]}>★ {group.rows[0]!.biz.avg_rating.toFixed(1)}</Text>}
+              </View>
+              <View style={[styles.pinLabelStem, selected?.id === group.rows[0]!.biz.id && styles.pinLabelStemSelected]} />
+              <View style={styles.markerPin}>
+                <Feather name="map-pin" size={31} color={selected?.id === group.rows[0]!.biz.id ? PURPLE : '#5140C8'} />
+                <View style={styles.markerPinDot} />
+              </View>
             </View>
           </Marker>
         ))}
@@ -525,7 +534,7 @@ const styles = StyleSheet.create({
   radiusValue: { minWidth: 48, textAlign: 'center', fontSize: 12, fontWeight: '700', color: INK, backgroundColor: '#FFFFFF', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 4 },
   radiusTrackArea: { height: RADIUS_TRACK_H, width: 50, marginTop: 5, marginBottom: 3, alignItems: 'center' },
   radiusRail: { position: 'absolute', top: 13, bottom: 13, width: 3, borderRadius: 2, backgroundColor: '#E5E1FB' },
-  radiusFill: { position: 'absolute', bottom: 3, width: 4, borderRadius: 2, backgroundColor: PURPLE },
+  radiusFill: { position: 'absolute', bottom: 3, width: 3, borderRadius: 2, backgroundColor: PURPLE },
   radiusThumb: { position: 'absolute', width: 24, height: 24, left: 13, borderRadius: 12, backgroundColor: PURPLE, alignItems: 'center', justifyContent: 'center' },
   radiusThumbDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
   radiusScale: { fontSize: 10, backgroundColor: '#FFFFFF', borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
@@ -535,10 +544,16 @@ const styles = StyleSheet.create({
   coordinateNotice: { position: 'absolute', left: 16, right: 84, minHeight: 36, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, elevation: 2 },
   coordinateNoticeText: { flex: 1, fontSize: 10 },
   loading: { position: 'absolute', top: '48%', alignSelf: 'center', padding: 13, backgroundColor: '#FFFFFF', borderRadius: 14, elevation: 4 },
-  pin: { minHeight: 37, maxWidth: 190, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: '#FFFFFF', borderColor: '#DCDCE4', borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 5, elevation: 3 },
-  pinSelected: { backgroundColor: PURPLE, borderColor: PURPLE },
+  markerStack: { alignItems: 'center', maxWidth: 190 },
+  pinLabel: { minHeight: 29, maxWidth: 190, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: '#FFFFFF', borderColor: '#DCDCE4', borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pinLabelSelected: { backgroundColor: PURPLE, borderColor: PURPLE },
   pinName: { flexShrink: 1, fontSize: 10, fontWeight: '600' },
   pinRating: { fontSize: 9, fontWeight: '700', color: '#A96F00' },
+  pinRatingSelected: { color: '#FFFFFF' },
+  pinLabelStem: { width: 1, height: 5, backgroundColor: '#A4A4AD' },
+  pinLabelStemSelected: { backgroundColor: PURPLE },
+  markerPin: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  markerPinDot: { position: 'absolute', top: 9, width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
   clusterMarker: { width: 42, height: 42, borderRadius: 21, backgroundColor: PURPLE, borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', elevation: 4 },
   clusterText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   myLocation: { position: 'absolute', width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#111', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 6 },
