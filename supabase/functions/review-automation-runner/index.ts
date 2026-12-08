@@ -3,7 +3,7 @@ import { isReviewAutomationActive } from '../_shared/review-automation.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const MAX_DRAFTS_PER_CONNECTION_PER_RUN = 25;
+const MAX_REVIEWS_PER_CONNECTION_PER_RUN = 25;
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -37,9 +37,8 @@ Deno.serve(async (req) => {
 
   const { data: connections, error: connectionsError } = await supabase
     .from('google_connections')
-    .select('id, user_id, auto_draft_schedule, auto_draft_timezone, review_automation_setup_completed_at')
+    .select('id, user_id, auto_draft_enabled, auto_draft_schedule, auto_publish_enabled, auto_publish_schedule, auto_draft_timezone, review_automation_setup_completed_at')
     .eq('state', 'CONNECTED')
-    .eq('auto_draft_enabled', true)
     .not('review_automation_setup_completed_at', 'is', null);
   if (connectionsError) {
     console.error('Could not load Auto Draft connections:', connectionsError);
@@ -47,12 +46,16 @@ Deno.serve(async (req) => {
   }
 
   let drafted = 0;
+  let published = 0;
   let quotaDeferred = 0;
+  let publishQuotaDeferred = 0;
   let skipped = 0;
   const errors: string[] = [];
 
   for (const connection of connections ?? []) {
-    if (!isReviewAutomationActive(connection.auto_draft_schedule, connection.auto_draft_timezone)) {
+    const draftActive = connection.auto_draft_enabled && isReviewAutomationActive(connection.auto_draft_schedule, connection.auto_draft_timezone);
+    const publishActive = connection.auto_publish_enabled && isReviewAutomationActive(connection.auto_publish_schedule, connection.auto_draft_timezone);
+    if (!draftActive && !publishActive) {
       skipped++;
       continue;
     }
@@ -68,56 +71,74 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const { data: reviews, error: reviewsError } = await supabase
-      .from('reviews')
-      .select('id')
-      .eq('user_id', connection.user_id)
-      .eq('status', 'NEW')
-      .in('location_id', locations.map((location) => location.id))
-      .order('published_at', { ascending: true })
-      .limit(MAX_DRAFTS_PER_CONNECTION_PER_RUN);
-    if (reviewsError) {
-      errors.push(`connection ${connection.id}: pending reviews unavailable`);
-      continue;
+    if (draftActive) {
+      const { data: reviews, error: reviewsError } = await supabase
+        .from('reviews')
+        .select('id')
+        .eq('user_id', connection.user_id)
+        .eq('status', 'NEW')
+        .in('location_id', locations.map((location) => location.id))
+        .order('published_at', { ascending: true })
+        .limit(MAX_REVIEWS_PER_CONNECTION_PER_RUN);
+      if (reviewsError) errors.push(`connection ${connection.id}: pending reviews unavailable`);
+
+      for (const review of reviews ?? []) {
+        try {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/ai-generate-draft`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-sync-secret': secretRow.value },
+            body: JSON.stringify({ review_id: review.id }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 429) { quotaDeferred++; break; }
+          if (response.status === 409) continue;
+          if (!response.ok) {
+            await supabase.from('reviews').update({ status: 'NEEDS_ATTENTION' }).eq('id', review.id).eq('status', 'DRAFTING');
+            errors.push(`review ${review.id}: ${String(result.error ?? 'draft failed').slice(0, 160)}`);
+            continue;
+          }
+          drafted++;
+        } catch (error) {
+          await supabase.from('reviews').update({ status: 'NEW' }).eq('id', review.id).eq('status', 'DRAFTING');
+          errors.push(`review ${review.id}: ${error instanceof Error ? error.message : 'request failed'}`);
+        }
+      }
     }
 
-    for (const review of reviews ?? []) {
-      try {
-        const response = await fetch(`${SUPABASE_URL}/functions/v1/ai-generate-draft`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-sync-secret': secretRow.value,
-          },
-          body: JSON.stringify({ review_id: review.id }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (response.status === 429) {
-          // The usage RPC did not consume usage when denied. Leave NEW so the
-          // hourly worker can retry when the free weekly / paid monthly window resets.
-          quotaDeferred++;
-          break;
+    if (publishActive) {
+      const { data: readyReviews, error: readyError } = await supabase
+        .from('reviews')
+        .select('id')
+        .eq('user_id', connection.user_id)
+        .eq('status', 'DRAFT_READY')
+        .not('reply_draft', 'is', null)
+        .in('location_id', locations.map((location) => location.id))
+        .order('published_at', { ascending: true })
+        .limit(MAX_REVIEWS_PER_CONNECTION_PER_RUN);
+      if (readyError) errors.push(`connection ${connection.id}: ready replies unavailable`);
+
+      for (const review of readyReviews ?? []) {
+        try {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/google-publish-reply`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-sync-secret': secretRow.value },
+            body: JSON.stringify({ review_id: review.id, automation: true }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 429) { publishQuotaDeferred++; break; }
+          if (response.status === 409) continue;
+          if (!response.ok) {
+            errors.push(`review ${review.id}: ${String(result.error ?? 'publish failed').slice(0, 160)}`);
+            continue;
+          }
+          published++;
+        } catch (error) {
+          errors.push(`review ${review.id}: ${error instanceof Error ? error.message : 'publish request failed'}`);
         }
-        if (response.status === 409) continue;
-        if (!response.ok) {
-          await supabase.from('reviews')
-            .update({ status: 'NEEDS_ATTENTION' })
-            .eq('id', review.id)
-            .eq('status', 'DRAFTING');
-          errors.push(`review ${review.id}: ${String(result.error ?? 'draft failed').slice(0, 160)}`);
-          continue;
-        }
-        drafted++;
-      } catch (error) {
-        await supabase.from('reviews')
-          .update({ status: 'NEW' })
-          .eq('id', review.id)
-          .eq('status', 'DRAFTING');
-        errors.push(`review ${review.id}: ${error instanceof Error ? error.message : 'request failed'}`);
       }
     }
   }
 
-  console.log('review automation run completed', { drafted, quotaDeferred, skipped, errors: errors.length });
-  return json({ drafted, quota_deferred: quotaDeferred, skipped, errors });
+  console.log('review automation run completed', { drafted, published, quotaDeferred, publishQuotaDeferred, skipped, errors: errors.length });
+  return json({ drafted, published, draft_quota_deferred: quotaDeferred, publish_quota_deferred: publishQuotaDeferred, skipped, errors });
 });

@@ -1098,7 +1098,7 @@ function AutoScheduleModal({ mode, onConfirm, onCancel }: {
   const title = mode === 'draft' ? 'Enable Auto Draft' : 'Enable Auto Publish';
   const desc = mode === 'draft'
     ? 'After each sync, AI will automatically generate reply drafts for all new reviews.'
-    : 'After each sync, all Draft Ready reviews with a saved draft will be published directly to Google.';
+    : 'After each sync, Draft Ready replies will be posted to Google automatically without another review.';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={e => { if (e.target === e.currentTarget) onCancel(); }}>
@@ -1109,7 +1109,7 @@ function AutoScheduleModal({ mode, onConfirm, onCancel }: {
         {mode === 'publish' && (
           <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
             <p className="text-xs text-amber-800 font-medium">
-              Replies will be sent to Google without manual review. Use with caution.
+              Enabling this is your express approval to publish eligible drafts to Google automatically. Turn it off any time.
             </p>
           </div>
         )}
@@ -1158,7 +1158,7 @@ function FirstReviewAutomationModal({ onChoose }: { onChoose: (enableAutoDraft: 
       <div className="w-full max-w-lg bg-white rounded-xl shadow-xl p-6">
         <h2 id="first-review-automation-title" className="text-base font-semibold text-[#111827]">Set up your first review sync</h2>
         <p className="mt-2 text-sm leading-6 text-[#6B7280]">Choose whether Moffu should create AI drafts after syncing new reviews. Drafts use your plan allowance and stay editable before you publish.</p>
-        <p className="mt-3 text-xs leading-5 text-[#6B7280]">Replies will not be posted automatically. Google’s current API policy restricts automated client-side changes through a shared provider project, so publishing stays a manual action.</p>
+        <p className="mt-3 text-xs leading-5 text-[#6B7280]">Auto Publish stays off until you explicitly enable it. You can review its schedule and turn it on or off from the Reviews toolbar.</p>
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button type="button" onClick={() => onChoose(false)} className="px-4 py-2 text-sm font-medium text-[#4B5563] hover:bg-[#F3F4F6] rounded-lg">Sync without Auto Draft</button>
           <button type="button" onClick={() => onChoose(true)} className="px-4 py-2 text-sm font-semibold bg-[#111827] text-white hover:bg-[#6C55E8] rounded-lg">Enable Auto Draft &amp; Sync</button>
@@ -1242,6 +1242,8 @@ export function ReviewsPage() {
   const [connectedAt, setConnectedAt] = useState<string | null>(null);
   const [autoDraftEnabled, setAutoDraftEnabled] = useState(false);
   const [autoDraftSchedule, setAutoDraftSchedule] = useState<AutoSchedule>(DEFAULT_SCHEDULE);
+  const [autoPublishEnabled, setAutoPublishEnabled] = useState(false);
+  const [autoPublishSchedule, setAutoPublishSchedule] = useState<AutoSchedule>(DEFAULT_SCHEDULE);
   const [autoSyncEnabled, setAutoSyncEnabled] = useState(false);
   const [autoSyncInterval, setAutoSyncInterval] = useState<import('@/features/google/google.service').AutoSyncInterval>('4h');
   const [autoModal, setAutoModal] = useState<'sync' | 'draft' | 'publish' | null>(null);
@@ -1317,6 +1319,8 @@ export function ReviewsPage() {
       if (conn?.auto_sync_interval) setAutoSyncInterval(conn.auto_sync_interval as import('@/features/google/google.service').AutoSyncInterval);
       if (conn?.auto_draft_enabled) setAutoDraftEnabled(true);
       if (conn?.auto_draft_schedule) setAutoDraftSchedule(conn.auto_draft_schedule as AutoSchedule);
+      if (conn?.auto_publish_enabled) setAutoPublishEnabled(true);
+      if (conn?.auto_publish_schedule) setAutoPublishSchedule(conn.auto_publish_schedule as AutoSchedule);
 
       if (isConn && conn) {
         if (!conn.review_automation_setup_completed_at) {
@@ -1498,6 +1502,7 @@ export function ReviewsPage() {
     }
     setAutoDraftEnabled(enableAutoDraft);
     setAutoDraftSchedule(schedule);
+    setAutoPublishEnabled(false);
     setSyncing(true);
     try {
       const { synced, error } = await googleService.syncReviews();
@@ -1517,8 +1522,8 @@ export function ReviewsPage() {
   async function runAutoOperations(overrides?: { autoDraft?: boolean; draftSchedule?: AutoSchedule; autoPublish?: boolean; publishSchedule?: AutoSchedule; includeExisting?: boolean }) {
     const shouldAutoDraft = overrides?.autoDraft ?? autoDraftEnabled;
     const activeDraftSchedule = overrides?.draftSchedule ?? autoDraftSchedule;
-    // Google policy does not permit automated client-side publishing through
-    // Moffu's shared GBP API project. Publishing remains user-triggered.
+    const shouldAutoPublish = overrides?.autoPublish ?? autoPublishEnabled;
+    const activePublishSchedule = overrides?.publishSchedule ?? autoPublishSchedule;
     const { data: { user } } = await supabase.auth.getUser();
 
     async function notifyLimitHit(title: string, body: string) {
@@ -1568,6 +1573,42 @@ export function ReviewsPage() {
       }
     }
 
+    // Auto Publish is separate from Auto Draft and runs only after the user
+    // explicitly enables it. The Edge Function verifies the saved consent,
+    // schedule, active location and plan quota before posting to Google.
+    if (shouldAutoPublish && isScheduleActive(activePublishSchedule)) {
+      const { data: selectedLocations } = user
+        ? await supabase.from('google_locations').select('id').eq('user_id', user.id).eq('is_selected', true)
+        : { data: [] as { id: string }[] };
+      const selectedLocationIds = (selectedLocations ?? []).map(location => location.id);
+      if (selectedLocationIds.length > 0) {
+        const { data: readyReviews } = await supabase
+          .from('reviews').select('id, reply_draft').eq('status', 'DRAFT_READY')
+          .not('reply_draft', 'is', null).in('location_id', selectedLocationIds)
+          .order('published_at', { ascending: true }).limit(25);
+        if (readyReviews?.length) {
+          setAutoRunning('publish');
+          let publishedCount = 0;
+          let publishLimitHit = false;
+          for (const review of readyReviews) {
+            const result = await googleService.publishReply(review.id, review.reply_draft ?? '', true);
+            if (result.error) {
+              if (result.limitReached) { publishLimitHit = true; break; }
+              continue;
+            }
+            publishedCount++;
+          }
+          await loadReviews();
+          if (publishedCount > 0) setToast({ message: `Auto-published ${publishedCount} repl${publishedCount === 1 ? 'y' : 'ies'} to Google.`, type: 'success' });
+          if (publishLimitHit) {
+            setLimitModal({ type: 'reply' });
+            await notifyLimitHit('Reply Limit Reached', `${publishedCount} repl${publishedCount === 1 ? 'y' : 'ies'} published. Pending drafts will retry after your plan limit resets.`);
+          }
+          setAutoRunning(null);
+        }
+      }
+    }
+
   }
 
   async function handleAutoModalConfirm(schedule: AutoSchedule) {
@@ -1582,7 +1623,22 @@ export function ReviewsPage() {
         auto_draft_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       });
     } else {
-      setToast({ message: 'Automatic Google publishing is paused under the current Google Business Profile API policy. Publish replies manually from the review.', type: 'error' });
+      setAutoPublishEnabled(true);
+      setAutoPublishSchedule(schedule);
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      if (connId) {
+        const { error } = await googleService.updateAutoDraftPublish(connId, {
+          auto_publish_enabled: true,
+          auto_publish_schedule: schedule,
+          auto_draft_timezone: timezone,
+        });
+        if (error) {
+          setAutoPublishEnabled(false);
+          setToast({ message: `Could not enable Auto Publish: ${error}`, type: 'error' });
+          return;
+        }
+      }
+      setToast({ message: 'Auto Publish is on. Eligible Draft Ready replies will publish on the selected schedule.', type: 'success' });
     }
   }
 
@@ -1591,6 +1647,7 @@ export function ReviewsPage() {
       setAutoDraftEnabled(false);
       if (connId) await googleService.updateAutoDraftPublish(connId, { auto_draft_enabled: false });
     } else {
+      setAutoPublishEnabled(false);
       if (connId) await googleService.updateAutoDraftPublish(connId, { auto_publish_enabled: false });
     }
   }
@@ -1794,7 +1851,7 @@ async function handleFlag(id: string) {
               <span className="absolute -top-2 right-8 w-3 h-3 rotate-45 bg-white border-l border-t border-[#E5E7EB]"/>
               <div className="flex items-center justify-between mb-2"><span className="text-[10px] uppercase tracking-wider text-[#9CA3AF]">Step {guideStep + 1} of 4</span><button onClick={() => setGuideStep(null)} aria-label="Close guide" className="text-[#9CA3AF]">×</button></div>
               <h3 className="text-sm font-semibold text-[#111827]">{['Auto Sync','Auto Draft','Auto Publish','Sync Reviews'][guideStep]}</h3>
-              <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">{['Automatically checks Google for new reviews on the selected interval.','Creates editable drafts for newly synced reviews after you enable it.','Automatic replies are paused under Google’s current API policy. Publish each reply manually from its review.','Fetches the latest reviews; enabled Auto Draft rules may then run.'][guideStep]}</p>
+              <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">{['Automatically checks Google for new reviews on the selected interval.','Creates editable drafts for newly synced reviews after you enable it.','Posts Draft Ready replies automatically only after you explicitly enable Auto Publish and choose its schedule.','Fetches the latest reviews; enabled Auto Draft and Auto Publish rules may then run.'][guideStep]}</p>
               <div className="flex justify-between mt-4"><button onClick={() => setGuideStep(null)} className="text-xs text-[#6B7280]">Skip</button><button onClick={() => guideStep === 3 ? setGuideStep(null) : setGuideStep(guideStep + 1)} className="px-3 py-1.5 bg-[#111827] text-white text-xs">{guideStep === 3 ? 'Done' : 'Next'}</button></div>
             </div>}
           </div>
@@ -1836,14 +1893,14 @@ async function handleFlag(id: string) {
 
           {/* Auto Publish toggle */}
           <button
-            type="button"
-            disabled
-            title="Google policy currently requires review replies to remain user-triggered through Moffu’s shared API project. Publish manually from a review."
-            className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg border border-[#E5E7EB] text-[#9CA3AF] bg-[#F9FAFB] cursor-not-allowed">
+            onClick={() => autoPublishEnabled ? setConfirmOffModal('publish') : setAutoModal('publish')}
+            disabled={!isConnected}
+            title={!isConnected ? 'Connect Google Business Profile first' : autoPublishEnabled ? `Auto Publish ON${autoPublishSchedule.type === 'scheduled' ? ` (${autoPublishSchedule.from}–${autoPublishSchedule.to})` : ''} — click to disable` : 'Enable Auto Publish'}
+            className={`flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${autoPublishEnabled ? 'bg-[#EDE9FE] text-[#6C55E8] border-[#6C55E8]/40 hover:bg-[#D8CCFF]' : 'text-[#6B7280] border-[#D1D5DB] hover:text-[#111827] hover:border-[#374151]'}`}>
             {autoRunning === 'publish'
               ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-              : <span className="w-2 h-2 rounded-full flex-shrink-0 bg-[#D1D5DB]"/>}
-            Auto Publish · paused
+              : <span className={`w-2 h-2 rounded-full flex-shrink-0 ${autoPublishEnabled ? 'bg-[#111827]' : 'bg-[#D1D5DB]'}`}/>}
+            Auto Publish
           </button>
 
           <button onClick={handleSync} disabled={syncing || !isConnected}

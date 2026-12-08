@@ -253,14 +253,14 @@ export const googleService = {
     return { draft: json.draft };
   },
 
-  async publishReply(reviewId: string, replyText: string): Promise<{ error?: string; limitReached?: boolean }> {
+  async publishReply(reviewId: string, replyText: string, automation = false): Promise<{ error?: string; limitReached?: boolean }> {
     const auth = await getAuthHeader();
     if (!auth) return { error: 'Not authenticated' };
 
     const res = await fetch(`${BASE}/google-publish-reply`, {
       method: 'POST',
       headers: { Authorization: auth, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ review_id: reviewId, reply_text: replyText }),
+      body: JSON.stringify({ review_id: reviewId, reply_text: replyText, automation }),
     });
     const json = await res.json();
     if (res.status === 429) return { error: json.error ?? 'Published reply limit reached', limitReached: true };
