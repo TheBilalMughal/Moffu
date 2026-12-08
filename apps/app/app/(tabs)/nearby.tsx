@@ -121,6 +121,7 @@ export default function NearbyPage() {
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const mapRef = useRef<MapView>(null);
+  const expectedCameraCenter = useRef<Coordinates | null>(null);
   const viewportRequestId = useRef(0);
   const suggestionRequestId = useRef(0);
   const { height: screenHeight } = useWindowDimensions();
@@ -230,6 +231,7 @@ export default function NearbyPage() {
       setUserLocation(coords);
       setLocationDenied(false);
       const nextRegion = { ...coords, latitudeDelta: 0.045, longitudeDelta: 0.045 };
+      expectedCameraCenter.current = coords;
       setRegion(nextRegion);
       mapRef.current?.animateToRegion(nextRegion, 450);
     } catch (error) {
@@ -238,7 +240,19 @@ export default function NearbyPage() {
     } finally { setLocationLoading(false); }
   }, []);
 
-  useEffect(() => { void locate(false); }, [locate]);
+  function moveCameraTo(nextRegion: Region, duration: number) {
+    expectedCameraCenter.current = { latitude: nextRegion.latitude, longitude: nextRegion.longitude };
+    setRegion(nextRegion);
+    mapRef.current?.animateToRegion(nextRegion, duration);
+  }
+
+  function handleMapRegionSettled(nextRegion: Region) {
+    const expected = expectedCameraCenter.current;
+    if (expected && distanceKm(expected, nextRegion) > 0.4) return;
+    expectedCameraCenter.current = null;
+    setRegion(nextRegion);
+    setViewportRevision(value => value + 1);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -354,8 +368,7 @@ export default function NearbyPage() {
     setSelected(biz);
     if (Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)) {
       const nextRegion = { latitude: biz.latitude!, longitude: biz.longitude!, latitudeDelta: 0.009, longitudeDelta: 0.009 };
-      setRegion(nextRegion);
-      mapRef.current?.animateToRegion(nextRegion, 400);
+      moveCameraTo(nextRegion, 400);
     }
   }
 
@@ -421,8 +434,7 @@ export default function NearbyPage() {
   function goToMyLocation() {
     if (userLocation) {
       const nextRegion = { ...userLocation, latitudeDelta: 0.045, longitudeDelta: 0.045 };
-      setRegion(nextRegion);
-      mapRef.current?.animateToRegion(nextRegion, 400);
+      moveCameraTo(nextRegion, 400);
     }
     else void locate(true);
   }
@@ -460,6 +472,7 @@ export default function NearbyPage() {
     <View style={StyleSheet.absoluteFill}>
       <MapView
         ref={mapRef} style={StyleSheet.absoluteFill} initialRegion={DEFAULT_REGION}
+        onMapReady={() => { void locate(false); }}
         userInterfaceStyle="light" showsUserLocation={!!userLocation} showsMyLocationButton={false}
         onUserLocationChange={event => {
           const coordinate = event.nativeEvent.coordinate;
@@ -467,10 +480,11 @@ export default function NearbyPage() {
           const { latitude, longitude } = coordinate;
           if (Number.isFinite(latitude) && Number.isFinite(longitude)) setUserLocation({ latitude, longitude });
         }}
-        onRegionChangeComplete={next => { setRegion(next); setViewportRevision(value => value + 1); }}
+        onPanDrag={() => { expectedCameraCenter.current = null; }}
+        onRegionChangeComplete={handleMapRegionSettled}
       >
         {markerRows.map(group => group.rows.length > 1 ? (
-          <Marker key={`cluster-${group.key}`} coordinate={group.coordinate} tracksViewChanges={refreshingMarkers} onPress={() => mapRef.current?.animateToRegion({ ...group.coordinate, latitudeDelta: Math.max(0.008, region.latitudeDelta / 2), longitudeDelta: Math.max(0.008, region.longitudeDelta / 2) }, 350)}>
+          <Marker key={`cluster-${group.key}`} coordinate={group.coordinate} tracksViewChanges={refreshingMarkers} onPress={() => moveCameraTo({ ...group.coordinate, latitudeDelta: Math.max(0.008, region.latitudeDelta / 2), longitudeDelta: Math.max(0.008, region.longitudeDelta / 2) }, 350)}>
             <View style={styles.clusterMarker}><Text style={styles.clusterText}>{group.rows.length}</Text></View>
           </Marker>
         ) : (
