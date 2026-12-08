@@ -29,7 +29,7 @@ type Business = {
 type SortMode = 'best' | 'nearest' | 'rated';
 
 const DEFAULT_REGION: Region = { latitude: 24.8607, longitude: 67.0011, latitudeDelta: 0.08, longitudeDelta: 0.08 };
-const MIN_RADIUS = 1;
+const MIN_RADIUS = 5;
 const MAX_RADIUS = 30;
 const RADIUS_TRACK_H = 176;
 const PURPLE = '#6C55E8';
@@ -199,8 +199,9 @@ export default function NearbyPage() {
   }, [filtered, region.latitudeDelta]);
 
   const changeRadiusAtY = useCallback((pageY: number) => {
-    const localY = Math.max(0, Math.min(trackHeight, pageY - radiusTrackTop.current));
-    const fraction = 1 - localY / trackHeight;
+    const usableHeight = Math.max(1, trackHeight - 26);
+    const localY = Math.max(0, Math.min(usableHeight, pageY - radiusTrackTop.current - 13));
+    const fraction = 1 - localY / usableHeight;
     const value = MIN_RADIUS + fraction * (MAX_RADIUS - MIN_RADIUS);
     setRadiusKm(Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, Math.round(value))));
     setSearchedBounds(null);
@@ -265,10 +266,9 @@ export default function NearbyPage() {
     void mapRef.current.getMapBoundaries().then(async bounds => {
       const west = bounds.southWest.longitude;
       const east = bounds.northEast.longitude;
-      const span = east >= west ? east - west : east + 360 - west;
       const center = {
-        latitude: (bounds.northEast.latitude + bounds.southWest.latitude) / 2,
-        longitude: ((west + span / 2 + 540) % 360) - 180,
+        latitude: region.latitude,
+        longitude: region.longitude,
       };
       const pageSize = 500;
       const rows: Business[] = [];
@@ -340,6 +340,12 @@ export default function NearbyPage() {
       <MapView
         ref={mapRef} style={StyleSheet.absoluteFill} initialRegion={DEFAULT_REGION}
         userInterfaceStyle="light" showsUserLocation={!!userLocation} showsMyLocationButton={false}
+        onUserLocationChange={event => {
+          const coordinate = event.nativeEvent.coordinate;
+          if (!coordinate) return;
+          const { latitude, longitude } = coordinate;
+          if (Number.isFinite(latitude) && Number.isFinite(longitude)) setUserLocation({ latitude, longitude });
+        }}
         onRegionChangeComplete={next => setRegion(next)}
         onPanDrag={() => setMapMoved(true)}
       >
@@ -379,7 +385,7 @@ export default function NearbyPage() {
       </View>
 
       <View style={[styles.radiusControl, { top: insets.top + 180 }]}>
-        <Text style={[styles.radiusValue, { color: textColor }]}>{searchedBounds ? 'Area' : <>{radiusKm}<Text style={styles.radiusUnit}> km</Text></>}</Text>
+        <Text style={[styles.radiusValue, { color: textColor }]}>{searchedBounds ? 'Area' : `${radiusKm} km`}</Text>
         <Text style={[styles.radiusScale, { color: secondary }]}>{MAX_RADIUS}</Text>
         <View
           ref={radiusTrackRef} style={styles.radiusTrackArea}
@@ -397,7 +403,7 @@ export default function NearbyPage() {
         >
           <View style={styles.radiusRail} />
           <View style={[styles.radiusFill, { height: Math.max(0, trackHeight - radiusTop - 16) }]} />
-          <View style={[styles.radiusThumb, { top: radiusTop }]}><Feather name="map-pin" size={13} color={PURPLE} /></View>
+          <View style={[styles.radiusThumb, { top: radiusTop }]}><View style={styles.radiusThumbDot} /></View>
         </View>
         <Text style={[styles.radiusScale, { color: secondary }]}>{MIN_RADIUS}</Text>
         {!filterCenter && <Text style={styles.radiusDisabledLabel}>Search map</Text>}
@@ -515,13 +521,13 @@ const styles = StyleSheet.create({
   clearCategoryText: { fontSize: 12, fontWeight: '600' },
   searchAreaButton: { alignSelf: 'center', backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9, flexDirection: 'row', gap: 7, alignItems: 'center', shadowColor: '#111', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 4 },
   searchAreaText: { color: PURPLE, fontSize: 12, fontWeight: '600' },
-  radiusControl: { position: 'absolute', right: 18, width: 42, alignItems: 'center', paddingTop: 4, paddingBottom: 4 },
-  radiusValue: { fontSize: 14, fontWeight: '700', backgroundColor: '#FFFFFF', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },
-  radiusUnit: { color: MUTED, fontSize: 10, fontWeight: '500' },
-  radiusTrackArea: { height: RADIUS_TRACK_H, width: 44, marginTop: 7, marginBottom: 4, alignItems: 'center' },
-  radiusRail: { position: 'absolute', top: 3, bottom: 3, width: 4, borderRadius: 2, backgroundColor: '#E5E1FB' },
+  radiusControl: { position: 'absolute', right: 18, width: 50, alignItems: 'center', paddingTop: 4, paddingBottom: 4 },
+  radiusValue: { minWidth: 48, textAlign: 'center', fontSize: 12, fontWeight: '700', color: INK, backgroundColor: '#FFFFFF', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 4 },
+  radiusTrackArea: { height: RADIUS_TRACK_H, width: 50, marginTop: 5, marginBottom: 3, alignItems: 'center' },
+  radiusRail: { position: 'absolute', top: 13, bottom: 13, width: 3, borderRadius: 2, backgroundColor: '#E5E1FB' },
   radiusFill: { position: 'absolute', bottom: 3, width: 4, borderRadius: 2, backgroundColor: PURPLE },
-  radiusThumb: { position: 'absolute', width: 26, height: 26, left: 9, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: PURPLE },
+  radiusThumb: { position: 'absolute', width: 24, height: 24, left: 13, borderRadius: 12, backgroundColor: PURPLE, alignItems: 'center', justifyContent: 'center' },
+  radiusThumbDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
   radiusScale: { fontSize: 10, backgroundColor: '#FFFFFF', borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
   radiusDisabledLabel: { color: MUTED, fontSize: 8, textAlign: 'center', marginTop: 4 },
   locationBanner: { position: 'absolute', left: 16, right: 86, minHeight: 38, borderRadius: 11, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 7, elevation: 3 },
