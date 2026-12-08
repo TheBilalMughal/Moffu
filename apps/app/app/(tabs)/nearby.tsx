@@ -5,7 +5,7 @@ import {
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MapView, { BoundingBox, Circle, Marker, Region } from 'react-native-maps';
+import MapView, { BoundingBox, Marker, Region } from 'react-native-maps';
 import Feather from '@expo/vector-icons/Feather';
 import { useColorScheme } from 'nativewind';
 import * as Location from 'expo-location';
@@ -29,9 +29,6 @@ type Business = {
 type SortMode = 'best' | 'nearest' | 'rated';
 
 const DEFAULT_REGION: Region = { latitude: 24.8607, longitude: 67.0011, latitudeDelta: 0.08, longitudeDelta: 0.08 };
-const MIN_RADIUS = 5;
-const MAX_RADIUS = 30;
-const RADIUS_TRACK_H = 176;
 const PURPLE = '#6C55E8';
 const INK = '#17171C';
 const MUTED = '#777780';
@@ -72,14 +69,59 @@ function boundsForRegion(region: Region): BoundingBox {
   };
 }
 
+async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
+  const west = bounds.southWest.longitude;
+  const east = bounds.northEast.longitude;
+  const rows: Business[] = [];
+  const pageSize = 500;
+  let offset = 0;
+  while (true) {
+    let request = supabase.from('organizations').select(BUSINESS_SELECT)
+      .eq('is_moffu_business', true).eq('status', 'active')
+      .gte('latitude', bounds.southWest.latitude).lte('latitude', bounds.northEast.latitude)
+      .order('name').range(offset, offset + pageSize - 1);
+    request = west <= east
+      ? request.gte('longitude', west).lte('longitude', east)
+      : request.or(`longitude.gte.${west},longitude.lte.${east}`);
+    const { data, error } = await request;
+    if (error) throw error;
+    const page = (data ?? []) as Business[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+    offset += pageSize;
+  }
+  return rows;
+}
+
+async function searchBusinesses(term: string): Promise<Business[]> {
+  const safeTerm = term.replace(/[%,()]/g, ' ').trim();
+  if (safeTerm.length < 2) return [];
+  const pattern = `%${safeTerm}%`;
+  const [nameResult, gbpResult] = await Promise.all([
+    supabase.from('organizations').select(BUSINESS_SELECT).eq('is_moffu_business', true).eq('status', 'active').ilike('name', pattern).limit(8),
+    supabase.from('organizations').select(BUSINESS_SELECT).eq('is_moffu_business', true).eq('status', 'active').ilike('gbp_name', pattern).limit(8),
+  ]);
+  if (nameResult.error && gbpResult.error) throw nameResult.error;
+  const byId = new Map<string, Business>();
+  for (const biz of [...(nameResult.data ?? []), ...(gbpResult.data ?? [])] as Business[]) byId.set(biz.id, biz);
+  const needle = safeTerm.toLocaleLowerCase();
+  return [...byId.values()].sort((a, b) => {
+    const rank = (biz: Business) => {
+      const names = [biz.name, biz.gbp_name].filter((value): value is string => !!value).map(value => value.toLocaleLowerCase());
+      return names.some(value => value.startsWith(needle)) ? 0 : names.some(value => value.includes(needle)) ? 1 : 2;
+    };
+    return rank(a) - rank(b) || displayName(a).localeCompare(displayName(b));
+  }).slice(0, 8);
+}
+
 export default function NearbyPage() {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const mapRef = useRef<MapView>(null);
-  const radiusTrackRef = useRef<View>(null);
-  const radiusTrackTop = useRef(0);
+  const viewportRequestId = useRef(0);
+  const suggestionRequestId = useRef(0);
   const { height: screenHeight } = useWindowDimensions();
   const listTranslateY = useRef(new Animated.Value(screenHeight)).current;
   const [businesses, setBusinesses] = useState<Business[]>([]);
@@ -88,14 +130,11 @@ export default function NearbyPage() {
   const [locationDenied, setLocationDenied] = useState(false);
   const [locationLoading, setLocationLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<Business[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [category, setCategory] = useState('');
-  const [radiusKm, setRadiusKm] = useState(5);
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
-  const [mapMoved, setMapMoved] = useState(false);
-  const [searchedCenter, setSearchedCenter] = useState<Coordinates | null>(null);
-  const [searchedBounds, setSearchedBounds] = useState<BoundingBox | null>(null);
-  const [areaBusinesses, setAreaBusinesses] = useState<Business[] | null>(null);
-  const [areaSearching, setAreaSearching] = useState(false);
   const [mapListBusinesses, setMapListBusinesses] = useState<Business[]>([]);
   const [mapListCenter, setMapListCenter] = useState<Coordinates | null>(null);
   const [listLoading, setListLoading] = useState(false);
@@ -106,7 +145,6 @@ export default function NearbyPage() {
   const [selected, setSelected] = useState<Business | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [trackHeight, setTrackHeight] = useState(RADIUS_TRACK_H);
 
   const surface = isDark ? '#1C1C1E' : '#FFFFFF';
   const canvas = isDark ? '#111113' : '#F7F7FA';
@@ -115,17 +153,49 @@ export default function NearbyPage() {
   const outline = isDark ? '#38383D' : BORDER;
 
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      const { data, error } = await supabase.from('organizations')
-        .select(BUSINESS_SELECT)
-        .eq('is_moffu_business', true).eq('status', 'active').order('name').limit(500);
-      if (error) console.warn('Nearby businesses could not load:', error.message);
-      if (!cancelled) { setBusinesses((data ?? []) as Business[]); setLoading(false); }
+    if (locationLoading) return;
+    const requestId = ++viewportRequestId.current;
+    const timer = setTimeout(() => {
+      const bounds = boundsForRegion(region);
+      void loadMapBusinesses(bounds).then(rows => {
+        if (requestId !== viewportRequestId.current) return;
+        setBusinesses(rows);
+        setLoading(false);
+      }).catch(error => {
+        console.warn('Businesses in the current map view could not load:', error);
+        if (requestId === viewportRequestId.current) setLoading(false);
+      });
+    }, 220);
+    return () => {
+      clearTimeout(timer);
+      if (requestId === viewportRequestId.current) viewportRequestId.current += 1;
+    };
+  }, [locationLoading, region.latitude, region.longitude, region.latitudeDelta, region.longitudeDelta]);
+
+  useEffect(() => {
+    const term = query.trim();
+    const requestId = ++suggestionRequestId.current;
+    if (!suggestionsOpen || term.length < 2) {
+      setSuggestions([]);
+      setSuggestionsLoading(false);
+      return;
     }
-    void load().catch(error => { console.warn('Nearby businesses could not load:', error); if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
+    setSuggestionsLoading(true);
+    const timer = setTimeout(() => {
+      void searchBusinesses(term).then(rows => {
+        if (requestId === suggestionRequestId.current) setSuggestions(rows);
+      }).catch(error => {
+        console.warn('Business suggestions could not load:', error);
+        if (requestId === suggestionRequestId.current) setSuggestions([]);
+      }).finally(() => {
+        if (requestId === suggestionRequestId.current) setSuggestionsLoading(false);
+      });
+    }, 220);
+    return () => {
+      clearTimeout(timer);
+      if (requestId === suggestionRequestId.current) suggestionRequestId.current += 1;
+    };
+  }, [query, suggestionsOpen]);
 
   useEffect(() => {
     if (!refreshingMarkers) return;
@@ -148,7 +218,7 @@ export default function NearbyPage() {
       const permission = existing.status === 'granted' ? existing : await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
         setLocationDenied(true);
-        if (showDenied) Alert.alert('Location access needed', 'Allow location access to filter businesses by distance and use the radius control.');
+        if (showDenied) Alert.alert('Location access needed', 'Allow location access to see accurate distances from your current location.');
         return;
       }
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -178,28 +248,25 @@ export default function NearbyPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const sourceBusinesses = areaBusinesses ?? businesses;
-  const categories = useMemo(() => [...new Set(sourceBusinesses.map(b => b.category?.trim()).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b)), [sourceBusinesses]);
-  const filterCenter = searchedCenter ?? userLocation;
-  const businessesWithDistance = useMemo(() => sourceBusinesses.map(biz => ({
+  const categories = useMemo(() => [...new Set(businesses.map(b => b.category?.trim()).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b)), [businesses]);
+  const distanceOrigin = userLocation ?? { latitude: region.latitude, longitude: region.longitude };
+  const businessesWithDistance = useMemo(() => businesses.map(biz => ({
     biz,
-    km: filterCenter && Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)
-      ? distanceKm(filterCenter, { latitude: biz.latitude!, longitude: biz.longitude! }) : null,
-  })), [sourceBusinesses, filterCenter]);
+    km: Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)
+      ? distanceKm(distanceOrigin, { latitude: biz.latitude!, longitude: biz.longitude! }) : null,
+  })), [businesses, distanceOrigin.latitude, distanceOrigin.longitude]);
+
+  const suggestionRows = useMemo(() => suggestions.map(biz => ({
+    biz,
+    km: Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)
+      ? distanceKm(distanceOrigin, { latitude: biz.latitude!, longitude: biz.longitude! }) : null,
+  })), [distanceOrigin.latitude, distanceOrigin.longitude, suggestions]);
 
   const filtered = useMemo(() => {
-    let rows = businessesWithDistance.filter(({ biz, km }) => {
+    let rows = businessesWithDistance.filter(({ biz }) => {
       if (category && biz.category !== category) return false;
       const search = query.trim().toLocaleLowerCase();
       if (search && ![biz.name, biz.gbp_name, biz.category, biz.gbp_address].some(value => value?.toLocaleLowerCase().includes(search))) return false;
-      if (searchedBounds && Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)) {
-        const { northEast, southWest } = searchedBounds;
-        const insideLatitude = biz.latitude! >= southWest.latitude && biz.latitude! <= northEast.latitude;
-        const insideLongitude = southWest.longitude <= northEast.longitude
-          ? biz.longitude! >= southWest.longitude && biz.longitude! <= northEast.longitude
-          : biz.longitude! >= southWest.longitude || biz.longitude! <= northEast.longitude;
-        if (!insideLatitude || !insideLongitude) return false;
-      } else if (filterCenter && km != null && km > radiusKm) return false;
       return true;
     });
     rows = [...rows].sort((a, b) => {
@@ -211,7 +278,7 @@ export default function NearbyPage() {
         || (a.km ?? Infinity) - (b.km ?? Infinity);
     });
     return rows;
-  }, [businessesWithDistance, category, filterCenter, query, radiusKm, searchedBounds, sortMode]);
+  }, [businessesWithDistance, category, query, sortMode]);
 
   const listRows = useMemo(() => {
     const center = mapListCenter ?? { latitude: region.latitude, longitude: region.longitude };
@@ -257,26 +324,6 @@ export default function NearbyPage() {
     }));
   }, [filtered, region.latitudeDelta, region.longitudeDelta]);
 
-  const changeRadiusAtY = useCallback((pageY: number) => {
-    const usableHeight = Math.max(1, trackHeight - 26);
-    const localY = Math.max(0, Math.min(usableHeight, pageY - radiusTrackTop.current - 13));
-    const fraction = 1 - localY / usableHeight;
-    const value = MIN_RADIUS + fraction * (MAX_RADIUS - MIN_RADIUS);
-    setRadiusKm(Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, Math.round(value))));
-    setSearchedBounds(null);
-    setAreaBusinesses(null);
-  }, [trackHeight]);
-
-  const radiusPan = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => !!filterCenter,
-    onMoveShouldSetPanResponder: (_, gesture) => !!filterCenter && Math.abs(gesture.dy) > 2,
-    onStartShouldSetPanResponderCapture: () => !!filterCenter,
-    onMoveShouldSetPanResponderCapture: (_, gesture) => !!filterCenter && Math.abs(gesture.dy) > 2,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: event => changeRadiusAtY(event.nativeEvent.pageY),
-    onPanResponderMove: event => changeRadiusAtY(event.nativeEvent.pageY),
-  }), [changeRadiusAtY, filterCenter]);
-
   const listSheetPan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
     onPanResponderRelease: (_, gesture) => { if (gesture.dy > 90 || gesture.vy > 1.1) setListOpen(false); },
@@ -286,7 +333,6 @@ export default function NearbyPage() {
     onPanResponderRelease: (_, gesture) => { if (gesture.dy > 80 || gesture.vy > 1.1) setDetailOpen(false); },
   }), []);
 
-  const radiusTop = (trackHeight - 26) * (1 - (radiusKm - MIN_RADIUS) / (MAX_RADIUS - MIN_RADIUS));
   const selectedIndex = filtered.findIndex(row => row.biz.id === selected?.id);
   const selectedCardPan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
@@ -307,6 +353,16 @@ export default function NearbyPage() {
       setRegion(nextRegion);
       mapRef.current?.animateToRegion(nextRegion, 400);
     }
+  }
+
+  function selectSuggestion(biz: Business) {
+    Keyboard.dismiss();
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    setQuery('');
+    setCategory('');
+    setBusinesses(current => current.some(item => item.id === biz.id) ? current : [...current, biz]);
+    focusBusiness(biz);
   }
 
   async function toggleSaved(biz: Business) {
@@ -334,32 +390,9 @@ export default function NearbyPage() {
     if (await Linking.canOpenURL(url)) await Linking.openURL(url);
   }
 
-  async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
-    const west = bounds.southWest.longitude;
-    const east = bounds.northEast.longitude;
-    const rows: Business[] = [];
-    const pageSize = 500;
-    let offset = 0;
-    while (true) {
-      let request = supabase.from('organizations').select(BUSINESS_SELECT)
-        .eq('is_moffu_business', true).eq('status', 'active')
-        .gte('latitude', bounds.southWest.latitude).lte('latitude', bounds.northEast.latitude)
-        .order('name').range(offset, offset + pageSize - 1);
-      request = west <= east
-        ? request.gte('longitude', west).lte('longitude', east)
-        : request.or(`longitude.gte.${west},longitude.lte.${east}`);
-      const { data, error } = await request;
-      if (error) throw error;
-      const page = (data ?? []) as Business[];
-      rows.push(...page);
-      if (page.length < pageSize) break;
-      offset += pageSize;
-    }
-    return rows;
-  }
-
   async function openList() {
     Keyboard.dismiss();
+    setSuggestionsOpen(false);
     setListOpen(true);
     setListLoading(true);
     try {
@@ -381,54 +414,13 @@ export default function NearbyPage() {
       setListLoading(false);
     }
   }
-  function searchThisArea() {
-    if (!mapRef.current || areaSearching) return;
-    setAreaSearching(true);
-    Keyboard.dismiss();
-    void Promise.resolve(boundsForRegion(region)).then(async bounds => {
-      const center = {
-        latitude: region.latitude,
-        longitude: region.longitude,
-      };
-      const rows = await loadMapBusinesses(bounds);
-      setAreaBusinesses(rows);
-      setSearchedCenter(center);
-      setSearchedBounds(bounds);
-      setMapMoved(false);
-    }).catch(error => {
-      console.warn('Could not search visible map businesses:', error);
-      Alert.alert('Could not search this area', 'Please check your connection and try again.');
-    }).finally(() => setAreaSearching(false));
-  }
   function goToMyLocation() {
-    setSearchedCenter(null);
-    setSearchedBounds(null);
-    setAreaBusinesses(null);
-    setMapMoved(false);
     if (userLocation) {
       const nextRegion = { ...userLocation, latitudeDelta: 0.045, longitudeDelta: 0.045 };
       setRegion(nextRegion);
       mapRef.current?.animateToRegion(nextRegion, 400);
     }
     else void locate(true);
-  }
-
-  function closeAreaSearch() {
-    if (areaBusinesses?.length) {
-      setBusinesses(current => {
-        const byId = new Map(current.map(biz => [biz.id, biz]));
-        for (const biz of areaBusinesses) byId.set(biz.id, biz);
-        return [...byId.values()];
-      });
-    }
-    setSearchedBounds(null);
-    setAreaBusinesses(null);
-    setSearchedCenter({ latitude: region.latitude, longitude: region.longitude });
-    setMapMoved(false);
-    setSelected(null);
-    // Custom native map markers can keep a stale snapshot after changing data modes.
-    // Briefly track their child views so the radius results repaint immediately.
-    setRefreshingMarkers(true);
   }
 
   function renderBusinessRow({ item }: { item: typeof listRows[number] }) {
@@ -472,9 +464,7 @@ export default function NearbyPage() {
           if (Number.isFinite(latitude) && Number.isFinite(longitude)) setUserLocation({ latitude, longitude });
         }}
         onRegionChangeComplete={next => setRegion(next)}
-        onPanDrag={() => setMapMoved(true)}
       >
-        {filterCenter && !searchedBounds && <Circle center={filterCenter} radius={radiusKm * 1000} fillColor="rgba(108,85,232,0.08)" strokeColor="rgba(108,85,232,0.40)" strokeWidth={1.2} />}
         {markerRows.map(group => group.rows.length > 1 ? (
           <Marker key={`cluster-${group.key}`} coordinate={group.coordinate} tracksViewChanges={refreshingMarkers} onPress={() => mapRef.current?.animateToRegion({ ...group.coordinate, latitudeDelta: Math.max(0.008, region.latitudeDelta / 2), longitudeDelta: Math.max(0.008, region.longitudeDelta / 2) }, 350)}>
             <View style={styles.clusterMarker}><Text style={styles.clusterText}>{group.rows.length}</Text></View>
@@ -497,60 +487,43 @@ export default function NearbyPage() {
       </MapView>
 
       <View pointerEvents="box-none" style={[styles.topControls, { paddingTop: insets.top + 8 }]}>
-        <View style={[styles.searchBar, { backgroundColor: surface }]}>
-          <Feather name="search" size={18} color={secondary} />
-          <TextInput
-            value={query} onChangeText={setQuery} placeholder="Search nearby businesses"
-            placeholderTextColor={secondary} returnKeyType="search" clearButtonMode="while-editing"
-            style={[styles.searchInput, { color: textColor }]} accessibilityLabel="Search nearby businesses"
-          />
+        <View style={styles.searchWrap}>
+          <View style={[styles.searchBar, { backgroundColor: isDark ? '#1E1A2E' : '#FFFFFF' }, !isDark && styles.searchShadow]}>
+            <Feather name="search" size={17} color={isDark ? '#9CA3AF' : '#6B7280'} />
+            <TextInput
+              value={query}
+              onChangeText={value => { setQuery(value); setSuggestionsOpen(true); }}
+              onFocus={() => setSuggestionsOpen(true)}
+              placeholder="Restaurants, cafes, hotels..."
+              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
+              returnKeyType="search"
+              style={[styles.searchInput, { color: isDark ? '#FFFFFF' : '#111827' }]}
+              accessibilityLabel="Search businesses"
+            />
+            {query.length > 0 && <TouchableOpacity accessibilityLabel="Clear search" onPress={() => { setQuery(''); setSuggestionsOpen(false); Keyboard.dismiss(); }}><Feather name="x" size={16} color={isDark ? '#9CA3AF' : '#6B7280'} /></TouchableOpacity>}
+          </View>
         </View>
+        {suggestionsOpen && query.trim().length >= 2 && <View style={[styles.suggestionsPanel, { backgroundColor: surface, borderColor: outline }]}>
+          {suggestionsLoading && <View style={styles.suggestionStatus}><ActivityIndicator size="small" color={PURPLE} /></View>}
+          {!suggestionsLoading && suggestionRows.length === 0 && <Text style={[styles.suggestionEmpty, { color: secondary }]}>No matching businesses</Text>}
+          {!suggestionsLoading && suggestionRows.map(({ biz, km }) => <TouchableOpacity key={biz.id} style={[styles.suggestionRow, { borderBottomColor: outline }]} onPress={() => selectSuggestion(biz)} activeOpacity={0.75}>
+            <Logo biz={biz} size={42} />
+            <View style={styles.suggestionText}>
+              <Text numberOfLines={1} style={[styles.businessName, { color: textColor }]}>{displayName(biz)}</Text>
+              <View style={styles.metaRow}><Feather name="star" size={12} color="#E5A323" /><Text style={[styles.suggestionRating, { color: textColor }]}>{biz.avg_rating != null ? biz.avg_rating.toFixed(1) : 'New'}</Text>{biz.review_count != null && <Text style={[styles.suggestionReviews, { color: secondary }]}>({biz.review_count.toLocaleString()})</Text>}</View>
+            </View>
+            <Text style={[styles.suggestionDistance, { color: secondary }]}>{distanceLabel(km)}</Text>
+          </TouchableOpacity>)}
+        </View>}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories} keyboardShouldPersistTaps="handled">
           <CategoryChip label="All" selected={!category} onPress={() => setCategory('')} isDark={isDark} />
           {categories.map(value => <CategoryChip key={value} label={value} selected={category === value} onPress={() => setCategory(category === value ? '' : value)} isDark={isDark} />)}
           {!!category && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear category filter" onPress={() => setCategory('')} style={[styles.clearCategory, { backgroundColor: surface }]}><Feather name="x" size={14} color={textColor} /><Text style={[styles.clearCategoryText, { color: textColor }]}>Clear</Text></TouchableOpacity>}
         </ScrollView>
-        {(mapMoved || searchedBounds) && <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={areaSearching ? 'Searching this area' : mapMoved ? 'Search this area' : 'Close area search and return to radius mode'}
-          style={styles.searchAreaButton}
-          onPress={mapMoved ? searchThisArea : closeAreaSearch}
-          disabled={areaSearching}
-          activeOpacity={0.84}
-        >
-          {areaSearching ? <ActivityIndicator size="small" color={PURPLE} /> : <Feather name={mapMoved ? 'refresh-cw' : 'x'} size={14} color={PURPLE} />}
-          <Text style={styles.searchAreaText}>{areaSearching ? 'Searching…' : mapMoved ? 'Search this area' : 'This area'}</Text>
-          {!mapMoved && !areaSearching && <Feather name="x" size={13} color={PURPLE} />}
-        </TouchableOpacity>}
-      </View>
-
-      <View style={[styles.radiusControl, { top: insets.top + 180 }]}>
-        <Text style={[styles.radiusValue, { color: textColor }]}>{searchedBounds ? 'Area' : `${radiusKm} km`}</Text>
-        <Text style={[styles.radiusScale, { color: secondary }]}>{MAX_RADIUS}</Text>
-        <View
-          ref={radiusTrackRef} style={styles.radiusTrackArea}
-          onLayout={event => { setTrackHeight(event.nativeEvent.layout.height); radiusTrackRef.current?.measureInWindow((_x, y) => { radiusTrackTop.current = y; }); }}
-            accessible accessibilityRole="adjustable"
-            accessibilityLabel="Search radius in kilometres"
-            accessibilityValue={{ min: MIN_RADIUS, max: MAX_RADIUS, now: radiusKm, text: searchedBounds ? 'Visible map area search' : `${radiusKm} kilometres` }}
-            accessibilityActions={[{ name: 'increment', label: 'Increase radius' }, { name: 'decrement', label: 'Decrease radius' }]}
-            onAccessibilityAction={event => {
-              setRadiusKm(value => Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, value + (event.nativeEvent.actionName === 'increment' ? 1 : -1))));
-              setSearchedBounds(null);
-              setAreaBusinesses(null);
-            }}
-          {...radiusPan.panHandlers}
-        >
-          <View style={styles.radiusRail} />
-          <View style={[styles.radiusFill, { height: Math.max(0, trackHeight - radiusTop - 16) }]} />
-          <View style={[styles.radiusThumb, { top: radiusTop }]}><View style={styles.radiusThumbDot} /></View>
-        </View>
-        <Text style={[styles.radiusScale, { color: secondary }]}>{MIN_RADIUS}</Text>
-        {!filterCenter && <Text style={styles.radiusDisabledLabel}>Search map</Text>}
       </View>
 
       {locationDenied && <TouchableOpacity onPress={() => void locate(true)} style={[styles.locationBanner, { top: insets.top + 121, backgroundColor: surface }]}>
-        <Feather name="map-pin" size={14} color={PURPLE} /><Text style={[styles.locationBannerText, { color: textColor }]}>Enable location to use distance filters</Text><Feather name="chevron-right" size={15} color={secondary} />
+        <Feather name="map-pin" size={14} color={PURPLE} /><Text style={[styles.locationBannerText, { color: textColor }]}>Enable location for accurate distances</Text><Feather name="chevron-right" size={15} color={secondary} />
       </TouchableOpacity>}
 
       {loading && <View style={styles.loading}><ActivityIndicator color={PURPLE} /></View>}
@@ -648,25 +621,24 @@ function SortButton({ title, active, onPress, isDark }: { title: string; active:
 }
 
 const styles = StyleSheet.create({
-  topControls: { position: 'absolute', left: 16, right: 16, gap: 10 },
-  searchBar: { minHeight: 52, borderRadius: 16, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 11, shadowColor: '#111', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 9, elevation: 4 },
-  searchInput: { flex: 1, minHeight: 48, fontSize: 15 },
-  categories: { gap: 8, paddingRight: 4, paddingVertical: 1 },
+  topControls: { position: 'absolute', left: 0, right: 0, gap: 10, zIndex: 20, elevation: 20 },
+  searchWrap: { paddingHorizontal: 20 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, minHeight: 52, borderRadius: 24, overflow: 'hidden' },
+  searchShadow: { ...Platform.select({ ios: { shadowColor: '#6C55E8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 10 }, android: { elevation: 4 } }) },
+  searchInput: { flex: 1, minHeight: 32, fontSize: 15 },
+  suggestionsPanel: { position: 'absolute', top: 62, left: 20, right: 20, zIndex: 30, elevation: 12, maxHeight: 360, borderWidth: 1, borderRadius: 16, overflow: 'hidden', shadowColor: '#111827', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 12 },
+  suggestionStatus: { height: 54, justifyContent: 'center', alignItems: 'center' },
+  suggestionEmpty: { paddingHorizontal: 16, paddingVertical: 18, fontSize: 13 },
+  suggestionRow: { minHeight: 68, paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: StyleSheet.hairlineWidth },
+  suggestionText: { flex: 1, minWidth: 0, gap: 4 },
+  suggestionRating: { fontSize: 12, fontWeight: '600' },
+  suggestionReviews: { fontSize: 11 },
+  suggestionDistance: { marginLeft: 5, fontSize: 11, fontWeight: '500' },
+  categories: { gap: 8, paddingHorizontal: 20, paddingVertical: 1 },
   categoryChip: { minHeight: 36, borderRadius: 10, borderWidth: 1, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 6, shadowColor: '#111', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 4, elevation: 2 },
   categoryChipText: { fontSize: 12, fontWeight: '600' },
   clearCategory: { minHeight: 36, borderRadius: 10, paddingHorizontal: 11, flexDirection: 'row', gap: 4, alignItems: 'center' },
   clearCategoryText: { fontSize: 12, fontWeight: '600' },
-  searchAreaButton: { alignSelf: 'center', backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9, flexDirection: 'row', gap: 7, alignItems: 'center', shadowColor: '#111', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 4 },
-  searchAreaText: { color: PURPLE, fontSize: 12, fontWeight: '600' },
-  radiusControl: { position: 'absolute', right: 18, width: 50, alignItems: 'center', paddingTop: 4, paddingBottom: 4 },
-  radiusValue: { minWidth: 48, textAlign: 'center', fontSize: 12, fontWeight: '700', color: INK, backgroundColor: '#FFFFFF', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 4, transform: [{ translateY: -6 }] },
-  radiusTrackArea: { height: RADIUS_TRACK_H, width: 50, marginTop: 5, marginBottom: 3, alignItems: 'center' },
-  radiusRail: { position: 'absolute', top: 13, bottom: 13, width: 3, borderRadius: 2, backgroundColor: '#E5E1FB' },
-  radiusFill: { position: 'absolute', bottom: 3, width: 3, borderRadius: 2, backgroundColor: PURPLE },
-  radiusThumb: { position: 'absolute', width: 24, height: 24, left: 13, borderRadius: 12, backgroundColor: PURPLE, alignItems: 'center', justifyContent: 'center' },
-  radiusThumbDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
-  radiusScale: { fontSize: 10, backgroundColor: '#FFFFFF', borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
-  radiusDisabledLabel: { color: MUTED, fontSize: 8, textAlign: 'center', marginTop: 4 },
   locationBanner: { position: 'absolute', left: 16, right: 86, minHeight: 38, borderRadius: 11, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 7, elevation: 3 },
   locationBannerText: { flex: 1, fontSize: 11 },
   coordinateNotice: { position: 'absolute', left: 16, right: 84, minHeight: 36, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, elevation: 2 },
