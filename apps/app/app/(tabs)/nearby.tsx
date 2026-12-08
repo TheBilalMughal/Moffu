@@ -70,6 +70,28 @@ function boundsForRegion(region: Region): BoundingBox {
   };
 }
 
+function isValidBounds(bounds: BoundingBox): boolean {
+  const values = [
+    bounds.northEast.latitude, bounds.northEast.longitude,
+    bounds.southWest.latitude, bounds.southWest.longitude,
+  ];
+  return values.every(Number.isFinite)
+    && bounds.northEast.latitude >= bounds.southWest.latitude
+    && bounds.northEast.latitude <= 90 && bounds.southWest.latitude >= -90
+    && bounds.northEast.longitude >= -180 && bounds.northEast.longitude <= 180
+    && bounds.southWest.longitude >= -180 && bounds.southWest.longitude <= 180;
+}
+
+async function visibleMapBounds(map: MapView | null, region: Region): Promise<BoundingBox> {
+  try {
+    const bounds = await map?.getMapBoundaries();
+    if (bounds && isValidBounds(bounds)) return bounds;
+  } catch (error) {
+    console.warn('Could not read map viewport bounds; using the settled map region instead:', error);
+  }
+  return boundsForRegion(region);
+}
+
 async function loadMapBusinesses(bounds: BoundingBox): Promise<Business[]> {
   const west = bounds.southWest.longitude;
   const east = bounds.northEast.longitude;
@@ -160,7 +182,7 @@ export default function NearbyPage() {
     const requestId = ++viewportRequestId.current;
     const timer = setTimeout(async () => {
       try {
-        const bounds = await mapRef.current?.getMapBoundaries() ?? boundsForRegion(region);
+        const bounds = await visibleMapBounds(mapRef.current, region);
         const rows = await loadMapBusinesses(bounds);
         if (requestId !== viewportRequestId.current) return;
         setBusinesses(rows);
@@ -413,7 +435,7 @@ export default function NearbyPage() {
     setListOpen(true);
     setListLoading(true);
     try {
-      const bounds = await mapRef.current?.getMapBoundaries() ?? boundsForRegion(region);
+      const bounds = await visibleMapBounds(mapRef.current, region);
       const rows = await loadMapBusinesses(bounds);
       setMapListBusinesses(rows);
       const crossesDateLine = bounds.southWest.longitude > bounds.northEast.longitude;
