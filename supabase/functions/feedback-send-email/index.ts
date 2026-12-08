@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -102,19 +103,19 @@ Deno.serve(async (req) => {
               <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
                 <tr>
                   <td width="48%" style="padding-right:6px;">
-                    <a href="${escapeHtmlAttr(trackClickUrl)}" style="display:block;text-align:center;background:#0D4C3C;color:#ffffff;font-size:14px;font-weight:600;padding:14px 16px;border-radius:12px;text-decoration:none;">
+                    <a href="${escapeHtmlAttr(trackClickUrl)}" style="display:block;text-align:center;background:#0D4C3C;color:#ffffff;font-size:14px;font-weight:600;padding:14px 16px;text-decoration:none;">
                       Leave an honest Google review
                     </a>
                   </td>
                   <td width="4%"></td>
                   <td width="48%" style="padding-left:6px;">
-                    <a href="${escapeHtmlAttr(feedbackLink)}" style="display:block;text-align:center;background:#F8FAF9;color:#374151;font-size:14px;font-weight:600;padding:14px 16px;border-radius:12px;text-decoration:none;border:1px solid #E5EAE8;">
+                    <a href="${escapeHtmlAttr(feedbackLink)}" style="display:block;text-align:center;background:#ffffff;color:#374151;font-size:14px;font-weight:600;padding:14px 16px;text-decoration:none;border:1px solid #E5EAE8;">
                       Share private feedback
                     </a>
                   </td>
                 </tr>
               </table>` : `
-              <a href="${escapeHtmlAttr(feedbackLink)}" style="display:block;text-align:center;background:#0D4C3C;color:#ffffff;font-size:14px;font-weight:600;padding:14px 20px;border-radius:12px;text-decoration:none;margin-bottom:28px;">
+              <a href="${escapeHtmlAttr(feedbackLink)}" style="display:block;text-align:center;background:#0D4C3C;color:#ffffff;font-size:14px;font-weight:600;padding:14px 20px;text-decoration:none;margin-bottom:28px;">
                 Share private feedback
               </a>`;
 
@@ -126,33 +127,23 @@ Deno.serve(async (req) => {
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>How was your experience?</title>
 </head>
-<body style="margin:0;padding:0;background:#F8FAF9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAF9;padding:40px 16px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px;">
     <tr>
       <td align="center">
         <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
 
           <!-- Logo -->
-          <tr>
-            <td align="center" style="padding-bottom:28px;">
-              <table cellpadding="0" cellspacing="0">
-                <tr>
-                  <td style="background:#0D4C3C;border-radius:12px;width:40px;height:40px;text-align:center;vertical-align:middle;">
-                    <span style="color:#fff;font-size:18px;font-weight:700;line-height:40px;">★</span>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
+          <tr><td style="padding-bottom:24px;">${moffuEmailLogo(120)}</td></tr>
 
           <!-- Card -->
           <tr>
-            <td style="background:#ffffff;border-radius:20px;border:1px solid #E5EAE8;padding:40px 40px 32px;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+            <td style="background:#ffffff;padding:24px 0 32px;border-top:1px solid #E5EAE8;border-bottom:1px solid #E5EAE8;">
 
               <!-- Location badge -->
               ${locationName ? `
               <p style="margin:0 0 20px;text-align:center;">
-                <span style="display:inline-block;background:#F0F7F5;border:1px solid #D1EAE4;border-radius:8px;padding:4px 12px;font-size:11px;font-weight:600;color:#0D4C3C;text-transform:uppercase;letter-spacing:0.06em;">
+                <span style="display:inline-block;font-size:12px;font-weight:600;color:#0D4C3C;">
                   ${safeLocationName}${safeLocationAddr ? ` · ${safeLocationAddr}` : ''}
                 </span>
               </p>` : ''}

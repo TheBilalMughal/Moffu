@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -292,23 +293,19 @@ async function notifyGoogleRefreshFailed(
   const webUrl = Deno.env.get('WEB_URL') ?? 'https://moffu.pro';
 
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/></head>
-<body style="margin:0;padding:0;background:#F9FAFB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#F9FAFB;padding:40px 16px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px;">
   <tr><td align="center">
     <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-      <tr><td align="center" style="padding-bottom:28px;">
-        <div style="background:#6C55E8;border-radius:12px;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;">
-          <span style="color:#fff;font-size:20px;font-weight:800;line-height:40px;">M</span>
-        </div>
-      </td></tr>
-      <tr><td style="background:#ffffff;border-radius:20px;border:1px solid #E5E7EB;padding:40px;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
-        <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#B45309;background:#FFF7ED;display:inline-block;padding:3px 10px;border-radius:6px;text-transform:uppercase;letter-spacing:0.08em;">Action required</p>
+      <tr><td style="padding-bottom:24px;">${moffuEmailLogo(120)}</td></tr>
+      <tr><td style="background:#ffffff;padding:0 0 24px;">
+        <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#B45309;text-transform:uppercase;letter-spacing:0.08em;">Action required</p>
         <h1 style="margin:16px 0;font-size:22px;font-weight:700;color:#111827;">Reconnect your Google account</h1>
         <p style="margin:0 0 24px;font-size:14px;color:#374151;line-height:1.6;">
           ${greeting}<br/>
           Your Google Business Profile connection has expired. We were unable to sync your latest reviews. Reconnect your account to restore automatic syncing.
         </p>
-        <a href="${webUrl}/settings" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;border-radius:12px;text-decoration:none;margin-bottom:24px;">
+        <a href="${webUrl}/settings" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
           Reconnect Google account
         </a>
         <p style="margin:0;font-size:12px;color:#9CA3AF;line-height:1.5;">

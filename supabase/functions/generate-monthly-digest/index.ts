@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 const SUPABASE_URL       = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -303,23 +304,16 @@ Write a JSON object with these exact keys (no markdown, raw JSON only):
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 </head>
-<body style="margin:0;padding:0;background:#F5F5F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F5;padding:36px 16px 48px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px;">
 <tr><td align="center">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;">
 
   <!-- Logo row -->
-  <tr><td style="padding-bottom:20px;">
-    <table cellpadding="0" cellspacing="0"><tr>
-      <td style="width:28px;height:28px;background:#6C55E8;border-radius:6px;text-align:center;vertical-align:middle;">
-        <span style="color:#fff;font-size:14px;font-weight:800;line-height:28px;display:block;">M</span>
-      </td>
-      <td style="padding-left:8px;font-size:15px;font-weight:700;color:#1A1A1A;vertical-align:middle;letter-spacing:-0.01em;">Moffu</td>
-    </tr></table>
-  </td></tr>
+  <tr><td style="padding-bottom:20px;">${moffuEmailLogo(120)}</td></tr>
 
   <!-- Card -->
-  <tr><td style="background:#ffffff;border-radius:8px;border:1px solid #E5E5E5;">
+  <tr><td style="background:#ffffff;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;">
 
     <!-- Top section: title + meta -->
     <table width="100%" cellpadding="0" cellspacing="0">
@@ -391,7 +385,7 @@ Write a JSON object with these exact keys (no markdown, raw JSON only):
 
       <!-- CTA -->
       <tr><td style="padding:24px 0 28px;">
-        <a href="${appUrl}/digest" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:13px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;letter-spacing:0;">View full report</a>
+        <a href="${appUrl}/digest" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:13px;font-weight:600;padding:11px 20px;text-decoration:none;letter-spacing:0;">View full report</a>
         <span style="display:inline-block;padding-left:16px;font-size:12px;color:#9CA3AF;vertical-align:middle;">Questions? <a href="mailto:support@moffu.pro" style="color:#6B7280;text-decoration:none;">support@moffu.pro</a></span>
       </td></tr>
 

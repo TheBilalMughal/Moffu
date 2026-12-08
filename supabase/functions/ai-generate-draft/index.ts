@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 async function checkAndRecordUsage(
   supabase: SupabaseClient,
@@ -552,25 +553,21 @@ function usageEmailHtml(
     : `You've used ${used} of ${limit} AI drafts this month. Upgrade now to avoid any interruption to your workflow.`;
 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/></head>
-<body style="margin:0;padding:0;background:#F9FAFB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#F9FAFB;padding:40px 16px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px;">
   <tr><td align="center">
     <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-      <tr><td align="center" style="padding-bottom:28px;">
-        <div style="background:#6C55E8;border-radius:12px;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;">
-          <span style="color:#fff;font-size:20px;font-weight:800;line-height:40px;">M</span>
-        </div>
-      </td></tr>
-      <tr><td style="background:#ffffff;border-radius:20px;border:1px solid #E5E7EB;padding:40px;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
-        <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:${badgeText};background:${badgeColor};display:inline-block;padding:3px 10px;border-radius:6px;text-transform:uppercase;letter-spacing:0.08em;">Usage alert</p>
+      <tr><td style="padding-bottom:24px;">${moffuEmailLogo(120)}</td></tr>
+      <tr><td style="background:#ffffff;padding:0 0 24px;">
+        <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:${badgeText};text-transform:uppercase;letter-spacing:0.08em;">Usage alert</p>
         <h1 style="margin:16px 0;font-size:22px;font-weight:700;color:#111827;">${headline}</h1>
         <p style="margin:0 0 24px;font-size:14px;color:#374151;line-height:1.6;">${greeting}<br/>${body}</p>
         <!-- Progress bar -->
-        <div style="background:#F3F4F6;border-radius:8px;height:10px;margin-bottom:8px;overflow:hidden;">
-          <div style="background:${barColor};height:10px;width:${Math.min(pctLabel, 100)}%;border-radius:8px;"></div>
+        <div style="background:#F3F4F6;height:8px;margin-bottom:8px;overflow:hidden;">
+          <div style="background:${barColor};height:8px;width:${Math.min(pctLabel, 100)}%;"></div>
         </div>
         <p style="margin:0 0 28px;font-size:12px;color:#9CA3AF;">${used} / ${limit} AI drafts used this period</p>
-        <a href="${webUrl}/billing" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;border-radius:12px;text-decoration:none;">
+        <a href="${webUrl}/billing" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
           Upgrade plan
         </a>
       </td></tr>

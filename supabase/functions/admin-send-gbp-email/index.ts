@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -78,21 +79,14 @@ serve(async (req) => {
   const year = new Date().getFullYear();
 
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
-<body style="margin:0;padding:0;background:#F5F5F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F5;padding:40px 16px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px;">
   <tr><td align="center">
     <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
 
-      <tr><td style="padding-bottom:20px;">
-        <table cellpadding="0" cellspacing="0"><tr>
-          <td style="background:#6C55E8;border-radius:8px;width:28px;height:28px;text-align:center;vertical-align:middle;">
-            <span style="color:#fff;font-size:14px;font-weight:900;line-height:28px;">M</span>
-          </td>
-          <td style="padding-left:8px;font-size:16px;font-weight:800;color:#1A1A1A;letter-spacing:-0.02em;vertical-align:middle;">Moffu</td>
-        </tr></table>
-      </td></tr>
+      <tr><td style="padding-bottom:20px;">${moffuEmailLogo(120)}</td></tr>
 
-      <tr><td style="background:#ffffff;border-radius:8px;border:1px solid #E5E5E5;padding:32px 36px;">
+      <tr><td style="background:#ffffff;padding:24px 0 32px;">
         <table width="100%" cellpadding="0" cellspacing="0">
 
           <tr><td style="padding-bottom:6px;">
@@ -112,7 +106,7 @@ serve(async (req) => {
           </td></tr>
 
           <tr><td style="padding-top:24px;padding-bottom:24px;border-bottom:1px solid #F0F0F0;">
-            <a href="${appUrl}/settings/connections" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:700;padding:12px 24px;border-radius:6px;text-decoration:none;letter-spacing:-0.01em;">Connect Google Business</a>
+            <a href="${appUrl}/settings/connections" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:700;padding:12px 24px;text-decoration:none;letter-spacing:-0.01em;">Connect Google Business</a>
           </td></tr>
 
           <tr><td style="padding-top:20px;padding-bottom:4px;">

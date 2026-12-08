@@ -441,7 +441,12 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 - On failure: sets `google_connections.state = 'REFRESH_FAILED'`, sends "Reconnect your Google account" email
 - Returns 401 to caller
 
-**All emails:** from `Moffu <notifications@moffu.pro>` via Resend; branded HTML with purple (#6C55E8) CTA buttons; support link to `support@moffu.pro`
+**Email branding update (2026-12-08, local):**
+- Added shared `supabase/functions/_shared/email-brand.ts`; all code-managed Moffu/merchant campaign email templates now use the real public wordmark at `https://www.moffu.pro/images/logo-transparent.png` instead of an invented M glyph, typed-only wordmark or star mark.
+- Flattened email shells to white backgrounds, square-edged sections and buttons, and removed card shadows/rounded containers where present. Merchant campaign body content remains unchanged.
+- Updated templates: `welcome-email`, `send-onboarding-emails`, `send-first-review-email`, `team-invite`, `admin-send-gbp-email`, `ai-generate-draft`, `google-sync-reviews`, `paddle-webhook`, `generate-monthly-digest`, `feedback-send-email`, and `send-campaign`.
+- Logo URL was checked against the live website and returned HTTP 200. Edge Function source changes are local only; deployed email templates will not change until the affected functions are deployed. Supabase Auth provider emails are configured separately from these repository templates.
+- Resend transactional notifications use `Moffu <notifications@moffu.pro>` (with some product-specific senders); support link is `support@moffu.pro`.
 
 ## Marketing — Post Ideas from Reviews
 **COMPLETE** ✅ (shipped 2026-11-12)

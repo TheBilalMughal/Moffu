@@ -136,7 +136,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | JOB-009 | Cleanup jobs | PENDING | - | - |
 | JOB-010 | Usage aggregation | PENDING | - | - |
 | JOB-011 | Fair throttling | PENDING | - | - |
-| EMAIL-001 | Resend adapter | IMPLEMENTED | - | Resend API used in `paddle-webhook`, `ai-generate-draft`, `google-sync-reviews`, `feedback-send-email` — all from `notifications@moffu.pro`; `RESEND_API_KEY` set in Supabase secrets |
+| EMAIL-001 | Resend adapter | IMPLEMENTED | - | Resend API used by transactional and campaign Edge Functions; `RESEND_API_KEY` set in Supabase secrets. Local email-branding update adds shared real Moffu wordmark and flat email shells across all code-managed templates; live Edge Function deployment remains pending. |
 | EMAIL-002 | Template versions/locales | PENDING | - | - |
 | EMAIL-003 | Recipient permission recheck | PENDING | - | - |
 | EMAIL-004 | Delivery webhooks | PENDING | - | - |

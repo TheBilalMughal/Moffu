@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -123,15 +124,15 @@ function buildEmailHtml({ inviterName, orgName, role, acceptUrl }: {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>You have been invited to ${orgName}</title>
 </head>
-<body style="margin:0;padding:0;background:#F8FAF9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAF9;padding:48px 16px">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px">
     <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #E5EAE8;max-width:560px;width:100%">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;max-width:560px;width:100%">
 
         <!-- Header -->
         <tr>
-          <td style="padding:32px 40px 24px;border-bottom:1px solid #E5EAE8">
-            <span style="font-size:20px;font-weight:700;color:#0D4C3C;letter-spacing:-0.3px">Moffu</span>
+          <td style="padding:0 40px 24px;border-bottom:1px solid #E5EAE8">
+            ${moffuEmailLogo(120)}
           </td>
         </tr>
 
@@ -148,7 +149,7 @@ function buildEmailHtml({ inviterName, orgName, role, acceptUrl }: {
             </p>
 
             <a href="${acceptUrl}"
-               style="display:inline-block;background:#0D4C3C;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 28px;letter-spacing:0.1px">
+               style="display:inline-block;background:#0D4C3C;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 28px">
               Accept invitation
             </a>
 

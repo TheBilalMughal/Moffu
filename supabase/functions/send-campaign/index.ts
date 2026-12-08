@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -21,17 +22,17 @@ function buildEmailHtml(bodyText: string, trackOpenUrl: string, trackClickUrl: s
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;padding:32px 16px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px;">
     <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);">
-        <tr><td style="background:#0D4C3C;padding:20px 32px;">
-          <p style="margin:0;color:#fff;font-size:18px;font-weight:700;">Moffu</p>
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;max-width:560px;width:100%;">
+        <tr><td style="background:#fff;padding:0 32px 20px;border-bottom:1px solid #E5E7EB;">
+          ${moffuEmailLogo(120)}
         </td></tr>
         <tr><td style="padding:32px;">
           <div style="font-size:15px;line-height:1.7;color:#374151;">${bodyText.replace(/\n/g, '<br>')}</div>
           <div style="margin-top:28px;text-align:center;">
-            <a href="${trackClickUrl}" style="display:inline-block;background:#0D4C3C;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:14px 32px;border-radius:8px;">Leave a Review</a>
+            <a href="${trackClickUrl}" style="display:inline-block;background:#0D4C3C;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:14px 32px;">Leave a Review</a>
           </div>
         </td></tr>
         <tr><td style="padding:16px 32px;border-top:1px solid #f3f4f6;text-align:center;">

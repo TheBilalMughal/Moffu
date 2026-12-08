@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -321,16 +322,12 @@ async function sendEmail(to: string, subject: string, html: string) {
 
 function emailWrapper(content: string) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
-<body style="margin:0;padding:0;background:#F9FAFB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#F9FAFB;padding:40px 16px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:32px 16px;">
   <tr><td align="center">
     <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-      <tr><td align="center" style="padding-bottom:28px;">
-        <div style="background:#6C55E8;border-radius:12px;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;">
-          <span style="color:#fff;font-size:20px;font-weight:800;line-height:40px;">M</span>
-        </div>
-      </td></tr>
-      <tr><td style="background:#ffffff;border-radius:20px;border:1px solid #E5E7EB;padding:40px;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+      <tr><td style="padding-bottom:24px;">${moffuEmailLogo(120)}</td></tr>
+      <tr><td style="background:#ffffff;padding:0 0 24px;">
         ${content}
       </td></tr>
       <tr><td style="padding-top:24px;text-align:center;">
@@ -350,7 +347,7 @@ function paymentFailedEmailHtml(name: string | null, attempt: number, webUrl: st
       ${greeting}<br/>
       We were unable to process your payment (attempt ${attempt} of 3). Please update your billing details to avoid service interruption.
     </p>
-    <a href="${webUrl}/billing" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;border-radius:12px;text-decoration:none;margin-bottom:24px;">
+    <a href="${webUrl}/billing" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
       Update payment details
     </a>
     <p style="margin:0;font-size:12px;color:#9CA3AF;line-height:1.5;">
@@ -368,7 +365,7 @@ function suspendedEmailHtml(name: string | null, webUrl: string) {
       ${greeting}<br/>
       After 3 unsuccessful payment attempts, your Moffu account has been suspended. Update your billing details to restore access immediately.
     </p>
-    <a href="${webUrl}/billing" style="display:inline-block;background:#DC2626;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;border-radius:12px;text-decoration:none;margin-bottom:24px;">
+    <a href="${webUrl}/billing" style="display:inline-block;background:#DC2626;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
       Restore access
     </a>
     <p style="margin:0;font-size:12px;color:#9CA3AF;line-height:1.5;">
@@ -427,24 +424,17 @@ function receiptEmailHtml({ name, transactionId, planName, billingInterval, subt
     <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
 
       <!-- Logo -->
-      <tr><td align="center" style="padding-bottom:24px;">
-        <table cellpadding="0" cellspacing="0"><tr>
-          <td style="background:#6C55E8;border-radius:10px;width:36px;height:36px;text-align:center;vertical-align:middle;">
-            <span style="color:#fff;font-size:18px;font-weight:900;line-height:36px;">M</span>
-          </td>
-          <td style="padding-left:10px;font-size:20px;font-weight:900;color:#111827;letter-spacing:-0.03em;vertical-align:middle;">Moffu</td>
-        </tr></table>
-      </td></tr>
+      <tr><td style="padding-bottom:24px;">${moffuEmailLogo(120)}</td></tr>
 
       <!-- Card -->
-      <tr><td style="background:#ffffff;border-radius:16px;border:1px solid #E5E7EB;overflow:hidden;">
+      <tr><td style="background:#ffffff;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;">
 
         <!-- Purple header -->
         <table width="100%" cellpadding="0" cellspacing="0">
-          <tr><td style="background:#6C55E8;padding:28px 36px 24px;">
-            <p style="margin:0 0 2px;font-size:11px;font-weight:600;color:rgba(255,255,255,0.65);text-transform:uppercase;letter-spacing:0.08em;">Payment confirmed</p>
-            <h1 style="margin:0;font-size:24px;font-weight:800;color:#ffffff;letter-spacing:-0.02em;">Thank you!</h1>
-            <p style="margin:6px 0 0;font-size:14px;color:rgba(255,255,255,0.75);">${greeting.replace(',', '')} Your ${plan} subscription is now active.</p>
+          <tr><td style="background:#ffffff;padding:24px 36px;border-bottom:1px solid #E5E7EB;">
+            <p style="margin:0 0 2px;font-size:11px;font-weight:600;color:#6C55E8;text-transform:uppercase;letter-spacing:0.08em;">Payment confirmed</p>
+            <h1 style="margin:0;font-size:24px;font-weight:800;color:#111827;letter-spacing:-0.02em;">Thank you!</h1>
+            <p style="margin:6px 0 0;font-size:14px;color:#6B7280;">${greeting.replace(',', '')} Your ${plan} subscription is now active.</p>
           </td></tr>
         </table>
 
@@ -459,7 +449,7 @@ function receiptEmailHtml({ name, transactionId, planName, billingInterval, subt
 
           <!-- Receipt table -->
           <tr><td style="padding-bottom:20px;">
-            <table width="100%" cellpadding="0" cellspacing="0" style="background:#F9FAFB;border-radius:10px;border:1px solid #E5E7EB;overflow:hidden;">
+            <table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;">
               <tr>
                 <td style="padding:10px 16px;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.06em;border-bottom:1px solid #E5E7EB;">Description</td>
                 <td style="padding:10px 16px;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.06em;text-align:right;border-bottom:1px solid #E5E7EB;">Amount</td>
@@ -487,7 +477,7 @@ function receiptEmailHtml({ name, transactionId, planName, billingInterval, subt
               <tr>
                 <td style="padding:6px 0;font-size:12px;color:#9CA3AF;">Status</td>
                 <td style="padding:6px 0;text-align:right;">
-                  <span style="display:inline-block;background:#ECFDF5;color:#059669;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;">Paid</span>
+                  <span style="display:inline-block;color:#059669;font-size:12px;font-weight:700;">Paid</span>
                 </td>
               </tr>
             </table>
@@ -495,7 +485,7 @@ function receiptEmailHtml({ name, transactionId, planName, billingInterval, subt
 
           <!-- CTA -->
           <tr><td style="padding-bottom:24px;">
-            <a href="${billingPortalUrl}" style="display:block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px;border-radius:10px;text-decoration:none;text-align:center;">
+            <a href="${billingPortalUrl}" style="display:block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px;text-decoration:none;text-align:center;">
               View billing &amp; receipts
             </a>
           </td></tr>
