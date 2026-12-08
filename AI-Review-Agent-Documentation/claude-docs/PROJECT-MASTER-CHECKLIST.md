@@ -45,7 +45,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | GOOGLE-010 | Ambiguous write reconciliation | PENDING | - | - |
 | GOOGLE-011 | GBP post creation from portal | IN_PROGRESS | GOOGLE-001 | `google-create-post` Edge Function + `createGooglePost` service method + `PostCreatePanel` UI implemented locally; Edge Function not yet deployed (push nai krna) |
 | GOOGLE-012 | Recover GBP sync when Google rejects a token before its stored expiry | DEPLOYED, AWAITING LIVE CONFIRMATION | GOOGLE-002 | `google-sync-reviews` v52 ACTIVE; refreshes and retries a single GBP 401; Supabase logs confirmed `UNAUTHENTICATED`; authenticated post-deploy sync not yet observed |
-| REVIEWS-001 | Inbox filters/pagination | IMPLEMENTED | - | ReviewsPage: filter tabs (All/Pending/Draft Ready/Replied), star filter, date range, search; scoped to is_selected locations |
+| REVIEWS-001 | Inbox filters/pagination | IMPLEMENTED | - | ReviewsPage: filter tabs, star/date/search/location/flag filters, saved presets, pagination; compact aligned table, separate status/timing columns; scoped to selected locations |
 | REVIEWS-002 | Review detail | IMPLEMENTED | - | Review cards with reviewer name, rating stars, date, review text, location label |
 | REVIEWS-003 | Generate draft | IMPLEMENTED | - | "Generate Draft" button → `ai-generate-draft` edge function → populates editable textarea; records ai_draft usage event |
 | REVIEWS-004 | Regenerate/version | PENDING | - | Single draft only; no version history yet |

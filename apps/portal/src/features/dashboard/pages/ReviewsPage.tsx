@@ -27,6 +27,8 @@ interface Review {
   location_id: string | null; notes: string | null;
   draft_history: DraftHistoryItem[];
   reply_published_at: string | null;
+  reviewer_photo_url?: string | null;
+  reviewer_photo_urls?: string[] | null;
 }
 interface Location { id: string; display_name: string | null; }
 
@@ -832,6 +834,7 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
   const [historyTab, setHistoryTab] = useState(false);
   const [showManual, setShowManual] = useState(false);
   const [manualText, setManualText] = useState('');
+  const [photoOpen, setPhotoOpen] = useState(false);
   const isDrafting = review.status === 'DRAFTING';
   const isPublishing = review.status === 'PUBLISHING';
   const initials = (review.reviewer_name ?? '?').split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase();
@@ -858,6 +861,12 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         />,
         document.body,
       )}
+      {photoOpen && review.reviewer_photo_url && createPortal(
+        <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-6" onClick={() => setPhotoOpen(false)}>
+          <button className="absolute right-5 top-5 text-white text-2xl" aria-label="Close photo">×</button>
+          <img src={review.reviewer_photo_url} alt="Review attachment" className="max-h-[85vh] max-w-[90vw] object-contain" onClick={e => e.stopPropagation()}/>
+        </div>, document.body,
+      )}
 
       <tr onClick={onToggle}
         tabIndex={0}
@@ -879,51 +888,44 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         <td className="px-3 py-3 w-28 text-xs text-[#6B7280] whitespace-nowrap">{fmtDate(review.published_at)}</td>
 
         {/* Reviewer */}
-        <td className="px-3 py-3 w-44">
+        <td className="px-3 py-1.5 w-44">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-[#EDE9FE] text-[#6C55E8] flex items-center justify-center text-xs font-bold flex-shrink-0">{initials}</div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#111827] truncate leading-tight">{review.reviewer_name ?? 'Anonymous'}</p>
+              <p className="text-xs font-medium text-[#111827] truncate leading-tight">{review.reviewer_name ?? 'Anonymous'}</p>
               <Stars rating={review.rating}/>
             </div>
           </div>
         </td>
 
         {/* Location */}
-        <td className="px-3 py-3 w-32">
+        <td className="px-3 py-1.5 w-32">
           <span className="text-xs text-[#6B7280] truncate block max-w-[120px]">{locationName || <span className="text-[#D1D5DB]">—</span>}</span>
         </td>
 
         {/* Review + sentiment */}
-        <td className="px-3 py-3">
+        <td className="px-3 py-1.5">
           <div className="flex flex-col gap-0.5">
-            <p className="text-sm text-[#374151] truncate max-w-sm">{review.body || <span className="italic text-[#C4C9D4]">No written review</span>}</p>
+            <p className="text-xs text-[#374151] truncate max-w-sm">{review.body || <span className="italic text-[#C4C9D4]">No written review</span>}</p>
             <span className={`text-[10px] font-medium ${sentiment.cls}`}>{sentiment.label}</span>
           </div>
         </td>
 
         {/* Status badge + age + response time */}
-        <td className="px-3 py-3 w-32">
+        <td className="px-3 py-1.5 w-28">
           <div className="flex flex-col gap-1">
-            <span className={`inline-flex items-center gap-1.5 w-fit px-2 py-0.5 rounded-lg text-xs font-medium ${
-              uiStatus === 'replied'    ? 'bg-emerald-50 text-emerald-700' :
-              uiStatus === 'draft_ready'? 'bg-blue-50 text-blue-700' :
-                                          'bg-amber-50 text-amber-700'
-            }`}>
+            <span className="inline-flex items-center gap-1.5 w-fit text-xs font-medium text-[#4B5563]">
               <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusDot}`}/>
               {statusLabel}
             </span>
-            {age && <span className={`text-[10px] font-medium ${age.urgency}`}>{age.label}</span>}
-            {responseTimeDays !== null && (
-              <span className={`text-[10px] ${responseTimeDays <= 1 ? 'text-emerald-600' : 'text-[#9CA3AF]'}`}>
-                {responseTimeDays === 0 ? 'Same day' : `${responseTimeDays}d response`}
-              </span>
-            )}
           </div>
+        </td>
+        <td className="px-2 py-1.5 w-28 text-[10px] text-[#9CA3AF]">
+          {age?.label ?? (responseTimeDays !== null ? (responseTimeDays === 0 ? 'Same day reply' : `${responseTimeDays}d to reply`) : '—')}
         </td>
 
         {/* Inline action + flag */}
-        <td className="px-3 py-3 w-44 pr-4" onClick={e => e.stopPropagation()}>
+        <td className="px-3 py-1.5 w-44 pr-4" onClick={e => e.stopPropagation()}>
           <div className="flex items-center gap-2">
             {uiStatus === 'pending' && (
               <button onClick={() => onGenerateDraft(review.id)} disabled={isDrafting}
@@ -938,7 +940,7 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
               <button onClick={() => { setModalInitialText(undefined); setModalOpen(true); }} disabled={isPublishing}
                 className="flex items-center gap-1.5 text-xs font-semibold text-white bg-[#111827] hover:bg-[#6C55E8] px-2.5 py-1.5 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg>
-                Approve & Publish
+                <span className="sr-only">Approve &amp; Publish</span>
               </button>
             )}
             {uiStatus === 'replied' && <span className="text-xs text-[#9CA3AF]">Published</span>}
@@ -965,8 +967,9 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
       {/* Expanded */}
       {expanded && (
         <tr className="bg-[#F9FAFB] border-b border-[#E5E7EB]">
-          <td colSpan={8} className="pl-4 pr-4 py-4">
+          <td colSpan={9} className="pl-4 pr-4 py-4">
             <div className="space-y-4">
+              {review.reviewer_photo_url && <button onClick={e => {e.stopPropagation(); setPhotoOpen(true);}}><img src={review.reviewer_photo_url} alt="Customer review attachment" className="w-20 h-20 object-cover border border-[#E5E7EB]"/></button>}
               {/* Full review */}
               {review.body && (
                 <div>
@@ -1245,11 +1248,12 @@ export function ReviewsPage() {
   const [bulkPublishing, setBulkPublishing] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showChart, setShowChart] = useState(true);
+  const [guideStep, setGuideStep] = useState<number | null>(null);
 
   async function loadReviews() {
     const { data } = await supabase
       .from('reviews')
-      .select('id, reviewer_name, rating, published_at, body, status, reply_draft, reply_text, location_id, notes, draft_history, reply_published_at')
+      .select('id, reviewer_name, reviewer_photo_url, rating, published_at, body, status, reply_draft, reply_text, location_id, notes, draft_history, reply_published_at')
       .order('published_at', { ascending: false });
     if (data) setReviews(data as Review[]);
     setLoading(false);
@@ -1276,13 +1280,18 @@ export function ReviewsPage() {
       if (conn?.auto_publish_schedule) setAutoPublishSchedule(conn.auto_publish_schedule as AutoSchedule);
 
       if (isConn && conn) {
-        // First-time connect: sync all reviews, then auto-draft + publish ALL (force, ignore settings/date filter)
+        // First-time connect: fetch reviews only. Drafting/publishing requires explicit opt-in.
         if (!conn.last_synced_at) {
           setSyncing(true);
           try { await googleService.syncReviews(); } catch {}
           setSyncing(false);
           await loadReviews();
-          await runAutoOperations({ forceAll: true });
+          await runAutoOperations({
+            autoDraft: conn.auto_draft_enabled,
+            draftSchedule: conn.auto_draft_schedule as AutoSchedule,
+            autoPublish: conn.auto_publish_enabled,
+            publishSchedule: conn.auto_publish_schedule as AutoSchedule,
+          });
           return;
         }
 
@@ -1296,6 +1305,12 @@ export function ReviewsPage() {
             try { await googleService.syncReviews(); } catch {}
             setSyncing(false);
             await loadReviews();
+            await runAutoOperations({
+              autoDraft: conn.auto_draft_enabled,
+              draftSchedule: conn.auto_draft_schedule as AutoSchedule,
+              autoPublish: conn.auto_publish_enabled,
+              publishSchedule: conn.auto_publish_schedule as AutoSchedule,
+            });
           }
         }
       }
@@ -1418,7 +1433,11 @@ export function ReviewsPage() {
     }
   }
 
-  async function runAutoOperations({ forceAll = false } = {}) {
+  async function runAutoOperations(overrides?: { autoDraft?: boolean; draftSchedule?: AutoSchedule; autoPublish?: boolean; publishSchedule?: AutoSchedule }) {
+    const shouldAutoDraft = overrides?.autoDraft ?? autoDraftEnabled;
+    const activeDraftSchedule = overrides?.draftSchedule ?? autoDraftSchedule;
+    const shouldAutoPublish = overrides?.autoPublish ?? autoPublishEnabled;
+    const activePublishSchedule = overrides?.publishSchedule ?? autoPublishSchedule;
     const { data: { user } } = await supabase.auth.getUser();
 
     async function notifyLimitHit(title: string, body: string) {
@@ -1432,10 +1451,10 @@ export function ReviewsPage() {
       });
     }
 
-    // Auto Draft: on first sync (forceAll) draft ALL NEW reviews; otherwise respect settings + date filter
-    if (forceAll || (autoDraftEnabled && isScheduleActive(autoDraftSchedule))) {
+    // Auto Draft runs only after explicit opt-in and within its configured schedule.
+    if (shouldAutoDraft && isScheduleActive(activeDraftSchedule)) {
       let draftQuery = supabase.from('reviews').select('id, status').eq('status', 'NEW');
-      if (!forceAll && connectedAt) draftQuery = draftQuery.gte('published_at', connectedAt);
+      if (connectedAt) draftQuery = draftQuery.gte('published_at', connectedAt);
       const { data: newReviews } = await draftQuery;
       const toGenerate = newReviews ?? [];
       if (toGenerate.length > 0) {
@@ -1463,8 +1482,8 @@ export function ReviewsPage() {
       }
     }
 
-    // Auto Publish: on first sync (forceAll) publish ALL DRAFT_READY reviews; otherwise respect settings
-    if (forceAll || (autoPublishEnabled && isScheduleActive(autoPublishSchedule))) {
+    // Auto Publish runs only after explicit opt-in and within its configured schedule.
+    if (shouldAutoPublish && isScheduleActive(activePublishSchedule)) {
       const { data: readyReviews } = await supabase
         .from('reviews').select('id, status, reply_draft').eq('status', 'DRAFT_READY');
       const toPublish = (readyReviews ?? []).filter((r: { reply_draft: string | null }) => r.reply_draft);
@@ -1697,7 +1716,6 @@ async function handleFlag(id: string) {
           onExportSelected={handleExportSelected}
         />
       )}
-
       {/* Header */}
       <div className="relative z-10 px-4 md:px-10 py-4 flex items-center justify-between gap-4 flex-shrink-0 backdrop-blur-sm">
         <div>
@@ -1710,6 +1728,17 @@ async function handleFlag(id: string) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
             </svg>
           </button>
+          <span className="text-[10px] text-[#9CA3AF]">Chart icon shows or hides the chart</span>
+          <div className="relative">
+            <button onClick={() => setGuideStep(guideStep === null ? 0 : null)} className="flex items-center gap-1.5 text-xs text-[#6B7280] underline underline-offset-2">How automation works <span aria-hidden="true">↓</span></button>
+            {guideStep !== null && <div className="absolute right-0 top-full mt-3 z-[80] w-[min(340px,calc(100vw-2rem))] bg-white border border-[#E5E7EB] shadow-xl p-4 text-left">
+              <span className="absolute -top-2 right-8 w-3 h-3 rotate-45 bg-white border-l border-t border-[#E5E7EB]"/>
+              <div className="flex items-center justify-between mb-2"><span className="text-[10px] uppercase tracking-wider text-[#9CA3AF]">Step {guideStep + 1} of 4</span><button onClick={() => setGuideStep(null)} aria-label="Close guide" className="text-[#9CA3AF]">×</button></div>
+              <h3 className="text-sm font-semibold text-[#111827]">{['Auto Sync','Auto Draft','Auto Publish','Sync Reviews'][guideStep]}</h3>
+              <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">{['Automatically checks Google for new reviews on the selected interval.','Creates editable drafts for newly synced reviews after you enable it.','Publishes eligible drafts to Google only after you explicitly enable this setting.','Fetches the latest reviews now; enabled Auto Draft/Publish rules may then run.'][guideStep]}</p>
+              <div className="flex justify-between mt-4"><button onClick={() => setGuideStep(null)} className="text-xs text-[#6B7280]">Skip</button><button onClick={() => guideStep === 3 ? setGuideStep(null) : setGuideStep(guideStep + 1)} className="px-3 py-1.5 bg-[#111827] text-white text-xs">{guideStep === 3 ? 'Done' : 'Next'}</button></div>
+            </div>}
+          </div>
           <button onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts"
             className="p-2 rounded-lg text-[#9CA3AF] hover:text-[#374151] hover:bg-[#F3F4F6] transition-colors">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1771,10 +1800,9 @@ async function handleFlag(id: string) {
 
       {/* Chart — full width, only rendered when visible */}
       {showChart && (
-        <div className="px-4 md:px-10 pt-4 pb-5 flex-shrink-0">
-          <div className="relative bg-white/70 backdrop-blur-md rounded-2xl border border-white/60 shadow-lg shadow-black/5 px-6 py-5">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#6C55E8]/3 via-transparent to-transparent pointer-events-none rounded-2xl"/>
-            <div className="relative">
+        <div className="sticky top-0 z-20 px-4 md:px-10 pt-4 pb-5 flex-shrink-0 bg-white/95 backdrop-blur-sm">
+          <div className="bg-white border border-[#E5E7EB] shadow-sm px-6 py-5">
+          <div className="relative">
               <ReviewsLineChart
                 reviews={activeReviews}
                 totalReviews={activeReviews.length}
@@ -1785,7 +1813,7 @@ async function handleFlag(id: string) {
                 within48h={within48h}
                 showLines={showChart}
               />
-            </div>
+          </div>
           </div>
         </div>
       )}
@@ -1923,6 +1951,10 @@ async function handleFlag(id: string) {
             {/* Table header — never scrolls */}
             <div className="flex-shrink-0 border-b border-[#E5E7EB] bg-[#F9FAFB] overflow-x-auto">
               <table className="w-full min-w-[700px]">
+                <colgroup>
+                  <col className="w-10"/><col className="w-28"/><col className="w-44"/><col className="w-32"/><col/>
+                  <col className="w-28"/><col className="w-28"/><col className="w-44"/><col className="w-6"/>
+                </colgroup>
                 <thead>
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
@@ -1941,7 +1973,8 @@ async function handleFlag(id: string) {
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-44">Reviewer</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-32">Location</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider">Review</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-32">Status</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-28">Status</th>
+                    <th className="px-2 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-28">Timing</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-44 pr-4">Action</th>
                     <th className="w-6"/>
                   </tr>
@@ -1957,7 +1990,8 @@ async function handleFlag(id: string) {
                   <col className="w-44"/>
                   <col className="w-32"/>
                   <col/>
-                  <col className="w-32"/>
+                  <col className="w-28"/>
+                  <col className="w-28"/>
                   <col className="w-44"/>
                   <col className="w-6"/>
                 </colgroup>
