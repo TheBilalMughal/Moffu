@@ -69,19 +69,14 @@ export interface PaddleTransaction {
   created_at: string;
 }
 
-function periodWindow(sub: Subscription, resetCadence: 'weekly' | 'monthly'): { start: Date; end: Date } {
+function periodWindow(resetCadence: 'weekly' | 'monthly'): { start: Date; end: Date } {
+  const now = new Date();
   if (resetCadence === 'weekly') {
-    const anchor = new Date(sub.current_period_start);
-    const now = new Date();
-    const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-    const weeksSinceAnchor = Math.floor((now.getTime() - anchor.getTime()) / msPerWeek);
-    const start = new Date(anchor.getTime() + weeksSinceAnchor * msPerWeek);
-    const end = new Date(start.getTime() + msPerWeek);
-    return { start, end };
+    return { start: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), end: now };
   }
   return {
-    start: new Date(sub.current_period_start),
-    end: new Date(sub.current_period_end),
+    start: new Date(now.getFullYear(), now.getMonth(), 1),
+    end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
   };
 }
 
@@ -188,7 +183,7 @@ export const billingService = {
     const draftEnt = plan?.entitlements['ai_drafts'];
     const replyEnt = plan?.entitlements['published_replies'];
     const resetCadence = (draftEnt?.usage_reset ?? 'monthly') as 'weekly' | 'monthly';
-    const { start, end } = periodWindow(sub, resetCadence);
+    const { start, end } = periodWindow(resetCadence);
 
     const { data: events } = await supabase
       .from('usage_events')
@@ -205,7 +200,7 @@ export const billingService = {
       ai_drafts_limit: draftEnt?.value_type === 'UNLIMITED' ? null : (draftEnt?.limit_value ?? null),
       published_replies_used: repliesUsed,
       published_replies_limit: replyEnt?.value_type === 'UNLIMITED' ? null : (replyEnt?.limit_value ?? null),
-      reset_label: (() => {
+      reset_label: resetCadence === 'weekly' ? 'Rolling 7 days' : (() => {
         const msLeft = end.getTime() - Date.now();
         const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
         if (daysLeft <= 0) return 'Resets today';
@@ -262,14 +257,14 @@ export const billingService = {
     if (!ent || ent.value_type === 'UNLIMITED') return { allowed: true, used: 0, limit: null };
 
     const resetCadence = (ent.usage_reset ?? 'monthly') as 'weekly' | 'monthly';
-    const { start, end } = periodWindow(sub, resetCadence);
+    const { start, end } = periodWindow(resetCadence);
 
     const { count } = await supabase
       .from('usage_events')
       .select('*', { count: 'exact', head: true })
       .eq('event_type', eventType)
       .gte('created_at', start.toISOString())
-      .lte('created_at', end.toISOString());
+      .lt('created_at', end.toISOString());
 
     const used = count ?? 0;
     const limit = ent.limit_value ?? 0;

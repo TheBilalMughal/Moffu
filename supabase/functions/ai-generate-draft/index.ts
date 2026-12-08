@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { isReviewAutomationActive } from '../_shared/review-automation.ts';
 import { moffuEmailLogo } from '../_shared/email-brand.ts';
 
 async function checkAndRecordUsage(
@@ -32,6 +33,15 @@ function json(data: unknown, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json', ...corsHeaders },
   });
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  const left = new TextEncoder().encode(a);
+  const right = new TextEncoder().encode(b);
+  let diff = left.length ^ right.length;
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i++) diff |= (left[i] ?? 0) ^ (right[i] ?? 0);
+  return diff === 0;
 }
 
 // ── AI provider calls ─────────────────────────────────────────────────────────
@@ -210,50 +220,85 @@ Deno.serve(async (req) => {
 
   try {
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader) return json({ error: 'Unauthorized' }, 401);
-
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-    const { data: { user }, error: userError } = await supabase.auth.getUser(
-      authHeader.replace('Bearer ', '')
-    );
-    if (userError || !user) return json({ error: 'Unauthorized' }, 401);
+    const internalSecret = req.headers.get('x-sync-secret') ?? '';
+    let isInternalAutomation = false;
+    if (internalSecret) {
+      const { data: secretRow } = await supabase.from('platform_settings')
+        .select('value').eq('key', 'sync_reviews_secret').maybeSingle();
+      isInternalAutomation = !!secretRow?.value && constantTimeEqual(internalSecret, secretRow.value);
+    }
+    if (!authHeader && !isInternalAutomation) return json({ error: 'Unauthorized' }, 401);
+
+    let userId: string | null = null;
+    if (authHeader) {
+      const { data: { user }, error: userError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
+      if (userError || !user) return json({ error: 'Unauthorized' }, 401);
+      userId = user.id;
+    }
 
     const { review_id } = await req.json();
     if (!review_id) return json({ error: 'Missing review_id' }, 400);
 
-    // ── Load everything in parallel ──────────────────────────────────────────
     const [
-      { data: aiSetting },
       { data: review },
-      { data: globalBrain },
+      { data: aiSetting },
     ] = await Promise.all([
-      supabase
-        .from('ai_settings')
-        .select('provider, api_key, model')
-        .eq('is_active', true)
-        .maybeSingle(),
-      supabase
-        .from('reviews')
-        .select('reviewer_name, rating, body, location_id')
-        .eq('id', review_id)
-        .eq('user_id', user.id)
-        .single(),
-      supabase
-        .from('brand_brain')
-        .select('*')
-        .eq('user_id', user.id)
-        .maybeSingle(),
+      (() => {
+        let query = supabase.from('reviews')
+          .select('reviewer_name, rating, body, location_id, user_id, status')
+          .eq('id', review_id);
+        if (userId) query = query.eq('user_id', userId);
+        return query.maybeSingle();
+      })(),
+      supabase.from('ai_settings').select('provider, api_key, model').eq('is_active', true).maybeSingle(),
     ]);
+    if (!review) return json({ error: 'Review not found' }, 404);
+    userId = review.user_id;
+
+    if (isInternalAutomation) {
+      if (review.status !== 'NEW') return json({ error: 'Review is no longer pending Auto Draft' }, 409);
+      if (!review.location_id) return json({ error: 'Review has no location' }, 409);
+      const { data: location } = await supabase.from('google_locations')
+        .select('id, connection_id, is_selected')
+        .eq('id', review.location_id)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!location?.is_selected) return json({ error: 'Location is not active' }, 403);
+      const { data: connection } = await supabase.from('google_connections')
+        .select('state, auto_draft_enabled, auto_draft_schedule, auto_draft_timezone, review_automation_setup_completed_at')
+        .eq('id', location.connection_id)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!connection || connection.state !== 'CONNECTED' || !connection.auto_draft_enabled || !connection.review_automation_setup_completed_at ||
+          !isReviewAutomationActive(connection.auto_draft_schedule, connection.auto_draft_timezone)) {
+        return json({ error: 'Auto Draft is disabled or outside its schedule' }, 403);
+      }
+      const { data: claimed } = await supabase.from('reviews')
+        .update({ status: 'DRAFTING' })
+        .eq('id', review_id)
+        .eq('user_id', userId)
+        .eq('status', 'NEW')
+        .select('id')
+        .maybeSingle();
+      if (!claimed) return json({ error: 'Review is already being processed' }, 409);
+    }
+
+    // ── Load everything in parallel ──────────────────────────────────────────
+    const { data: globalBrain } = await supabase
+      .from('brand_brain')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
 
     if (!aiSetting) return json({ error: 'No AI provider configured. Please set one in the admin panel.' }, 503);
-    if (!review)    return json({ error: 'Review not found' }, 404);
 
     // Resolve the active package on the server. Client-side tab locks are only
     // presentation; they must never decide which instructions reach the model.
     const { data: subscription, error: subscriptionError } = await supabase
       .from('subscriptions')
       .select('plan_id')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .in('status', ['active', 'trialing'])
       .order('created_at', { ascending: false })
       .limit(1)
@@ -282,8 +327,11 @@ Deno.serve(async (req) => {
         : (Number(stepsEntitlement.limit_value ?? 0) & 63);
 
     // Check AI draft usage limit
-    const limitCheck = await checkAndRecordUsage(supabase, user.id, 'ai_draft', review_id);
+    const limitCheck = await checkAndRecordUsage(supabase, userId, 'ai_draft', review_id);
     if (!limitCheck.allowed) {
+      if (isInternalAutomation) {
+        await supabase.from('reviews').update({ status: 'NEW' }).eq('id', review_id).eq('status', 'DRAFTING');
+      }
       const msg = limitCheck.limit === 0
         ? 'No active subscription found. Please contact support.'
         : `AI draft limit reached (${limitCheck.used}/${limitCheck.limit} used this period).`;
@@ -296,7 +344,7 @@ Deno.serve(async (req) => {
       const { data: ov } = await supabase
         .from('brand_brain_overrides')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .eq('location_id', review.location_id)
         .maybeSingle();
       locOverride = ov ?? null;
@@ -466,12 +514,12 @@ Deno.serve(async (req) => {
         .from('reviews')
         .update({ reply_draft: draft, status: newStatus })
         .eq('id', review_id)
-        .eq('user_id', user.id),
+        .eq('user_id', userId),
     ]);
 
     // ── Usage threshold notifications ─────────────────────────────────────
     // Fire-and-forget: don't block the response
-    sendUsageNotificationIfNeeded(supabase, user.id, limitCheck.used + 1, limitCheck.limit).catch(e =>
+    sendUsageNotificationIfNeeded(supabase, userId, limitCheck.used + 1, limitCheck.limit).catch(e =>
       console.error('Usage notification error:', e),
     );
 

@@ -21,6 +21,8 @@ export interface GoogleConnection {
   auto_draft_schedule: AutoSchedule;
   auto_publish_enabled: boolean;
   auto_publish_schedule: AutoSchedule;
+  review_automation_setup_completed_at: string | null;
+  auto_draft_timezone: string;
 }
 
 export interface GoogleLocation {
@@ -74,7 +76,7 @@ export const googleService = {
     if (!user) return { data: null };
     const { data, error } = await supabase
       .from('google_connections')
-      .select('id, state, google_email, connected_at, last_synced_at, error_message, auto_sync_enabled, auto_sync_interval, auto_draft_enabled, auto_draft_schedule, auto_publish_enabled, auto_publish_schedule')
+      .select('id, state, google_email, connected_at, last_synced_at, error_message, auto_sync_enabled, auto_sync_interval, auto_draft_enabled, auto_draft_schedule, auto_publish_enabled, auto_publish_schedule, review_automation_setup_completed_at, auto_draft_timezone')
       .eq('user_id', user.id)
       .maybeSingle();
     if (error) return { error: error.message };
@@ -93,6 +95,8 @@ export const googleService = {
   async updateAutoDraftPublish(connectionId: string, updates: Partial<{
     auto_draft_enabled: boolean; auto_draft_schedule: AutoSchedule;
     auto_publish_enabled: boolean; auto_publish_schedule: AutoSchedule;
+    auto_draft_timezone: string;
+    review_automation_setup_completed_at: string;
   }>): Promise<{ error?: string }> {
     const { error } = await supabase
       .from('google_connections')
