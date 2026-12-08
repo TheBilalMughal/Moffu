@@ -1800,9 +1800,10 @@ async function handleFlag(id: string) {
 
       {/* Chart — full width, only rendered when visible */}
       {showChart && (
-        <div className="sticky top-0 z-20 px-4 md:px-10 pt-4 pb-5 flex-shrink-0 bg-white/95 backdrop-blur-sm">
-          <div className="bg-white border border-[#E5E7EB] shadow-sm px-6 py-5">
-          <div className="relative">
+        <div className="px-4 md:px-10 pt-4 pb-5 flex-shrink-0">
+          <div className="relative bg-white/70 backdrop-blur-md rounded-2xl border border-white/60 shadow-lg shadow-black/5 px-6 py-5">
+            <div className="absolute inset-0 bg-gradient-to-br from-[#6C55E8]/3 via-transparent to-transparent pointer-events-none rounded-2xl"/>
+            <div className="relative">
               <ReviewsLineChart
                 reviews={activeReviews}
                 totalReviews={activeReviews.length}
@@ -1813,7 +1814,7 @@ async function handleFlag(id: string) {
                 within48h={within48h}
                 showLines={showChart}
               />
-          </div>
+            </div>
           </div>
         </div>
       )}
