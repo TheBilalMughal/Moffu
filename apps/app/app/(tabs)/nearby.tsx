@@ -397,7 +397,7 @@ export default function NearbyPage() {
   function focusBusiness(biz: Business) {
     setSelected(biz);
     if (Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)) {
-      const nextRegion = { latitude: biz.latitude!, longitude: biz.longitude!, latitudeDelta: 0.009, longitudeDelta: 0.009 };
+      const nextRegion = { latitude: biz.latitude!, longitude: biz.longitude!, latitudeDelta: 0.006, longitudeDelta: 0.006 };
       moveCameraTo(nextRegion, 400);
     }
   }
