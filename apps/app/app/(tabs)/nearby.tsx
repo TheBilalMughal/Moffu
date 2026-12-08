@@ -670,7 +670,7 @@ export default function NearbyPage() {
           <Logo biz={selected} size={42} />
           <View style={{ flex: 1 }}><Text numberOfLines={1} style={[styles.businessName, { color: textColor }]}>{displayName(selected)}</Text><Text style={[styles.metaText, { color: secondary }]}>{selected.avg_rating != null ? `★ ${selected.avg_rating.toFixed(1)} · ` : ''}{distanceLabel(businessesWithDistance.find(row => row.biz.id === selected.id)?.km ?? null)}</Text><Text style={[styles.cardPosition, { color: secondary }]}>{selectedIndex + 1} of {filtered.length} · Swipe for more</Text></View>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => void openCall(selected)} style={styles.closeMapSelected} accessibilityLabel="Call business"><Feather name="phone" size={16} color={secondary} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => void openCall(selected)} style={[styles.iconButton, { backgroundColor: canvas }]} accessibilityLabel="Call business"><Feather name="phone" size={17} color={PURPLE} /></TouchableOpacity>
         <TouchableOpacity onPress={() => setSelected(null)} style={styles.closeMapSelected} accessibilityLabel="Close selected business"><Feather name="x" size={17} color={secondary} /></TouchableOpacity>
       </Animated.View>}
 
@@ -728,6 +728,7 @@ export default function NearbyPage() {
               <View style={styles.detailButtons}>
                 <TouchableOpacity style={styles.primaryDetailButton} onPress={() => { closeDetails(); closeList(); router.push(`/business/${selected.id}`); }} activeOpacity={0.85}><Text style={styles.primaryDetailText}>View business</Text><Feather name="arrow-up-right" size={16} color="#FFFFFF" /></TouchableOpacity>
                 <TouchableOpacity style={[styles.secondaryDetailButton, { borderColor: outline }]} onPress={() => void openDirections(selected)} activeOpacity={0.8}><Feather name="navigation" size={16} color={PURPLE} /><Text style={[styles.secondaryDetailText, { color: textColor }]}>Directions</Text></TouchableOpacity>
+                <TouchableOpacity style={[styles.secondaryDetailButton, { borderColor: outline }]} onPress={() => void openCall(selected)} activeOpacity={0.8} accessibilityLabel="Call business"><Feather name="phone" size={16} color={PURPLE} /><Text style={[styles.secondaryDetailText, { color: textColor }]}>Call</Text></TouchableOpacity>
               </View>
             </ScrollView>
           </View>}

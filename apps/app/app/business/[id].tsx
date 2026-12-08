@@ -362,6 +362,10 @@ export default function BusinessDetailPage() {
               <Feather name="chevron-right" size={13} color={subInk} />
             </TouchableOpacity>
           ) : null}
+          <TouchableOpacity style={[styles.callBusinessButton, { borderTopColor: border }]} onPress={() => void openCall()} activeOpacity={0.75} accessibilityLabel="Call business">
+            <Feather name="phone" size={16} color={purpleText} />
+            <Text style={[styles.callBusinessText, { color: ink }]}>Call business</Text>
+          </TouchableOpacity>
         </View>
         </Animated.View>
 
@@ -503,6 +507,10 @@ export default function BusinessDetailPage() {
             <Feather name="chevron-right" size={13} color={subInk} />
           </TouchableOpacity>
         ) : null}
+        <TouchableOpacity style={[styles.callBusinessButton, { borderTopColor: border }]} onPress={() => void openCall()} activeOpacity={0.75} accessibilityLabel="Call business">
+          <Feather name="phone" size={16} color={purpleText} />
+          <Text style={[styles.callBusinessText, { color: ink }]}>Call business</Text>
+        </TouchableOpacity>
       </Animated.View>
 
       {/* ── Header buttons bar (always on top) ───────────────────────────── */}
@@ -599,6 +607,15 @@ const styles = StyleSheet.create({
     marginTop: 10, paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  callBusinessButton: {
+    minHeight: 44,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 2,
+  },
+  callBusinessText: { fontSize: 13, fontWeight: '600' },
   addressText: { flex: 1, fontSize: 12 },
 
   card: {
