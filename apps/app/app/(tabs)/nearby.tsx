@@ -162,8 +162,9 @@ export default function NearbyPage() {
   const mapRef = useRef<MapView>(null);
   const expectedCameraCenter = useRef<Coordinates | null>(null);
   const suggestionRequestId = useRef(0);
-  const { height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const listTranslateY = useRef(new Animated.Value(screenHeight)).current;
+  const selectedCardTranslateX = useRef(new Animated.Value(0)).current;
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [loading, setLoading] = useState(true);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
@@ -387,12 +388,29 @@ export default function NearbyPage() {
     onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_, gesture) => {
-      if (selectedIndex < 0) return;
+      if (selectedIndex < 0 || Math.abs(gesture.dx) < 40) return;
       const nextIndex = selectedIndex + (gesture.dx < 0 ? 1 : -1);
       const next = filtered[nextIndex];
-      if (next) focusBusiness(next.biz);
+      if (!next) return;
+      const direction = gesture.dx < 0 ? -1 : 1;
+      Animated.timing(selectedCardTranslateX, {
+        toValue: direction * screenWidth,
+        duration: 140,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (!finished) return;
+        focusBusiness(next.biz);
+        selectedCardTranslateX.setValue(-direction * screenWidth);
+        Animated.spring(selectedCardTranslateX, {
+          toValue: 0,
+          useNativeDriver: true,
+          damping: 24,
+          stiffness: 260,
+          mass: 0.75,
+        }).start();
+      });
     },
-  }), [filtered, selectedIndex]);
+  }), [filtered, screenWidth, selectedCardTranslateX, selectedIndex]);
 
   function focusBusiness(biz: Business) {
     setSelected(biz);
@@ -574,13 +592,13 @@ export default function NearbyPage() {
         {locationLoading ? <ActivityIndicator size="small" color={PURPLE} /> : <Feather name="crosshair" size={20} color={PURPLE} />}
       </TouchableOpacity>
 
-      {selected && selectedIndex >= 0 && !listOpen && <View style={[styles.mapSelected, { bottom: insets.bottom + 108, backgroundColor: surface }]} {...selectedCardPan.panHandlers}>
+      {selected && selectedIndex >= 0 && !listOpen && <Animated.View style={[styles.mapSelected, { bottom: insets.bottom + 108, backgroundColor: surface, transform: [{ translateX: selectedCardTranslateX }] }]} {...selectedCardPan.panHandlers}>
         <TouchableOpacity style={styles.mapSelectedBody} onPress={() => { setDetailOpen(true); }} activeOpacity={0.8} accessibilityHint="Swipe left or right to browse other businesses on the map">
           <Logo biz={selected} size={42} />
           <View style={{ flex: 1 }}><Text numberOfLines={1} style={[styles.businessName, { color: textColor }]}>{displayName(selected)}</Text><Text style={[styles.metaText, { color: secondary }]}>{selected.avg_rating != null ? `★ ${selected.avg_rating.toFixed(1)} · ` : ''}{distanceLabel(businessesWithDistance.find(row => row.biz.id === selected.id)?.km ?? null)}</Text><Text style={[styles.cardPosition, { color: secondary }]}>{selectedIndex + 1} of {filtered.length} · Swipe for more</Text></View>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setSelected(null)} style={styles.closeMapSelected} accessibilityLabel="Close selected business"><Feather name="x" size={17} color={secondary} /></TouchableOpacity>
-      </View>}
+      </Animated.View>}
 
       <TouchableOpacity style={[styles.resultsButton, { bottom: insets.bottom + 22, backgroundColor: INK }]} onPress={openList} activeOpacity={0.85}>
         <Feather name="list" size={18} color="#FFFFFF" /><Text style={styles.resultsButtonText}>View businesses</Text><View style={styles.resultCount}><Text style={styles.resultCountText}>{filtered.length}</Text></View>
