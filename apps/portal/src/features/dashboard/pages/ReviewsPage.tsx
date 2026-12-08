@@ -1736,13 +1736,13 @@ async function handleFlag(id: string) {
           <h1 className="text-xl font-bold text-[#111827]">Reviews</h1>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
-          <button onClick={() => setShowChart(s => !s)} title={showChart ? 'Hide chart' : 'Show chart'}
+          <span className="text-[10px] text-[#9CA3AF]">Show/hide chart</span>
+          <button type="button" aria-label={showChart ? 'Hide chart' : 'Show chart'} onClick={() => setShowChart(s => !s)} title={showChart ? 'Hide chart' : 'Show chart'}
             className={`p-2 rounded-lg transition-colors ${showChart ? 'text-[#6C55E8] bg-[#EDE9FE]' : 'text-[#9CA3AF] hover:text-[#374151] hover:bg-[#F3F4F6]'}`}>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
             </svg>
           </button>
-          <span className="text-[10px] text-[#9CA3AF]">Chart icon shows or hides the chart</span>
           <div className="relative">
             <button onClick={() => setGuideStep(guideStep === null ? 0 : null)} className="flex items-center gap-1.5 text-xs text-[#6B7280] underline underline-offset-2">How automation works <span aria-hidden="true">↓</span></button>
             {guideStep !== null && <div className="absolute right-0 top-full mt-3 z-[80] w-[min(340px,calc(100vw-2rem))] bg-white border border-[#E5E7EB] shadow-xl p-4 text-left">
