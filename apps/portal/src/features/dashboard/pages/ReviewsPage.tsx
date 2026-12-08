@@ -927,8 +927,9 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         <td className="px-3 py-1.5 w-44 pr-4" onClick={e => e.stopPropagation()}>
           <div className="flex items-center gap-2">
             {uiStatus === 'pending' && (
-              <button onClick={() => onGenerateDraft(review.id)} disabled={isDrafting}
-                className="flex items-center gap-1.5 text-xs font-medium text-[#6C55E8] hover:text-[#374151] border border-[#6C55E8]/30 hover:border-[#6C55E8] bg-white hover:bg-[#F3F4F6] px-2.5 py-1.5 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap">
+              <button type="button" onClick={() => onGenerateDraft(review.id)} disabled={isDrafting}
+                aria-label={isDrafting ? 'Generating draft' : 'Generate draft'}
+                className="inline-flex h-8 w-32 flex-shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#F1EEFF] px-2 text-xs font-medium text-[#5942C5] transition-colors hover:bg-[#E7E1FF] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap">
                 <svg className={`w-3.5 h-3.5 ${isDrafting ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
                 </svg>
@@ -936,10 +937,11 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
               </button>
             )}
             {uiStatus === 'draft_ready' && (
-              <button onClick={() => { setModalInitialText(undefined); setModalOpen(true); }} disabled={isPublishing}
-                className="flex items-center gap-1.5 text-xs font-semibold text-white bg-[#111827] hover:bg-[#6C55E8] px-2.5 py-1.5 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap">
+              <button type="button" onClick={() => { setModalInitialText(undefined); setModalOpen(true); }} disabled={isPublishing}
+                aria-label="Review and publish reply" title="Review and publish reply"
+                className="inline-flex h-8 w-32 flex-shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#6C55E8] px-2 text-xs font-medium text-white transition-colors hover:bg-[#5942C5] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg>
-                <span className="sr-only">Approve &amp; Publish</span>
+                Publish
               </button>
             )}
             {uiStatus === 'replied' && <span className="text-xs text-[#9CA3AF]">Published</span>}
