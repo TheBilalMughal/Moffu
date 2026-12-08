@@ -476,7 +476,7 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 - Called by DB trigger `on_auth_user_created_welcome_email` on `auth.users` INSERT via `pg_net`
 - Migration `20261113000002_welcome_email_trigger.sql` applies the trigger
 - Auth: `x-webhook-secret` header validated against `WELCOME_WEBHOOK_SECRET` Edge Function secret; secret value must also be set as a Postgres DB setting: `ALTER DATABASE postgres SET app.welcome_webhook_secret = '<value>';`
-- Content: Gen Z flat design, features list, Free Plan callout, dashboard CTA, upgrade link to `/pricing`
+- Content: founder-style personal welcome signed by Bilal Mughal, Founder & CEO; live plan and included features; Google Business connect CTA; states AI replies remain drafts until the user approves publication.
 - From `notifications@moffu.pro`, reply-to `support@moffu.pro`
 
 **Required secrets (not yet set):**

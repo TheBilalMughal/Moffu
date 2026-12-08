@@ -136,7 +136,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | JOB-009 | Cleanup jobs | PENDING | - | - |
 | JOB-010 | Usage aggregation | PENDING | - | - |
 | JOB-011 | Fair throttling | PENDING | - | - |
-| EMAIL-001 | Resend adapter | IMPLEMENTED | - | Resend API used by transactional and campaign Edge Functions; `RESEND_API_KEY` set in Supabase secrets. Local email-branding update adds shared real Moffu wordmark and flat email shells across all code-managed templates; live Edge Function deployment remains pending. |
+| EMAIL-001 | Resend adapter | IMPLEMENTED | - | Resend API used by transactional and campaign Edge Functions; `RESEND_API_KEY` set in Supabase secrets. Shared actual Moffu wordmark and flat email shells are used in code-managed templates. New-signup welcome email includes a personal note signed by Bilal Mughal, Founder & CEO. The latest welcome-email copy change is local and needs a function redeploy. |
 | EMAIL-002 | Template versions/locales | PENDING | - | - |
 | EMAIL-003 | Recipient permission recheck | PENDING | - | - |
 | EMAIL-004 | Delivery webhooks | PENDING | - | - |

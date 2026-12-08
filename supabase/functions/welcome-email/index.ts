@@ -46,7 +46,7 @@ serve(async (req) => {
 
   await sendEmail(
     email,
-    'Welcome to Moffu',
+    'Welcome to Moffu — a note from Bilal',
     welcomeEmailHtml({ name, appUrl, webUrl, planName, planFeatures, billingInterval }),
   );
 
@@ -111,20 +111,21 @@ function welcomeEmailHtml({ name, appUrl, webUrl, planName, planFeatures, billin
 
           <!-- Header -->
           <tr><td style="padding-bottom:6px;">
-            <p style="margin:0;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.08em;">New Account</p>
+            <p style="margin:0;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.08em;">A note from our founder</p>
           </td></tr>
           <tr><td style="padding-bottom:4px;">
             <h1 style="margin:0;font-size:22px;font-weight:800;color:#1A1A1A;letter-spacing:-0.02em;">Welcome to Moffu</h1>
           </td></tr>
           <tr><td style="padding-bottom:28px;border-bottom:1px solid #F0F0F0;">
-            <p style="margin:0;font-size:13px;color:#9CA3AF;">Your account is active and ready to use.</p>
+            <p style="margin:0;font-size:13px;color:#9CA3AF;">A personal welcome from Bilal Mughal, Founder &amp; CEO.</p>
           </td></tr>
 
           <!-- Greeting + intro -->
           <tr><td style="padding-top:24px;padding-bottom:24px;border-bottom:1px solid #F0F0F0;">
             <p style="margin:0;font-size:14px;color:#374151;line-height:1.75;">
               ${greeting}<br/><br/>
-              Your account is live. Connect your Google Business Profile and reviews will start syncing automatically. You can generate AI reply drafts and publish them straight to Google from one place.
+              Thank you for joining Moffu. We’re building Moffu to help businesses stay on top of customer feedback and prepare thoughtful replies that still sound like them. I hope it makes this part of your day easier.<br/><br/>
+              To get started, connect your Google Business Profile. Your reviews will sync into Moffu, and you can generate reply drafts for your team to review. Nothing is published to Google until you approve it.
             </p>
           </td></tr>
 
@@ -167,8 +168,12 @@ function welcomeEmailHtml({ name, appUrl, webUrl, planName, planFeatures, billin
           <!-- Support -->
           <tr><td style="padding-top:20px;">
             <p style="margin:0;font-size:12px;color:#9CA3AF;line-height:1.6;">
-              Questions? Reply to this email or write to <a href="mailto:support@moffu.pro" style="color:#6C55E8;text-decoration:none;">support@moffu.pro</a>
+              Have a question or an idea that would make Moffu more useful? Reply to this email or write to <a href="mailto:support@moffu.pro" style="color:#6C55E8;text-decoration:none;">support@moffu.pro</a>. We’d love to hear from you.
             </p>
+          </td></tr>
+
+          <tr><td style="padding-top:20px;">
+            <p style="margin:0;font-size:14px;color:#374151;line-height:1.7;">Warmly,<br/><strong style="color:#111827;">Bilal Mughal</strong><br/>Founder &amp; CEO, Moffu</p>
           </td></tr>
 
         </table>
