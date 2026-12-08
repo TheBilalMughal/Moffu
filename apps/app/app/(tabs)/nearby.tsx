@@ -58,6 +58,20 @@ function initials(name: string): string {
 
 function displayName(biz: Business): string { return biz.gbp_name || biz.name; }
 
+function boundsForRegion(region: Region): BoundingBox {
+  const normalizeLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
+  return {
+    northEast: {
+      latitude: Math.min(90, region.latitude + region.latitudeDelta / 2),
+      longitude: normalizeLongitude(region.longitude + region.longitudeDelta / 2),
+    },
+    southWest: {
+      latitude: Math.max(-90, region.latitude - region.latitudeDelta / 2),
+      longitude: normalizeLongitude(region.longitude - region.longitudeDelta / 2),
+    },
+  };
+}
+
 export default function NearbyPage() {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
@@ -141,7 +155,9 @@ export default function NearbyPage() {
       const coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
       setUserLocation(coords);
       setLocationDenied(false);
-      mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.045, longitudeDelta: 0.045 }, 450);
+      const nextRegion = { ...coords, latitudeDelta: 0.045, longitudeDelta: 0.045 };
+      setRegion(nextRegion);
+      mapRef.current?.animateToRegion(nextRegion, 450);
     } catch (error) {
       console.warn('Could not get current location:', error);
       if (showDenied) Alert.alert('Location unavailable', 'Your current location could not be read. Please try again.');
@@ -287,7 +303,9 @@ export default function NearbyPage() {
   function focusBusiness(biz: Business) {
     setSelected(biz);
     if (Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude)) {
-      mapRef.current?.animateToRegion({ latitude: biz.latitude!, longitude: biz.longitude!, latitudeDelta: 0.009, longitudeDelta: 0.009 }, 400);
+      const nextRegion = { latitude: biz.latitude!, longitude: biz.longitude!, latitudeDelta: 0.009, longitudeDelta: 0.009 };
+      setRegion(nextRegion);
+      mapRef.current?.animateToRegion(nextRegion, 400);
     }
   }
 
@@ -345,8 +363,7 @@ export default function NearbyPage() {
     setListOpen(true);
     setListLoading(true);
     try {
-      const bounds = await mapRef.current?.getMapBoundaries();
-      if (!bounds) return;
+      const bounds = boundsForRegion(region);
       const rows = await loadMapBusinesses(bounds);
       setMapListBusinesses(rows);
       const crossesDateLine = bounds.southWest.longitude > bounds.northEast.longitude;
@@ -368,7 +385,7 @@ export default function NearbyPage() {
     if (!mapRef.current || areaSearching) return;
     setAreaSearching(true);
     Keyboard.dismiss();
-    void mapRef.current.getMapBoundaries().then(async bounds => {
+    void Promise.resolve(boundsForRegion(region)).then(async bounds => {
       const center = {
         latitude: region.latitude,
         longitude: region.longitude,
@@ -388,7 +405,11 @@ export default function NearbyPage() {
     setSearchedBounds(null);
     setAreaBusinesses(null);
     setMapMoved(false);
-    if (userLocation) mapRef.current?.animateToRegion({ ...userLocation, latitudeDelta: 0.045, longitudeDelta: 0.045 }, 400);
+    if (userLocation) {
+      const nextRegion = { ...userLocation, latitudeDelta: 0.045, longitudeDelta: 0.045 };
+      setRegion(nextRegion);
+      mapRef.current?.animateToRegion(nextRegion, 400);
+    }
     else void locate(true);
   }
 
