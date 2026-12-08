@@ -180,10 +180,11 @@ export default function NearbyPage() {
 
   const markerRows = useMemo(() => {
     const located = filtered.filter(({ biz }) => Number.isFinite(biz.latitude) && Number.isFinite(biz.longitude));
-    const cell = Math.max(0.00035, Math.min(0.035, region.latitudeDelta / 10));
+    const latCell = Math.max(0.00035, region.latitudeDelta / 9);
+    const lonCell = Math.max(0.00035, region.longitudeDelta / 9);
     const buckets = new Map<string, typeof located>();
     for (const row of located) {
-      const key = `${Math.floor(row.biz.latitude! / cell)}:${Math.floor(row.biz.longitude! / cell)}`;
+      const key = `${Math.floor(row.biz.latitude! / latCell)}:${Math.floor(row.biz.longitude! / lonCell)}`;
       const list = buckets.get(key) ?? [];
       list.push(row);
       buckets.set(key, list);
@@ -196,7 +197,7 @@ export default function NearbyPage() {
         longitude: group.reduce((sum, item) => sum + item.biz.longitude!, 0) / group.length,
       },
     }));
-  }, [filtered, region.latitudeDelta]);
+  }, [filtered, region.latitudeDelta, region.longitudeDelta]);
 
   const changeRadiusAtY = useCallback((pageY: number) => {
     const usableHeight = Math.max(1, trackHeight - 26);
@@ -228,6 +229,18 @@ export default function NearbyPage() {
   }), []);
 
   const radiusTop = (trackHeight - 26) * (1 - (radiusKm - MIN_RADIUS) / (MAX_RADIUS - MIN_RADIUS));
+  const selectedIndex = filtered.findIndex(row => row.biz.id === selected?.id);
+  const selectedCardPan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+    onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: (_, gesture) => {
+      if (selectedIndex < 0) return;
+      const nextIndex = selectedIndex + (gesture.dx < 0 ? 1 : -1);
+      const next = filtered[nextIndex];
+      if (next) focusBusiness(next.biz);
+    },
+  }), [filtered, selectedIndex]);
 
   function focusBusiness(biz: Business) {
     setSelected(biz);
@@ -309,6 +322,14 @@ export default function NearbyPage() {
     else void locate(true);
   }
 
+  function closeAreaSearch() {
+    setSearchedBounds(null);
+    setAreaBusinesses(null);
+    setSearchedCenter({ latitude: region.latitude, longitude: region.longitude });
+    setMapMoved(false);
+    setSelected(null);
+  }
+
   function renderBusinessRow({ item }: { item: typeof filtered[number] }) {
     const biz = item.biz;
     const title = displayName(biz);
@@ -388,8 +409,17 @@ export default function NearbyPage() {
           {categories.map(value => <CategoryChip key={value} label={value} selected={category === value} onPress={() => setCategory(category === value ? '' : value)} isDark={isDark} />)}
           {!!category && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear category filter" onPress={() => setCategory('')} style={[styles.clearCategory, { backgroundColor: surface }]}><Feather name="x" size={14} color={textColor} /><Text style={[styles.clearCategoryText, { color: textColor }]}>Clear</Text></TouchableOpacity>}
         </ScrollView>
-        {mapMoved && <TouchableOpacity style={styles.searchAreaButton} onPress={searchThisArea} disabled={areaSearching} activeOpacity={0.84}>
-          {areaSearching ? <ActivityIndicator size="small" color={PURPLE} /> : <Feather name="refresh-cw" size={14} color={PURPLE} />}<Text style={styles.searchAreaText}>{areaSearching ? 'Searching…' : 'Search this area'}</Text>
+        {(mapMoved || searchedBounds) && <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={areaSearching ? 'Searching this area' : mapMoved ? 'Search this area' : 'Close area search and return to radius mode'}
+          style={styles.searchAreaButton}
+          onPress={mapMoved ? searchThisArea : closeAreaSearch}
+          disabled={areaSearching}
+          activeOpacity={0.84}
+        >
+          {areaSearching ? <ActivityIndicator size="small" color={PURPLE} /> : <Feather name={mapMoved ? 'refresh-cw' : 'x'} size={14} color={PURPLE} />}
+          <Text style={styles.searchAreaText}>{areaSearching ? 'Searching…' : mapMoved ? 'Search this area' : 'This area'}</Text>
+          {!mapMoved && !areaSearching && <Feather name="x" size={13} color={PURPLE} />}
         </TouchableOpacity>}
       </View>
 
@@ -431,10 +461,10 @@ export default function NearbyPage() {
         {locationLoading ? <ActivityIndicator size="small" color={PURPLE} /> : <Feather name="crosshair" size={20} color={PURPLE} />}
       </TouchableOpacity>
 
-      {selected && !listOpen && <View style={[styles.mapSelected, { bottom: insets.bottom + 108, backgroundColor: surface }]}>
-        <TouchableOpacity style={styles.mapSelectedBody} onPress={() => { setDetailOpen(true); }} activeOpacity={0.8}>
+      {selected && selectedIndex >= 0 && !listOpen && <View style={[styles.mapSelected, { bottom: insets.bottom + 108, backgroundColor: surface }]} {...selectedCardPan.panHandlers}>
+        <TouchableOpacity style={styles.mapSelectedBody} onPress={() => { setDetailOpen(true); }} activeOpacity={0.8} accessibilityHint="Swipe left or right to browse other businesses on the map">
           <Logo biz={selected} size={42} />
-          <View style={{ flex: 1 }}><Text numberOfLines={1} style={[styles.businessName, { color: textColor }]}>{displayName(selected)}</Text><Text style={[styles.metaText, { color: secondary }]}>{selected.avg_rating != null ? `★ ${selected.avg_rating.toFixed(1)} · ` : ''}{distanceLabel(businessesWithDistance.find(row => row.biz.id === selected.id)?.km ?? null)}</Text></View>
+          <View style={{ flex: 1 }}><Text numberOfLines={1} style={[styles.businessName, { color: textColor }]}>{displayName(selected)}</Text><Text style={[styles.metaText, { color: secondary }]}>{selected.avg_rating != null ? `★ ${selected.avg_rating.toFixed(1)} · ` : ''}{distanceLabel(businessesWithDistance.find(row => row.biz.id === selected.id)?.km ?? null)}</Text><Text style={[styles.cardPosition, { color: secondary }]}>{selectedIndex + 1} of {filtered.length} · Swipe for more</Text></View>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setSelected(null)} style={styles.closeMapSelected} accessibilityLabel="Close selected business"><Feather name="x" size={17} color={secondary} /></TouchableOpacity>
       </View>}
@@ -531,7 +561,7 @@ const styles = StyleSheet.create({
   searchAreaButton: { alignSelf: 'center', backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9, flexDirection: 'row', gap: 7, alignItems: 'center', shadowColor: '#111', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 4 },
   searchAreaText: { color: PURPLE, fontSize: 12, fontWeight: '600' },
   radiusControl: { position: 'absolute', right: 18, width: 50, alignItems: 'center', paddingTop: 4, paddingBottom: 4 },
-  radiusValue: { minWidth: 48, textAlign: 'center', fontSize: 12, fontWeight: '700', color: INK, backgroundColor: '#FFFFFF', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 4 },
+  radiusValue: { minWidth: 48, textAlign: 'center', fontSize: 12, fontWeight: '700', color: INK, backgroundColor: '#FFFFFF', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 4, transform: [{ translateY: -6 }] },
   radiusTrackArea: { height: RADIUS_TRACK_H, width: 50, marginTop: 5, marginBottom: 3, alignItems: 'center' },
   radiusRail: { position: 'absolute', top: 13, bottom: 13, width: 3, borderRadius: 2, backgroundColor: '#E5E1FB' },
   radiusFill: { position: 'absolute', bottom: 3, width: 3, borderRadius: 2, backgroundColor: PURPLE },
@@ -559,6 +589,7 @@ const styles = StyleSheet.create({
   myLocation: { position: 'absolute', width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#111', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 6 },
   mapSelected: { position: 'absolute', left: 16, right: 16, minHeight: 72, borderRadius: 18, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 9, elevation: 5 },
   mapSelectedBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  cardPosition: { fontSize: 9, marginTop: 2 },
   closeMapSelected: { padding: 8 },
   resultsButton: { position: 'absolute', alignSelf: 'center', minHeight: 52, borderRadius: 15, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center', gap: 10, elevation: 5, shadowColor: '#111', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 8 },
   resultsButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
