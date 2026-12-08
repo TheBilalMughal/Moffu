@@ -10,7 +10,7 @@
 - First Google review sync fetches and stores reviews but never force-generates or force-publishes. Auto Draft and Auto Publish execute only when their saved settings are explicitly enabled and their configured schedule is active.
 - After first sync and after an interval-triggered sync on page entry, enabled Auto Draft/Publish settings run. Usage limits are rechecked by server-side usage reservation on every action; weekly/monthly reset allows actions again on the next eligible run. The hourly database cron sync fetches reviews server-side; it does not run AI draft or publish jobs in the background.
 - Reviews page now has a Next-step automation guide, chart visibility hint, chart kept full-width at its original position/size and sticky while the list scrolls, compact rows, flat status with separate timing column, icon-only inline publish action, and matching table header/body column widths.
-- Google review sync stores `reviewer_photo_url` (reviewer profile avatar). Google Business Profile review payload used here exposes the reviewer's profile photo; no customer-attached review image field is available in the synced payload, so no customer-upload attachment viewer is claimed.
+- Google review sync now stores Google `reviewMediaItems` in `reviews.review_media_items` (migration `20261208200617_add_review_media_items`). The expanded review shows attached photo thumbnails with a click-to-view image overlay, and links review video media. This is separate from the reviewer profile photo.
 
 ## Data source map (2026-12-08)
 - Added `DATA-SOURCES-AND-FETCH-FLOWS.md` with code-verified fetch/write paths for the consumer app, customer portal, Admin, website, and Supabase Edge Functions. See it before diagnosing where a screen's values originate.

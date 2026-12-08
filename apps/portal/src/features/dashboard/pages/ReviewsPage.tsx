@@ -27,8 +27,7 @@ interface Review {
   location_id: string | null; notes: string | null;
   draft_history: DraftHistoryItem[];
   reply_published_at: string | null;
-  reviewer_photo_url?: string | null;
-  reviewer_photo_urls?: string[] | null;
+  review_media_items?: { thumbnailUrl?: string; thumbnailLabel?: string; videoUrl?: string }[] | null;
 }
 interface Location { id: string; display_name: string | null; }
 
@@ -834,7 +833,7 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
   const [historyTab, setHistoryTab] = useState(false);
   const [showManual, setShowManual] = useState(false);
   const [manualText, setManualText] = useState('');
-  const [photoOpen, setPhotoOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState<string | null>(null);
   const isDrafting = review.status === 'DRAFTING';
   const isPublishing = review.status === 'PUBLISHING';
   const initials = (review.reviewer_name ?? '?').split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase();
@@ -861,10 +860,10 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         />,
         document.body,
       )}
-      {photoOpen && review.reviewer_photo_url && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-6" onClick={() => setPhotoOpen(false)}>
-          <button className="absolute right-5 top-5 text-white text-2xl" aria-label="Close photo">×</button>
-          <img src={review.reviewer_photo_url} alt="Review attachment" className="max-h-[85vh] max-w-[90vw] object-contain" onClick={e => e.stopPropagation()}/>
+      {mediaOpen && createPortal(
+        <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-6" onClick={() => setMediaOpen(null)}>
+          <button className="absolute right-5 top-5 text-white text-2xl" aria-label="Close review photo">×</button>
+          <img src={mediaOpen} alt="Photo attached to Google review" className="max-h-[85vh] max-w-[90vw] object-contain" onClick={e => e.stopPropagation()}/>
         </div>, document.body,
       )}
 
@@ -969,7 +968,20 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         <tr className="bg-[#F9FAFB] border-b border-[#E5E7EB]">
           <td colSpan={9} className="pl-4 pr-4 py-4">
             <div className="space-y-4">
-              {review.reviewer_photo_url && <button onClick={e => {e.stopPropagation(); setPhotoOpen(true);}}><img src={review.reviewer_photo_url} alt="Customer review attachment" className="w-20 h-20 object-cover border border-[#E5E7EB]"/></button>}
+              {!!review.review_media_items?.length && (
+                <div>
+                  <p className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide mb-2">Photos from this review</p>
+                  <div className="flex flex-wrap gap-2">
+                    {review.review_media_items.map((media, index) => media.thumbnailUrl ? (
+                      <button key={`${media.thumbnailUrl}-${index}`} type="button" title={media.thumbnailLabel || 'Open review photo'} onClick={e => { e.stopPropagation(); setMediaOpen(media.thumbnailUrl!); }} className="border border-[#E5E7EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6C55E8]">
+                        <img src={media.thumbnailUrl} alt={media.thumbnailLabel || `Review photo ${index + 1}`} className="w-20 h-20 object-cover" loading="lazy"/>
+                      </button>
+                    ) : media.videoUrl ? (
+                      <a key={`${media.videoUrl}-${index}`} href={media.videoUrl} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="text-xs text-[#6C55E8] underline">Open review video</a>
+                    ) : null)}
+                  </div>
+                </div>
+              )}
               {/* Full review */}
               {review.body && (
                 <div>
@@ -1253,7 +1265,7 @@ export function ReviewsPage() {
   async function loadReviews() {
     const { data } = await supabase
       .from('reviews')
-      .select('id, reviewer_name, reviewer_photo_url, rating, published_at, body, status, reply_draft, reply_text, location_id, notes, draft_history, reply_published_at')
+      .select('id, reviewer_name, review_media_items, rating, published_at, body, status, reply_draft, reply_text, location_id, notes, draft_history, reply_published_at')
       .order('published_at', { ascending: false });
     if (data) setReviews(data as Review[]);
     setLoading(false);

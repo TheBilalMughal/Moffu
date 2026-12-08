@@ -82,6 +82,7 @@ interface GBPReview {
   starRating?: string;
   comment?: string;
   createTime?: string;
+  reviewMediaItems?: Array<{ thumbnailUrl?: string; thumbnailLabel?: string; videoUrl?: string }>;
   reviewReply?: { comment?: string; updateTime?: string };
 }
 
@@ -236,6 +237,7 @@ Deno.serve(async (req) => {
             reviewer_photo_url: review.reviewer?.profilePhotoUrl ?? null,
             rating: review.starRating ? (STAR_MAP[review.starRating] ?? null) : null,
             body: review.comment ?? null,
+            review_media_items: review.reviewMediaItems ?? [],
             published_at: review.createTime ?? null,
             reply_text: review.reviewReply?.comment ?? null,
             reply_published_at: review.reviewReply?.updateTime ?? null,
