@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AppState, View, Text, ScrollView, TouchableOpacity, Image,
+  Alert, AppState, View, Text, ScrollView, TouchableOpacity, Image,
   ActivityIndicator, Platform, StyleSheet, Share, Linking, Animated,
 } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -23,6 +23,7 @@ interface BusinessDetail {
   category: string | null;
   gbp_name: string | null;
   gbp_address: string | null;
+  phone: string | null;
   avg_rating: number | null;
   review_count: number | null;
   status: string;
@@ -158,7 +159,7 @@ export default function BusinessDetailPage() {
       const [bizRes, userRes] = await Promise.all([
         supabase
           .from('organizations')
-          .select('id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
+          .select('id, name, logo_url, cover_url, category, gbp_name, gbp_address, phone, avg_rating, review_count, status, google_location_id')
           .eq('id', id)
           .single(),
         supabase.auth.getUser(),
@@ -244,6 +245,19 @@ export default function BusinessDetailPage() {
       ? `&query_place_id=${encodeURIComponent(biz.google_place_id)}`
       : '';
     await Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}${placeId}`);
+  }
+
+  async function openCall() {
+    const phone = biz?.phone?.replace(/[^\d+*#]/g, '');
+    if (!phone) {
+      Alert.alert('Phone number unavailable', 'This business has not added a phone number yet.');
+      return;
+    }
+    try {
+      await Linking.openURL(`tel:${phone}`);
+    } catch {
+      Alert.alert('Could not start call', 'Please try again from your phone.');
+    }
   }
 
   // ── loading / not found ───────────────────────────────────────────────────
@@ -502,6 +516,9 @@ export default function BusinessDetailPage() {
         </TouchableOpacity>
 
         <View style={styles.floatGroup}>
+          <TouchableOpacity onPress={() => void openCall()} style={styles.floatBtn} activeOpacity={0.8} accessibilityLabel="Call business">
+            <Feather name="phone" size={18} color="#fff" />
+          </TouchableOpacity>
           <Animated.View style={{ transform: [{ scale: heartScale }] }}>
             <TouchableOpacity
               onPress={toggleSaved}

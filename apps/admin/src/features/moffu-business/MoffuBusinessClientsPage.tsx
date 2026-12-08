@@ -40,6 +40,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
   // Step 3 — category
   const [category, setCategory] = useState('');
+  const [phone, setPhone] = useState('');
 
   // Step 4 — business identity images
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -178,6 +179,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
     setGbpLocations([]);
     setSelectedLocation(null);
     setCategory('');
+    setPhone('');
     setLogoFile(null);
     setCoverFile(null);
     setError('');
@@ -241,6 +243,7 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         is_moffu_business: true,
         google_location_id: selectedLocation.id,
         category,
+        phone: phone.trim() || null,
         logo_url: logoUrl,
         cover_url: coverUrl,
         gbp_name: locRow?.display_name ?? selectedLocation.display_name,
@@ -406,6 +409,12 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
             onChange={setCategory}
             options={CATEGORIES.map(c => ({ value: c, label: c }))}
           />
+        </div>
+
+        <div className={`mb-5 transition-opacity ${category ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+          <label className="block text-xs font-medium text-[#374151] mb-1.5">Phone number <span className="font-normal text-[#9CA3AF]">(optional)</span></label>
+          <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+92 300 1234567" className="w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#6C55E8]" />
+          <p className="mt-1 text-xs text-[#9CA3AF]">Customers can call this business from the app.</p>
         </div>
 
         {/* ── Step 4: Logo and cover ── */}

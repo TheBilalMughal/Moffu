@@ -26,6 +26,7 @@ type Business = {
   cover_url: string | null;
   category: string | null;
   gbp_address: string | null;
+  phone: string | null;
 };
 type SortMode = 'best' | 'nearest' | 'rated';
 
@@ -34,7 +35,7 @@ const PURPLE = '#6C55E8';
 const INK = '#17171C';
 const MUTED = '#777780';
 const BORDER = '#E8E8ED';
-const BUSINESS_SELECT = 'id, name, gbp_name, avg_rating, review_count, latitude, longitude, logo_url, cover_url, category, gbp_address';
+const BUSINESS_SELECT = 'id, name, gbp_name, avg_rating, review_count, latitude, longitude, logo_url, cover_url, category, gbp_address, phone';
 
 function distanceKm(from: Coordinates, to: Coordinates): number {
   const rad = (v: number) => (v * Math.PI) / 180;
@@ -514,6 +515,19 @@ export default function NearbyPage() {
     if (await Linking.canOpenURL(url)) await Linking.openURL(url);
   }
 
+  async function openCall(biz: Business) {
+    const phone = biz.phone?.replace(/[^\d+*#]/g, '');
+    if (!phone) {
+      Alert.alert('Phone number unavailable', 'This business has not added a phone number yet.');
+      return;
+    }
+    try {
+      await Linking.openURL(`tel:${phone}`);
+    } catch {
+      Alert.alert('Could not start call', 'Please try again from your phone.');
+    }
+  }
+
   async function openList() {
     Keyboard.dismiss();
     setSuggestionsOpen(false);
@@ -656,6 +670,7 @@ export default function NearbyPage() {
           <Logo biz={selected} size={42} />
           <View style={{ flex: 1 }}><Text numberOfLines={1} style={[styles.businessName, { color: textColor }]}>{displayName(selected)}</Text><Text style={[styles.metaText, { color: secondary }]}>{selected.avg_rating != null ? `★ ${selected.avg_rating.toFixed(1)} · ` : ''}{distanceLabel(businessesWithDistance.find(row => row.biz.id === selected.id)?.km ?? null)}</Text><Text style={[styles.cardPosition, { color: secondary }]}>{selectedIndex + 1} of {filtered.length} · Swipe for more</Text></View>
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => void openCall(selected)} style={styles.closeMapSelected} accessibilityLabel="Call business"><Feather name="phone" size={16} color={secondary} /></TouchableOpacity>
         <TouchableOpacity onPress={() => setSelected(null)} style={styles.closeMapSelected} accessibilityLabel="Close selected business"><Feather name="x" size={17} color={secondary} /></TouchableOpacity>
       </Animated.View>}
 
@@ -694,6 +709,7 @@ export default function NearbyPage() {
               <TouchableOpacity style={[styles.iconButton, { backgroundColor: canvas }]} onPress={closeDetails} accessibilityLabel="Back to business list"><Feather name="chevron-down" size={19} color={textColor} /></TouchableOpacity>
               <View style={{ flex: 1 }} />
               <TouchableOpacity style={[styles.iconButton, { backgroundColor: canvas }]} onPress={() => void toggleSaved(selected)} disabled={savingId === selected.id} accessibilityLabel={savedIds.has(selected.id) ? 'Remove from saved businesses' : 'Save business'}><Feather name="heart" size={18} color={savedIds.has(selected.id) ? '#D64B62' : textColor} /></TouchableOpacity>
+              <TouchableOpacity style={[styles.iconButton, { backgroundColor: canvas }]} onPress={() => void openCall(selected)} accessibilityLabel="Call business"><Feather name="phone" size={17} color={textColor} /></TouchableOpacity>
               <TouchableOpacity style={[styles.iconButton, { backgroundColor: canvas }]} onPress={() => void openDirections(selected)} accessibilityLabel="Get directions"><Feather name="navigation" size={18} color={textColor} /></TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>

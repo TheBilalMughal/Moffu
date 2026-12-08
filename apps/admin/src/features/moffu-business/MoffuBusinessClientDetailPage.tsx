@@ -13,6 +13,7 @@ interface BizOrg {
   category: string | null;
   gbp_name: string | null;
   gbp_address: string | null;
+  phone: string | null;
   avg_rating: number | null;
   review_count: number | null;
   status: string;
@@ -85,6 +86,8 @@ export function MoffuBusinessClientDetailPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [phoneDraft, setPhoneDraft] = useState('');
+  const [savingPhone, setSavingPhone] = useState(false);
 
   // Cover / logo upload state
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -148,7 +151,7 @@ export function MoffuBusinessClientDetailPage() {
     const businessRef = `ORG-${String(parseInt(orgId, 10)).padStart(5, '0')}`;
     const { data: orgRow } = await supabase
       .from('organizations')
-      .select('id, ref_id, name, logo_url, cover_url, category, gbp_name, gbp_address, avg_rating, review_count, status, google_location_id')
+      .select('id, ref_id, name, logo_url, cover_url, category, gbp_name, gbp_address, phone, avg_rating, review_count, status, google_location_id')
       .eq(isUuid ? 'id' : 'ref_id', isUuid ? orgId : businessRef)
       .maybeSingle();
 
@@ -182,6 +185,7 @@ export function MoffuBusinessClientDetailPage() {
     ]);
 
     setOrg(orgData);
+    setPhoneDraft(orgData.phone ?? '');
 
     const reqData = reqRes.data as JoinRequest | null;
     setRequest(reqData);
@@ -234,6 +238,21 @@ export function MoffuBusinessClientDetailPage() {
     setOrg(o => o ? { ...o, logo_url: url } : o);
     setUploadingLogo(false);
     if (logoInputRef.current) logoInputRef.current.value = '';
+  }
+
+  async function savePhone() {
+    if (!org) return;
+    setSavingPhone(true);
+    setError('');
+    const phone = phoneDraft.trim() || null;
+    const { error: updateError } = await supabase.from('organizations').update({ phone }).eq('id', org.id);
+    if (updateError) {
+      setError(`Phone number could not be saved: ${updateError.message}`);
+      setSavingPhone(false);
+      return;
+    }
+    setOrg(current => current ? { ...current, phone } : current);
+    setSavingPhone(false);
   }
 
   // ── Status management ───────────────────────────────────────────────────────
@@ -406,6 +425,11 @@ export function MoffuBusinessClientDetailPage() {
         <div className="bg-white rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
           <div className="px-5 py-3.5 flex items-center justify-between">
             <span className="text-sm font-semibold text-[#111827]">Business Info</span>
+          </div>
+          <div className="px-5 py-3 flex items-center gap-3">
+            <label htmlFor="business-phone" className="text-xs text-[#9CA3AF] w-24 shrink-0">Phone</label>
+            <input id="business-phone" type="tel" value={phoneDraft} onChange={e => setPhoneDraft(e.target.value)} placeholder="Add business phone" className="min-w-0 flex-1 border border-[#E5E7EB] rounded-md px-2.5 py-1.5 text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#6C55E8]" />
+            <button type="button" onClick={() => void savePhone()} disabled={savingPhone || phoneDraft.trim() === (org.phone ?? '')} className="shrink-0 px-3 py-1.5 border border-[#D1D5DB] rounded-md text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] disabled:opacity-50">{savingPhone ? 'Saving…' : 'Save'}</button>
           </div>
           {[
             { label: 'GBP Name', value: org.gbp_name },
