@@ -924,23 +924,23 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         </td>
 
         {/* Inline action + flag */}
-        <td className="px-3 py-1.5 w-44 pr-4" onClick={e => e.stopPropagation()}>
-          <div className="flex items-center gap-2">
+        <td className="px-1 py-1.5 sm:px-2 xl:px-3" onClick={e => e.stopPropagation()}>
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             {uiStatus === 'pending' && (
               <button type="button" onClick={() => onGenerateDraft(review.id)} disabled={isDrafting}
                 aria-label={isDrafting ? 'Generating draft' : 'Generate draft'}
-                className="inline-flex h-8 w-32 flex-shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#F1EEFF] px-2 text-xs font-medium text-[#5942C5] transition-colors hover:bg-[#E7E1FF] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap">
+                className="inline-flex h-8 w-[72px] flex-shrink-0 items-center justify-center gap-1 rounded-md bg-[#F1EEFF] px-1 text-[10px] font-medium text-[#5942C5] transition-colors hover:bg-[#E7E1FF] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap lg:w-24 lg:gap-1.5 lg:px-2 lg:text-xs xl:w-32">
                 <svg className={`w-3.5 h-3.5 ${isDrafting ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
                 </svg>
-                {isDrafting ? 'Generating…' : 'Generate Draft'}
+                <span className="truncate">{isDrafting ? 'Working…' : <><span className="lg:hidden">Draft</span><span className="hidden lg:inline">Generate Draft</span></>}</span>
               </button>
             )}
             {uiStatus === 'draft_ready' && (
               <button type="button" onClick={() => { setModalInitialText(undefined); setModalOpen(true); }} disabled={isPublishing}
                 aria-label="Review and publish reply" title="Review and publish reply"
-                className="inline-flex h-8 w-32 flex-shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#6C55E8] px-2 text-xs font-medium text-white transition-colors hover:bg-[#5942C5] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg>
+                className="inline-flex h-8 w-[72px] flex-shrink-0 items-center justify-center gap-1 rounded-md bg-[#6C55E8] px-1 text-[10px] font-medium text-white transition-colors hover:bg-[#5942C5] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap lg:w-24 lg:gap-1.5 lg:px-2 lg:text-xs xl:w-32">
+                <svg className="h-3.5 w-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg>
                 Publish
               </button>
             )}
@@ -958,7 +958,7 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         </td>
 
         {/* Chevron */}
-        <td className="pl-2 pr-6 py-1.5 w-6">
+        <td className="w-12 py-1.5 pl-1 pr-1 md:pr-3">
           <svg className={`w-4 h-4 text-[#C4C9D4] transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/>
           </svg>
@@ -1977,10 +1977,10 @@ async function handleFlag(id: string) {
           <div className="flex flex-col">
             {/* Page scrolling keeps the table header visible beneath the sticky filters. */}
             <div>
-              <table className="w-full min-w-[1080px] table-fixed">
+              <table className="w-full table-fixed">
                 <colgroup>
-                  <col className="w-10"/><col className="w-28"/><col className="w-44"/><col className="w-32"/><col/>
-                  <col className="w-28"/><col className="w-28"/><col className="w-44"/><col className="w-6"/>
+                  <col style={{ width: '3%' }}/><col style={{ width: '10%' }}/><col style={{ width: '15%' }}/><col style={{ width: '11%' }}/><col style={{ width: '18%' }}/>
+                  <col style={{ width: '10%' }}/><col style={{ width: '9%' }}/><col style={{ width: '19%' }}/><col style={{ width: '5%' }}/>
                 </colgroup>
                 <thead className="sticky z-30 border-b border-[#E5E7EB] bg-[#F9FAFB]" style={{ top: filterBarHeight }}>
                   <tr>
@@ -2003,7 +2003,7 @@ async function handleFlag(id: string) {
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-28">Status</th>
                     <th className="px-2 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-28">Timing</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider w-44 pr-4">Action</th>
-                    <th className="w-6"/>
+                    <th className="w-12 pl-1 pr-1 md:pr-3"/>
                   </tr>
                 </thead>
                 <tbody>
