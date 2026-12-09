@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuthStore } from '@/features/auth/auth.store';
 import { Dropdown } from '@/components/Dropdown';
@@ -491,7 +492,7 @@ export function FeaturedListingsPage() {
     <div className="h-full flex flex-col min-w-0">
       <header className="flex-shrink-0 px-8 pt-6 pb-4 border-b border-[#E5E7EB] flex items-start justify-between gap-4">
         <div><h1 className="text-2xl font-semibold text-[#111827]">Featured placements</h1><p className="text-sm text-[#6B7280] mt-1">Review client requests, quote terms, record payment and schedule Discover placements.</p></div>
-        {canEdit && <button type="button" onClick={() => setShowCreate(true)} className="px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] hover:bg-[#5A42D1] rounded-lg">Create placement</button>}
+        {canEdit && <PageActionButton type="button" onClick={() => setShowCreate(true)}>Create placement</PageActionButton>}
       </header>
 
       <div className="flex-shrink-0 px-8 py-3 border-b border-[#E5E7EB] flex flex-wrap items-center gap-3">

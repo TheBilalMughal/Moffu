@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { Dropdown } from '@/components/Dropdown';
@@ -762,16 +763,12 @@ export function MoffuBusinessClientsPage() {
           <h1 className="text-2xl font-bold text-[#111827]">Business Clients</h1>
           <p className="text-sm text-[#6B7280] mt-0.5">{entries.length} request{entries.length !== 1 ? 's' : ''}.</p>
         </div>
-        <Button
-          size="md"
-          onClick={() => setShowAddModal(true)}
-          className="flex-shrink-0"
-        >
+        <PageActionButton onClick={() => setShowAddModal(true)} className="flex-shrink-0">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
           </svg>
           Add Business
-        </Button>
+        </PageActionButton>
       </div>
 
       {/* Filter bar */}

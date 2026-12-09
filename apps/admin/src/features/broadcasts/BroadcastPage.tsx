@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { supabase } from '@/lib/supabase';
 import { Dropdown } from '@/components/Dropdown';
 import { env } from '@/lib/env';
@@ -249,11 +250,10 @@ export function BroadcastPage() {
             <p className="text-sm text-[#6B7280] mt-0.5">Send in-app notifications to portal users</p>
           </div>
           {canManage(platformRole) && (
-            <button onClick={() => setShowCompose(true)}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#111111] rounded-lg hover:bg-[#6C55E8] transition-colors">
+            <PageActionButton onClick={() => setShowCompose(true)}>
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
               New Broadcast
-            </button>
+            </PageActionButton>
           )}
         </div>
 

@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState, useCallback } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { supabase } from '@/lib/supabase';
 
 interface WaitlistEntry {
@@ -97,16 +98,12 @@ export function WaitlistPage() {
               Manage waitlist signups from the marketing site.
             </p>
           </div>
-          <button
-            onClick={exportCSV}
-            disabled={filtered.length === 0}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-[#111111] hover:bg-[#6C55E8] rounded-lg disabled:opacity-40 transition-colors"
-          >
+          <PageActionButton onClick={exportCSV} disabled={filtered.length === 0}>
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
             </svg>
             Export CSV
-          </button>
+          </PageActionButton>
         </div>
 
         {/* Toggle card */}

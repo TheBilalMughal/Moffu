@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useOrgStore } from '@/features/onboarding/org.store';
@@ -550,11 +551,10 @@ export function CampaignsPage() {
           <h1 className="text-xl font-bold text-[#111827]">Review Request Campaigns</h1>
           <p className="text-sm text-[#6B7280] mt-0.5">Ask customers to leave a review via email</p>
         </div>
-        <button onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#111827] rounded-lg hover:bg-[#6C55E8] transition-colors">
+        <PageActionButton onClick={() => setShowCreate(true)}>
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
           New Campaign
-        </button>
+        </PageActionButton>
       </div>
 
       {/* Scrollable content */}

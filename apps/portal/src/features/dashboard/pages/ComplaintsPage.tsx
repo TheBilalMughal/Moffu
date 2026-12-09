@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { supabase } from '@/lib/supabase';
 import { useLocationStore } from '@/features/location/location.store';
 import { Toast, useToast } from '@/components/Toast';
@@ -201,11 +202,7 @@ export function ComplaintsPage() {
           <h1 className="text-[22px] font-bold text-[#111827] leading-tight">Complaints</h1>
           <p className="text-[13px] text-[#6B7280] mt-0.5">AI-flagged reviews with genuine complaints from low-rated feedback</p>
         </div>
-        <button
-          onClick={handleAnalyze}
-          disabled={analyzing}
-          className="inline-flex items-center gap-2 bg-[#111827] hover:bg-[#6C55E8] disabled:opacity-60 text-white text-[13px] font-semibold px-4 py-2 rounded-lg transition-colors"
-        >
+        <PageActionButton onClick={handleAnalyze} disabled={analyzing}>
           {analyzing ? (
             <>
               <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -222,7 +219,7 @@ export function ComplaintsPage() {
               Run AI Analysis
             </>
           )}
-        </button>
+        </PageActionButton>
       </div>
 
       {/* Analyze result banner */}

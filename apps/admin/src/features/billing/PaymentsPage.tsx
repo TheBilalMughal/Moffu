@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
+import { Button, PageActionButton } from '@moffu/ui';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { Dropdown } from '@/components/Dropdown';
@@ -433,11 +434,10 @@ export function PaymentsPage() {
           {activeTab === 'billing' && (
             <>
               <div className="relative">
-                <button onClick={() => setShowSaved((v) => !v)}
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#374151] bg-white border border-[#E5E7EB] rounded-lg hover:border-[#6C55E8] hover:text-[#6C55E8] transition-colors">
+                <Button variant="outline" size="md" onClick={() => setShowSaved((v) => !v)}>
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
                   Saved Filters
-                </button>
+                </Button>
                 {showSaved && (
                   <SavedFiltersPopover
                     current={{ plan: planFilter, status: statusFilter, interval: intervalFilter, search, dateFrom, dateTo }}
@@ -446,11 +446,10 @@ export function PaymentsPage() {
                   />
                 )}
               </div>
-              <button onClick={() => exportCSV(filtered)}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-[#111111] hover:bg-[#6C55E8] rounded-lg transition-colors">
+              <PageActionButton onClick={() => exportCSV(filtered)}>
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 Export CSV
-              </button>
+              </PageActionButton>
             </>
           )}
         </div>

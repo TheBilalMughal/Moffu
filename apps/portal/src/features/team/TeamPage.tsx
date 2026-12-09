@@ -1,10 +1,11 @@
 ﻿import { useEffect, useState, useRef } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { Link } from 'react-router-dom';
 import { useOrgStore } from '@/features/onboarding/org.store';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { supabase } from '@/lib/supabase';
 import { teamService, TeamMember, TeamInvitation, MemberRole } from './team.service';
-import { Button } from '@moffu/ui';
+
 
 // â"€â"€ Helpers â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
 
@@ -338,15 +339,12 @@ export function TeamPage() {
           <p className="text-sm text-[#6B7280] mt-0.5">Manage members and pending invitations.</p>
         </div>
         {canManage && (
-          <Button
-            size="md"
-            onClick={() => setShowInvite(true)}
-          >
+          <PageActionButton onClick={() => setShowInvite(true)}>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             Invite member
-          </Button>
+          </PageActionButton>
         )}
       </div>
 

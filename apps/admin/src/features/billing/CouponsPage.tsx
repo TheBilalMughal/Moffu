@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuthStore } from '@/features/auth/auth.store';
 import { Dropdown } from '@/components/Dropdown';
@@ -281,13 +282,12 @@ export function CouponsPage() {
             <p className="text-sm text-[#6B7280] mt-0.5">{coupons.length} coupon{coupons.length !== 1 ? 's' : ''} total</p>
           </div>
           {manage && (
-            <button onClick={() => setShowCreate(true)}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-[#111111] text-white rounded-lg hover:bg-[#6C55E8] transition-colors">
+            <PageActionButton onClick={() => setShowCreate(true)}>
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/>
               </svg>
               Create Coupon
-            </button>
+            </PageActionButton>
           )}
         </div>
 

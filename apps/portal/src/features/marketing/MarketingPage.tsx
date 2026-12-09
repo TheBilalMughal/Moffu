@@ -1,8 +1,9 @@
 ﻿import { useEffect, useState, useRef } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { useNavigate } from 'react-router-dom';
 import { marketingService, MarketingPost, ReviewHighlight, PLATFORM_LABELS, POST_TYPES, STATUS_LABELS } from './marketingService';
 import { supabase } from '@/lib/supabase';
-import { Button, Dropdown, FilterBar } from '@moffu/ui';
+import { Dropdown, FilterBar } from '@moffu/ui';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -122,15 +123,12 @@ export function MarketingPage() {
           <h1 className="text-2xl font-bold text-[#111827]">Marketing</h1>
           <p className="text-sm text-[#6B7280] mt-0.5">AI-generated social media posts for your business.</p>
         </div>
-        <Button
-          size="md"
-          onClick={() => navigate('/marketing/new')}
-        >
+        <PageActionButton onClick={() => navigate('/marketing/new')}>
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/>
           </svg>
           Create Post
-        </Button>
+        </PageActionButton>
       </div>
 
       {/* Stats */}

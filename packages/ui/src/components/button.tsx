@@ -9,6 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        dark:
+          'bg-neutral-950 text-white hover:bg-brand-500 focus-visible:ring-brand-500',
         primary:
           'bg-brand-500 text-white hover:bg-brand-600 focus-visible:ring-brand-500',
         secondary:
@@ -70,4 +72,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = 'Button';
 
 export { Button, buttonVariants };
+
+/** Consistent primary action used in page headers. */
+export function PageActionButton(props: Omit<ButtonProps, 'variant' | 'size'>) {
+  return <Button {...props} variant="dark" size="md" />;
+}
 

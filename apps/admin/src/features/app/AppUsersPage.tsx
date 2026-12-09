@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { PageActionButton } from '@moffu/ui';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuthStore } from '@/features/auth/auth.store';
 
@@ -308,16 +309,12 @@ export function AppUsersPage() {
             <p className="text-sm text-[#6B7280] mt-0.5">Consumer app users and their loyalty points</p>
           </div>
           {canCreate && (
-            <button
-              onClick={() => setShowCreate(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white flex-shrink-0 transition-colors"
-              style={{ backgroundColor: '#6C55E8' }}
-            >
+            <PageActionButton onClick={() => setShowCreate(true)} className="flex-shrink-0">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
               </svg>
               Create user
-            </button>
+            </PageActionButton>
           )}
         </div>
 

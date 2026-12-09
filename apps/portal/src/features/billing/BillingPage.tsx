@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react';
+import { Button } from '@moffu/ui';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { billingService, type Plan, type Subscription, type UsageSummary, type UsageDay, type PaddleTransaction } from './billing.service';
 import { LocationSelectionModal } from './LocationSelectionModal';
@@ -825,15 +826,12 @@ export function BillingPage() {
           <p className="text-sm text-[#6B7280] mt-0.5">{billingSubView === 'billing' ? 'View your payment history and invoices.' : 'Manage your subscription and track feature usage.'}</p>
         </div>
 {billingSubView === 'plan' && (
-        <button
-          onClick={() => setShowCompare(true)}
-          className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#374151] border border-[#E5E7EB] rounded-lg hover:border-[#6C55E8]/30 hover:text-[#6C55E8] transition-colors"
-        >
+        <Button variant="outline" size="md" onClick={() => setShowCompare(true)}>
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
           </svg>
           Compare all plans
-        </button>
+        </Button>
       )}
       </div>
 
