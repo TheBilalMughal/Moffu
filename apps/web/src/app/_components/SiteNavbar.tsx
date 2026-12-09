@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Button } from '@moffu/ui';
 
 const NAV_LINKS = [
   { label: 'How It Works', href: '/#how-it-works', sectionId: 'how-it-works' },
@@ -105,16 +106,9 @@ export function SiteNavbar({ portalUrl }: { portalUrl: string }) {
           </nav>
 
           {/* CTA */}
-          <a
-            href={`${portalUrl}/auth/signup`}
-            className={`flex-shrink-0 font-black tracking-tight transition-all duration-300 ${
-              scrolled
-                ? 'ml-auto md:ml-3 text-sm bg-[#111827] text-white px-4 py-2 rounded-lg hover:scale-105 active:scale-95 transition-transform'
-                : 'ml-auto md:ml-10 text-sm md:text-base bg-[#111827] text-white px-4 md:px-7 py-2.5 md:py-3.5 rounded-lg hover:scale-105 active:scale-95 transition-transform'
-            }`}
-          >
-            Start Free →
-          </a>
+          <Button asChild size={scrolled ? 'sm' : 'lg'} className={`ml-auto flex-shrink-0 font-semibold tracking-tight transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] ${scrolled ? 'md:ml-3' : 'md:ml-10'}`}>
+            <a href={`${portalUrl}/auth/signup`}>Start Free →</a>
+          </Button>
         </div>
       </header>
     </>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { googleGrowthService } from './google-growth.service';
 import type { GoogleGrowthReport, GoogleGrowthStatus } from './google-growth.service';
+import { Dropdown } from '@moffu/ui';
 
 function friendlyError(code: string) {
   const normalizedCode = code.toUpperCase();
@@ -164,22 +165,16 @@ export function GoogleGrowthPage() {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <label className="block">
             <span className="text-xs font-medium text-[#374151]">Search Console property</span>
-            <select value={siteUrl} onChange={event => setSiteUrl(event.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2.5 text-sm text-[#111827] focus:border-[#6C55E8] focus:outline-none">
-              <option value="">Choose a verified site</option>
-              {sites.map(site => <option key={site.siteUrl} value={site.siteUrl}>{site.siteUrl}</option>)}
-            </select>
+            <div className="mt-1.5"><Dropdown fullWidth value={siteUrl} onChange={setSiteUrl} placeholder="Choose a verified site"
+              options={sites.map(site => ({ value: site.siteUrl, label: site.siteUrl }))} /></div>
             {status.resources?.searchConsole.error && <ResourceError code={status.resources.searchConsole.error} />}
             {status.resources && !status.resources.searchConsole.error && sites.length === 0 &&
               <ResourceError code="NO_SEARCH_CONSOLE_PROPERTIES" />}
           </label>
           <label className="block">
             <span className="text-xs font-medium text-[#374151]">Google Analytics 4 property</span>
-            <select value={propertyId} onChange={event => setPropertyId(event.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2.5 text-sm text-[#111827] focus:border-[#6C55E8] focus:outline-none">
-              <option value="">Choose a GA4 property</option>
-              {properties.map(item => <option key={item.property} value={item.property}>{item.displayName}{item.parentAccount ? ` · ${item.parentAccount}` : ''}</option>)}
-            </select>
+            <div className="mt-1.5"><Dropdown fullWidth value={propertyId} onChange={setPropertyId} placeholder="Choose a GA4 property"
+              options={properties.map(item => ({ value: item.property, label: `${item.displayName}${item.parentAccount ? ` · ${item.parentAccount}` : ''}` }))} /></div>
             {status.resources?.analytics.error && <ResourceError code={status.resources.analytics.error} />}
             {status.resources && !status.resources.analytics.error && properties.length === 0 &&
               <ResourceError code="NO_GA4_PROPERTIES" />}

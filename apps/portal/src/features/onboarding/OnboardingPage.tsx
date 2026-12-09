@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { onboardingService, slugify, detectTimezone, type Country } from './onboarding.service';
 import { useOrgStore } from './org.store';
 import { googleService } from '@/features/google/google.service';
+import { Dropdown } from '@moffu/ui';
 
 const TOTAL_STEPS = 4;
 
@@ -214,33 +215,23 @@ function Step2({
       <div className="space-y-4">
         <div>
           <Label>Country</Label>
-          <select
+          <Dropdown
+            fullWidth
             value={countryId}
-            onChange={(e) => {
-              setCountryId(e.target.value);
-              const c = countries.find((x) => x.id === e.target.value);
+            placeholder="Select a country…"
+            onChange={(value) => {
+              setCountryId(value);
+              const c = countries.find((x) => x.id === value);
               if (c?.default_tz) setTimezone(c.default_tz);
             }}
-            className="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-1 focus:ring-[#6C55E8] focus:border-[#6C55E8]"
-          >
-            <option value="">Select a countryâ€¦</option>
-            {countries.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+            options={countries.map((country) => ({ value: country.id, label: country.name }))}
+          />
         </div>
 
         <div>
           <Label>Timezone</Label>
-          <select
-            value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-1 focus:ring-[#6C55E8] focus:border-[#6C55E8]"
-          >
-            {allTz.map((tz) => (
-              <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
-            ))}
-          </select>
+          <Dropdown fullWidth value={timezone} onChange={setTimezone} searchable
+            options={allTz.map((tz) => ({ value: tz, label: tz.replace(/_/g, ' ') }))} />
           <p className="text-xs text-[#9CA3AF] mt-1">Auto-detected from your browser.</p>
         </div>
 

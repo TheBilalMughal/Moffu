@@ -33,7 +33,7 @@ const config: Config = {
           800: '#343a40',
           900: '#212529',
         },
-        success: { light: '#EDE9FF', DEFAULT: '#6C55E8', dark: '#4A32BA' },
+        success: { light: '#dcfce7', DEFAULT: '#16a34a', dark: '#15803d' },
         warning: { light: '#fef3c7', DEFAULT: '#d97706', dark: '#92400e' },
         danger: { light: '#fee2e2', DEFAULT: '#dc2626', dark: '#991b1b' },
         info: { light: '#dbeafe', DEFAULT: '#2563eb', dark: '#1e40af' },

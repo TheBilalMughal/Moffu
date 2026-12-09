@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { googleService, type GoogleConnection, type GoogleLocation, type BusinessSearchResult } from '@/features/google/google.service';
 import { Toast, useToast } from '@/components/Toast';
 import { useFeatureAccess } from '@/components/FeatureGate';
+import { Button, Dropdown } from '@moffu/ui';
 
 // -- Helpers -------------------------------------------------------------------
 
@@ -388,65 +389,9 @@ function PhoneInput({
 // -- TimezoneSelect ------------------------------------------------------------
 
 function TimezoneSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  const filtered = query
-    ? TIMEZONES.filter(tz => tz.toLowerCase().includes(query.toLowerCase())).slice(0, 60)
-    : TIMEZONES.slice(0, 60);
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => { setOpen(o => !o); setQuery(''); }}
-        className="w-full flex items-center justify-between text-sm border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-left focus:outline-none focus:border-[#6C55E8] transition-colors bg-white text-[#111827]"
-      >
-        <span className={value ? 'text-[#111827]' : 'text-[#9CA3AF]'}>{value || 'Select timezone...'}</span>
-        <svg className={`w-4 h-4 text-[#9CA3AF] transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
-      </button>
-      {open && (
-        <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white border border-[#E5E7EB] rounded-xl shadow-lg overflow-hidden">
-          <div className="px-3 pt-2.5 pb-1.5 border-b border-[#E5E7EB]">
-            <input
-              autoFocus
-              type="text"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Search timezone..."
-              className="w-full text-sm border border-[#E5E7EB] rounded-lg px-3 py-1.5 focus:outline-none focus:border-[#6C55E8]"
-            />
-          </div>
-          <div className="max-h-52 overflow-y-auto py-1">
-            {filtered.map(tz => (
-              <button
-                key={tz}
-                type="button"
-                onClick={() => { onChange(tz); setOpen(false); }}
-                className={`w-full text-left px-4 py-2 text-sm transition-colors ${tz === value ? 'bg-[#F3F4F6] text-[#6C55E8] font-medium' : 'text-[#374151] hover:bg-[#F9FAFB]'}`}
-              >
-                {tz}
-              </button>
-            ))}
-            {filtered.length === 0 && <p className="px-4 py-3 text-sm text-[#9CA3AF]">No match</p>}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <Dropdown fullWidth value={value} onChange={onChange} placeholder="Select timezone..." searchable
+    options={TIMEZONES.map(timezone => ({ value: timezone, label: timezone }))} />;
 }
-
-// -- Main page -----------------------------------------------------------------
-
 function fmtDateTime(iso: string): string {
   const d = new Date(iso);
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -943,15 +888,17 @@ export function SettingsPage() {
                   />
                 </div>
                 <div className="flex gap-2 pt-1">
-                  <button
+                  <Button
+                    size="md"
                     type="button"
                     onClick={handleSaveAccount}
                     disabled={savingProfile || !displayName.trim()}
-                    className="text-sm font-semibold text-white bg-[#111827] hover:bg-[#6C55E8] px-5 py-2.5 rounded-lg disabled:opacity-40 transition-colors"
                   >
                     {savingProfile ? 'Saving...' : 'Save'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    size="md"
+                    variant="outline"
                     type="button"
                     onClick={() => {
                       setDisplayName(savedDisplayName);
@@ -959,10 +906,9 @@ export function SettingsPage() {
                       setPhoneNational(origPhoneNational);
                       setAccountEditOpen(false);
                     }}
-                    className="text-sm font-medium text-[#6B7280] hover:text-[#374151] px-5 py-2.5 rounded-lg border border-[#E5E7EB] transition-colors"
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </>
             )}

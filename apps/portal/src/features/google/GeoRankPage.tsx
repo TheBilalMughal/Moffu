@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocationStore } from '@/features/location/location.store';
 import { georankService } from './georank.service';
 import type { GeoRankRequest, GeoRankStatus, GeoRankProviderCheck, GeoScanResponse } from './georank.service';
+import { Button, Dropdown } from '@moffu/ui';
 
 const GRID_SIZES = [3, 5, 7, 9] as const;
 const SPACINGS = [500, 1000, 2000, 5000] as const;
@@ -158,14 +159,14 @@ export function GeoRankPage() {
               <input value={keyword} onChange={(event) => { setKeyword(event.target.value); setEstimate(null); }} maxLength={120} placeholder="e.g. dentist near me" className="w-full rounded-xl border border-[#D1D5DB] px-3.5 py-2.5 text-sm outline-none focus:border-[#6C55E8] focus:ring-2 focus:ring-[#6C55E8]/10" /></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block"><span className="mb-1.5 block text-xs font-medium text-[#374151]">Grid size</span>
-                <select value={gridSize} onChange={(event) => { setGridSize(Number(event.target.value) as typeof gridSize); setEstimate(null); }} className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2.5 text-sm">
-                  {GRID_SIZES.map((size) => <option key={size} value={size}>{size} × {size} ({size * size} points)</option>)}</select></label>
+                <Dropdown fullWidth value={String(gridSize)} onChange={(value) => { setGridSize(Number(value) as typeof gridSize); setEstimate(null); }}
+                  options={GRID_SIZES.map(size => ({ value: String(size), label: `${size} × ${size} (${size * size} points)` }))} /></label>
               <label className="block"><span className="mb-1.5 block text-xs font-medium text-[#374151]">Point spacing</span>
-                <select value={spacing} onChange={(event) => { setSpacing(Number(event.target.value) as typeof spacing); setEstimate(null); }} className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2.5 text-sm">
-                  {SPACINGS.map((meters) => <option key={meters} value={meters}>{meters < 1000 ? `${meters} m` : `${meters / 1000} km`}</option>)}</select></label>
+                <Dropdown fullWidth value={String(spacing)} onChange={(value) => { setSpacing(Number(value) as typeof spacing); setEstimate(null); }}
+                  options={SPACINGS.map(meters => ({ value: String(meters), label: meters < 1000 ? `${meters} m` : `${meters / 1000} km` }))} /></label>
               <label className="block"><span className="mb-1.5 block text-xs font-medium text-[#374151]">Search depth</span>
-                <select value={depth} onChange={(event) => { setDepth(Number(event.target.value) as typeof depth); setEstimate(null); }} className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2.5 text-sm">
-                  {DEPTHS.map((count) => <option key={count} value={count}>Top {count} results</option>)}</select></label>
+                <Dropdown fullWidth value={String(depth)} onChange={(value) => { setDepth(Number(value) as typeof depth); setEstimate(null); }}
+                  options={DEPTHS.map(count => ({ value: String(count), label: `Top ${count} results` }))} /></label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block"><span className="mb-1.5 block text-xs font-medium text-[#374151]">Market country code</span>
                   <input value={country} onChange={(event) => { setCountry(event.target.value.toUpperCase().slice(0, 2)); setEstimate(null); }} maxLength={2} placeholder="e.g. PK" className="w-full rounded-xl border border-[#D1D5DB] px-3 py-2.5 text-sm uppercase" /></label>
@@ -173,17 +174,17 @@ export function GeoRankPage() {
                   <input value={language} onChange={(event) => { setLanguage(event.target.value.toLowerCase().slice(0, 2)); setEstimate(null); }} maxLength={2} placeholder="en" className="w-full rounded-xl border border-[#D1D5DB] px-3 py-2.5 text-sm" /></label>
               </div>
               <label className="block sm:max-w-[calc(50%-0.5rem)]"><span className="mb-1.5 block text-xs font-medium text-[#374151]">Device</span>
-                <select value={device} onChange={(event) => { setDevice(event.target.value as typeof device); setEstimate(null); }} className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2.5 text-sm">
-                  <option value="mobile">Mobile</option><option value="desktop">Desktop</option></select></label>
+                <Dropdown fullWidth value={device} onChange={(value) => { setDevice(value as typeof device); setEstimate(null); }}
+                  options={[{ value: 'mobile', label: 'Mobile' }, { value: 'desktop', label: 'Desktop' }]} /></label>
               <p className="text-[11px] text-[#9CA3AF]">The center coordinate sets the local search point; country code is saved as scan metadata and does not replace location coordinates.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <button disabled={!status?.available || busy || loadingStatus || !keyword.trim() || country.length !== 2 || language.length !== 2} onClick={handleEstimate} className="rounded-xl bg-[#111827] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#374151] disabled:cursor-not-allowed disabled:opacity-40">
+              <Button size="md" variant="secondary" disabled={!status?.available || busy || loadingStatus || !keyword.trim() || country.length !== 2 || language.length !== 2} onClick={handleEstimate}>
                 {busy ? 'Working…' : 'Get scan estimate'}
-              </button>
-              {estimate != null && <button disabled={busy} onClick={handleStart} className="rounded-xl bg-[#6C55E8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5941D1] disabled:opacity-50">
+              </Button>
+              {estimate != null && <Button size="md" disabled={busy} onClick={handleStart}>
                 {busy ? 'Scanning…' : `Run scan · $${estimate.toFixed(4)}`}
-              </button>}
+              </Button>}
             </div>
             {estimate != null && <p className="text-xs text-[#6B7280]">Starting the scan submits {gridSize * gridSize} paid provider searches. The provider-reported amount is reconciled after completion.</p>}
           </div>

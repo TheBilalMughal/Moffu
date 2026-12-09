@@ -1,7 +1,7 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { createPortal } from 'react-dom';
 import { Toast } from '@/components/Toast';
+import { Dropdown } from '@moffu/ui';
 import { supabase } from '@/lib/supabase';
 import {
   brandBrainService, BrandBrainData, LocationOverride, GoogleLocation,
@@ -154,107 +154,12 @@ function SelectField({ value, onChange, options, placeholder, disabled }: {
   value: string; onChange: (v: string) => void;
   options: string[]; placeholder?: string; disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [dropStyle, setDropStyle] = useState<React.CSSProperties>({});
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const dropRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const fn = (e: MouseEvent) => {
-      if (btnRef.current?.contains(e.target as Node)) return;
-      if (dropRef.current?.contains(e.target as Node)) return;
-      setOpen(false);
-      setSearch('');
-    };
-    document.addEventListener('mousedown', fn);
-    return () => document.removeEventListener('mousedown', fn);
-  }, []);
-
-  function handleOpen() {
-    if (disabled) return;
-    if (!open && btnRef.current) {
-      const rect = btnRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const dropH = Math.min(300, spaceBelow - 8);
-      setDropStyle({ position: 'fixed', top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 240), zIndex: 9999, maxHeight: dropH });
-    }
-    setOpen(o => {
-      if (o) setSearch('');
-      return !o;
-    });
-  }
-
-  useEffect(() => {
-    if (open) setTimeout(() => searchRef.current?.focus(), 50);
-  }, [open]);
-
-  const filtered = search.trim()
-    ? options.filter(o => o.toLowerCase().includes(search.toLowerCase()))
-    : options;
-
-  const dropdown = open ? (
-    <div ref={dropRef} style={dropStyle} className="bg-white border border-[#E5E7EB] rounded-xl shadow-lg overflow-hidden flex flex-col">
-      {/* Search input */}
-      <div className="px-2.5 pt-2 pb-1.5 border-b border-[#F3F4F6]">
-        <div className="flex items-center gap-2 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg px-2.5 py-1.5">
-          <svg className="w-3.5 h-3.5 text-[#9CA3AF] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
-          </svg>
-          <input
-            ref={searchRef}
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search…"
-            className="flex-1 text-sm bg-transparent outline-none text-[#111827] placeholder:text-[#9CA3AF]"
-          />
-          {search && (
-            <button onClick={() => setSearch('')} className="text-[#9CA3AF] hover:text-[#374151]">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-          )}
-        </div>
-      </div>
-      {/* Options list */}
-      <div className="overflow-y-auto py-1" style={{ maxHeight: 220 }}>
-        {placeholder && !search && (
-          <button onClick={() => { onChange(''); setOpen(false); setSearch(''); }}
-            className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${!value ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#9CA3AF] hover:bg-[#F8F9FA]'}`}>
-            {placeholder}
-          </button>
-        )}
-        {filtered.length === 0 && (
-          <p className="px-3.5 py-3 text-sm text-[#9CA3AF] text-center">No matches</p>
-        )}
-        {filtered.map(opt => (
-          <button key={opt} onClick={() => { onChange(opt); setOpen(false); setSearch(''); }}
-            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${value === opt ? 'text-[#6C55E8] font-medium bg-white' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}>
-            <span>{opt}</span>
-            {value === opt && <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>}
-          </button>
-        ))}
-      </div>
-    </div>
-  ) : null;
-
   return (
-    <div className="relative">
-      <button ref={btnRef} onClick={handleOpen} disabled={disabled}
-        className={`w-full flex items-center justify-between text-sm border rounded-lg px-3.5 py-2.5 text-left transition-colors
-          ${disabled ? 'bg-[#F9FAFB] text-[#9CA3AF] border-[#E5E7EB] cursor-default' : 'bg-white text-[#111827] border-[#D1D5DB] hover:border-[#6C55E8] focus:outline-none'}`}>
-        <span className={!value ? 'text-[#9CA3AF]' : ''}>{value || placeholder || 'Select…'}</span>
-        <svg className="w-4 h-4 text-[#9CA3AF] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/>
-        </svg>
-      </button>
-      {createPortal(dropdown, document.body)}
-    </div>
+    <Dropdown fullWidth value={value} onChange={onChange} options={options.map(option => ({ value: option, label: option }))}
+      {...(placeholder !== undefined ? { placeholder } : {})}
+      {...(disabled !== undefined ? { disabled } : {})} />
   );
 }
-
-
 const inputCls = 'w-full text-sm text-[#111827] border border-[#D1D5DB] rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-[#6C55E8] transition-colors placeholder:text-[#9CA3AF] bg-white';
 
 function PhrasesInput({ phrases, onChange }: { phrases: string[]; onChange: (p: string[]) => void }) {
@@ -1293,18 +1198,8 @@ function Step8({ settings, onChange, saving, onSave }: {
       {/* Business category */}
       <div>
         <label className="block text-sm font-semibold text-[#111827] mb-2">Business Category</label>
-        <div className="relative">
-          <select
-            value={settings.business_category}
-            onChange={e => onChange({ business_category: e.target.value })}
-            className="w-full text-sm text-[#111827] border border-[#D1D5DB] rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-[#6C55E8] transition-colors bg-white appearance-none"
-          >
-            {BUSINESS_CATEGORIES.map(c => (
-              <option key={c.value} value={c.value}>{c.label}</option>
-            ))}
-          </select>
-          <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
-        </div>
+        <Dropdown fullWidth value={settings.business_category} onChange={value => onChange({ business_category: value })}
+          options={BUSINESS_CATEGORIES.map(category => ({ value: category.value, label: category.label }))} />
       </div>
 
       {/* Post styles */}

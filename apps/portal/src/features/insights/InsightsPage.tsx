@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { brandBrainService, KeywordContext } from '@/features/brand-brain/brandBrain.service';
 import { useLocationStore } from '@/features/location/location.store';
+import { Button, Dropdown, FilterBar, FilterToggle } from '@moffu/ui';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -543,11 +544,10 @@ function ContextModal({ keyword, onConfirm, onClose }: {
         </div>
         <div className="px-6 pb-5 flex items-center justify-end gap-3">
           <button onClick={onClose} className="text-sm font-medium text-[#6B7280] hover:text-[#374151] px-4 py-2 rounded-xl hover:bg-[#F3F4F6] transition-colors">Cancel</button>
-          <button onClick={handleSave} disabled={saving || !context.trim()}
-            className="flex items-center gap-2 bg-[#111827] hover:bg-[#6C55E8] text-white text-sm font-semibold px-5 py-2 rounded-xl disabled:opacity-50 transition-colors">
+          <Button size="md" onClick={handleSave} disabled={saving || !context.trim()} loading={saving}>
             {saving && <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>}
             {saving ? 'Saving…' : 'Add to Agent'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -687,11 +687,10 @@ function AgentKeywordsTab({ keywordContexts, onRemove, onUpdate }: {
               <div className="flex items-center gap-1.5 flex-shrink-0 mt-0.5">
                 {editingId === kc.id ? (
                   <>
-                    <button onClick={async () => { setSavingId(kc.id); await onUpdate(kc.id, editValue); setSavingId(null); setEditingId(null); }}
-                      disabled={savingId === kc.id}
-                      className="text-[10px] font-semibold text-white bg-[#111827] hover:bg-[#6C55E8] px-2.5 py-1 rounded-lg disabled:opacity-50 transition-colors">
+                    <Button size="sm" onClick={async () => { setSavingId(kc.id); await onUpdate(kc.id, editValue); setSavingId(null); setEditingId(null); }}
+                      disabled={savingId === kc.id}>
                       {savingId === kc.id ? '…' : 'Save'}
-                    </button>
+                    </Button>
                     <button onClick={() => setEditingId(null)} className="text-[10px] font-medium text-[#6B7280] hover:text-[#374151] px-2 py-1 rounded-lg hover:bg-[#F3F4F6] transition-colors">Cancel</button>
                   </>
                 ) : (
@@ -735,40 +734,6 @@ function SkeletonPanel() {
         ))}
       </div>
     </GlassCard>
-  );
-}
-
-// ── Filter Dropdown ───────────────────────────────────────────────────────────
-
-function FilterDropdown<T extends string>({ value, onChange, options }: {
-  value: T; onChange: (v: T) => void; options: { value: T; label: string }[];
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', fn);
-    return () => document.removeEventListener('mousedown', fn);
-  }, []);
-  const current = options.find(o => o.value === value);
-  return (
-    <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 text-xs font-medium text-[#6B7280] border border-[#D1D5DB] hover:border-[#6C55E8] hover:text-[#6C55E8] rounded-lg px-3 py-1.5 transition-colors">
-        <span>{current?.label}</span>
-        <svg className="w-3 h-3 text-[#9CA3AF]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
-      </button>
-      {open && (
-        <div className="absolute top-full mt-1.5 left-0 z-[200] bg-white border border-[#E5E7EB] rounded-xl shadow-lg py-1 min-w-[130px]">
-          {options.map(o => (
-            <button key={o.value} onClick={() => { onChange(o.value); setOpen(false); }}
-              className={`w-full text-left px-3.5 py-1.5 text-xs transition-colors ${value === o.value ? 'text-[#6C55E8] font-semibold bg-[#F3F4F6]' : 'text-[#374151] hover:bg-[#F3F4F6]'}`}>
-              {o.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -947,25 +912,19 @@ export function InsightsPage() {
 
       {/* Filter bar */}
       {section !== 'agent' && (
-        <div className="flex-shrink-0 px-4 md:px-8 py-2.5 flex items-center gap-2.5 flex-wrap">
-          <FilterDropdown value={dateRange} onChange={setDateRange} options={dateOptions}/>
-          <FilterDropdown value={starFilter} onChange={setStarFilter} options={starOptions}/>
+        <FilterBar className="flex-shrink-0 px-4 md:px-8 py-2.5 gap-2.5">
+          <Dropdown value={dateRange} onChange={v => setDateRange(v as DateRange)} options={dateOptions}/>
+          <Dropdown value={starFilter} onChange={setStarFilter} options={starOptions} clearable inactiveValues={['all']}/>
           {section === 'trends' && (
             <>
-              <button onClick={() => setShowBigrams(b => !b)}
-                className={`flex items-center gap-1.5 text-xs font-medium border rounded-lg px-3 py-1.5 transition-colors ${
-                  showBigrams ? 'border-[#6C55E8] text-[#6C55E8] bg-[#EDE9FE]' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'
-                }`}>
+              <FilterToggle active={showBigrams} onClick={() => setShowBigrams(b => !b)}>
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
                 {showBigrams ? 'Phrases' : 'Single words'}
-              </button>
-              <button onClick={() => setShowWordCloud(s => !s)}
-                className={`flex items-center gap-1.5 text-xs font-medium border rounded-lg px-3 py-1.5 transition-colors ${
-                  showWordCloud ? 'border-[#6C55E8] text-[#6C55E8] bg-[#EDE9FE]' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'
-                }`}>
+              </FilterToggle>
+              <FilterToggle active={showWordCloud} onClick={() => setShowWordCloud(s => !s)}>
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
                 Word Cloud
-              </button>
+              </FilterToggle>
             </>
           )}
           {(dateRange !== '30d' || starFilter !== 'all') && (
@@ -975,7 +934,7 @@ export function InsightsPage() {
             </button>
           )}
           <span className="ml-auto text-xs text-[#9CA3AF]">{totalReviews} review{totalReviews !== 1 ? 's' : ''}</span>
-        </div>
+        </FilterBar>
       )}
 
       {/* Content */}

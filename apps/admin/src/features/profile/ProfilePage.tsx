@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuthStore } from '@/features/auth/auth.store';
 import { useToastStore } from '@/lib/toast';
+import { Dropdown } from '@moffu/ui';
 
 // ── Phone country config ──────────────────────────────────────────────────────
 
@@ -256,19 +257,8 @@ export function ProfilePage() {
           {editing ? (
             <div className="space-y-1.5">
               <div className="flex gap-2">
-                <div className="relative">
-                  <select
-                    value={draft.countryCode}
-                    onChange={e => setDraft(d => ({ ...d, countryCode: e.target.value as CountryCode, national: '' }))}
-                    className="appearance-none pl-3 pr-7 py-2 text-sm border border-[#E5E7EB] rounded-lg bg-[#FAFAF7] focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8] cursor-pointer">
-                    {PHONE_COUNTRIES.map(c => (
-                      <option key={c.code} value={c.code}>{c.label} ({c.dial})</option>
-                    ))}
-                  </select>
-                  <svg className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-[#9CA3AF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/>
-                  </svg>
-                </div>
+                <Dropdown value={draft.countryCode} onChange={value => setDraft(d => ({ ...d, countryCode: value as CountryCode, national: '' }))}
+                  ariaLabel="Phone country" options={PHONE_COUNTRIES.map(country => ({ value: country.code, label: `${country.label} (${country.dial})` }))} />
                 <input
                   value={draft.national}
                   onChange={e => setDraft(d => ({ ...d, national: e.target.value.replace(/\D/g, '') }))}

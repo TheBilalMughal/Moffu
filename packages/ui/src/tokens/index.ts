@@ -1,22 +1,22 @@
 /**
  * Moffu design tokens.
- * Primary brand color: #0D4C3C (deep forest green).
+ * Primary brand color: #6C55E8 (Moffu purple; defined in CLAUDE.md).
  * No pill/capsule language, emoji icons, AI gradients, glowing orbs or sparkle imagery.
  */
 
 export const colors = {
-  // Brand — primary: #0D4C3C
+  // Brand — primary: #6C55E8
   brand: {
-    50: '#e6f2ee',
-    100: '#b3d9cd',
-    200: '#80c0ab',
-    300: '#4da789',
-    400: '#268e68',
-    500: '#0D4C3C', // PRIMARY
-    600: '#0b4334',
-    700: '#09382b',
-    800: '#072d22',
-    900: '#04221a',
+    50: '#F3F0FF',
+    100: '#E9E4FF',
+    200: '#D8CCFF',
+    300: '#B8A6FF',
+    400: '#9980FF',
+    500: '#6C55E8', // PRIMARY
+    600: '#5A42D1',
+    700: '#4A32BA',
+    800: '#3B25A3',
+    900: '#2C1A8C',
   },
   // Neutral
   neutral: {

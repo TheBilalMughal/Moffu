@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/lib/toast';
+import { Button, Dropdown } from '@moffu/ui';
 
 interface PlanPrice {
   id: string;
@@ -423,15 +424,16 @@ export function PackagesSettingsPage() {
             <h1 className="text-xl font-semibold text-[#111827]">Packages</h1>
             <p className="text-sm text-[#6B7280] mt-1">Manage subscription plans and feature entitlements</p>
           </div>
-          <button
+          <Button
+            size="md"
             onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#6C55E8] text-white text-sm font-semibold rounded-xl hover:bg-[#5A42D1] transition-colors shadow-sm"
+            className="gap-2"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             Add Package
-          </button>
+          </Button>
         </div>
 
         {/* Summary row */}
@@ -631,13 +633,8 @@ export function PackagesSettingsPage() {
                     <div className="grid grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-medium text-[#374151] mb-1.5">Currency</label>
-                        <select value={form.currency} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}
-                          className="w-full px-3 py-2 text-sm border border-[#E5E7EB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/20 focus:border-[#6C55E8] bg-white">
-                          <option value="USD">USD</option>
-                          <option value="PKR">PKR</option>
-                          <option value="GBP">GBP</option>
-                          <option value="EUR">EUR</option>
-                        </select>
+                        <Dropdown fullWidth value={form.currency} onChange={value => setForm(f => ({ ...f, currency: value }))}
+                          options={['USD', 'PKR', 'GBP', 'EUR'].map(value => ({ value, label: value }))} />
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#374151] mb-1.5">Monthly</label>
@@ -674,13 +671,8 @@ export function PackagesSettingsPage() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-medium text-[#374151] mb-1.5">Type</label>
-                        <select value={form.discount_type}
-                          onChange={e => setForm(f => ({ ...f, discount_type: e.target.value as 'fixed' | 'percent' | '' }))}
-                          className="w-full px-3 py-2 text-sm border border-[#E5E7EB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/20 focus:border-[#6C55E8] bg-white">
-                          <option value="">None</option>
-                          <option value="percent">Percentage (%)</option>
-                          <option value="fixed">Fixed ($)</option>
-                        </select>
+                        <Dropdown fullWidth value={form.discount_type} onChange={value => setForm(f => ({ ...f, discount_type: value as 'fixed' | 'percent' | '' }))}
+                          options={[{ value: '', label: 'None' }, { value: 'percent', label: 'Percentage (%)' }, { value: 'fixed', label: 'Fixed ($)' }]} />
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#374151] mb-1.5">
@@ -897,12 +889,8 @@ export function PackagesSettingsPage() {
                                   onChange={e => setForm(f => ({ ...f, limits: { ...f.limits, [limitKey]: e.target.value } }))}
                                   placeholder="e.g. 100"
                                   className="flex-1 px-3 py-1.5 text-sm border border-[#E5E7EB] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/20 focus:border-[#6C55E8] bg-white" />
-                                <select value={form.limits[resetKey]}
-                                  onChange={e => setForm(f => ({ ...f, limits: { ...f.limits, [resetKey]: e.target.value as 'monthly' | 'weekly' } }))}
-                                  className="px-3 py-1.5 text-sm border border-[#E5E7EB] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/20 focus:border-[#6C55E8] bg-white">
-                                  <option value="monthly">per month</option>
-                                  <option value="weekly">per week</option>
-                                </select>
+                                <Dropdown value={form.limits[resetKey]} onChange={value => setForm(f => ({ ...f, limits: { ...f.limits, [resetKey]: value as 'monthly' | 'weekly' } }))}
+                                  options={[{ value: 'monthly', label: 'per month' }, { value: 'weekly', label: 'per week' }]} />
                               </div>
                             ) : (
                               <p className="text-[11px] text-[#6C55E8] font-semibold">Unlimited</p>
@@ -1059,10 +1047,9 @@ export function PackagesSettingsPage() {
                   className="px-4 py-2 text-sm font-medium text-[#374151] hover:bg-[#F3F4F6] rounded-xl transition-colors">
                   Cancel
                 </button>
-                <button onClick={handleSave} disabled={saving}
-                  className="px-5 py-2 text-sm font-semibold bg-[#6C55E8] text-white rounded-xl hover:bg-[#5A42D1] disabled:opacity-50 transition-colors shadow-sm">
+                <Button size="md" onClick={handleSave} disabled={saving}>
                   {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Create Package'}
-                </button>
+                </Button>
               </div>
             </div>
           </div>

@@ -1242,22 +1242,15 @@ export function ClientDetailPage() {
 
             <div className="mb-4">
               <label className="block text-xs font-medium text-[#374151] mb-1.5">Reason <span className="text-red-500">*</span></label>
-              <div className="relative">
-                <select
-                  value={suspendReason}
-                  onChange={e => setSuspendReason(e.target.value)}
-                  className="w-full appearance-none border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/30 focus:border-[#6C55E8] bg-white pr-8"
-                >
-                  <option value="">Select a reason…</option>
-                  <option value="payment_issue">Payment issue</option>
-                  <option value="policy_violation">Policy violation</option>
-                  <option value="fraud_suspicion">Fraud suspicion</option>
-                  <option value="spam_abuse">Spam / abuse</option>
-                  <option value="account_request">Account request (customer asked)</option>
-                  <option value="other">Other</option>
-                </select>
-                <svg className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
-              </div>
+              <Dropdown fullWidth value={suspendReason} onChange={setSuspendReason} placeholder="Select a reason…"
+                options={[
+                  { value: 'payment_issue', label: 'Payment issue' },
+                  { value: 'policy_violation', label: 'Policy violation' },
+                  { value: 'fraud_suspicion', label: 'Fraud suspicion' },
+                  { value: 'spam_abuse', label: 'Spam / abuse' },
+                  { value: 'account_request', label: 'Account request (customer asked)' },
+                  { value: 'other', label: 'Other' },
+                ]} />
             </div>
 
             <div className="mb-5">

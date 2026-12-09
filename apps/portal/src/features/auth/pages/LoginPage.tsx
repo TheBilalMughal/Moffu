@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { authService } from '../auth.service';
 import { env } from '@/lib/env';
+import { Button } from '@moffu/ui';
 
 export function LoginPage() {
   const [loading, setLoading]   = useState(false);
@@ -88,11 +89,13 @@ export function LoginPage() {
           </label>
 
           {/* Google button */}
-          <button
+          <Button
+            size="lg"
+            variant="outline"
             type="button"
             onClick={handleGoogle}
             disabled={loading || !agreed}
-            className="w-full flex items-center justify-center gap-3 bg-white border border-[rgba(17,24,39,0.12)] rounded-lg px-4 py-3.5 text-sm font-semibold text-[#111827] hover:bg-[#F5F3FF] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
+            className="w-full h-11 text-sm font-semibold"
           >
             {loading ? (
               <div className="w-5 h-5 border-2 border-[#9CA3AF] border-t-transparent rounded-full animate-spin flex-shrink-0" />
@@ -105,7 +108,7 @@ export function LoginPage() {
               </svg>
             )}
             {loading ? 'Redirecting…' : 'Continue with Google'}
-          </button>
+          </Button>
         </div>
       </main>
 

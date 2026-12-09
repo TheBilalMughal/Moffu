@@ -1,10 +1,11 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { googleService } from '@/features/google/google.service';
 import { useLocationStore } from '@/features/location/location.store';
 import { Toast } from '@/components/Toast';
 import { DateRangePicker } from '@/components/DateRangePicker';
+import { Button, Dropdown, FilterBar, FilterToggle } from '@moffu/ui';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 type DbStatus = 'NEW' | 'DRAFTING' | 'DRAFT_READY' | 'AWAITING_APPROVAL' | 'NEEDS_ATTENTION' | 'PUBLISHING' | 'PUBLISHED' | 'PUBLISH_FAILED';
@@ -101,55 +102,6 @@ const STATUS_CFG: Record<UiStatus, { dot: string; label: string }> = {
   replied:    { dot: 'bg-[#111827]', label: 'Replied'    },
 };
 
-
-// ── FilterDropdown ────────────────────────────────────────────────────────────
-
-function FilterDropdown({ label, icon, options, value, onChange }: {
-  label: string; icon: React.ReactNode;
-  options: { value: string; label: string }[];
-  value: string; onChange: (v: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const active = value !== '' && value !== '0';
-  const selectedLabel = options.find(o => o.value === value)?.label ?? label;
-
-  useEffect(() => {
-    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', fn);
-    return () => document.removeEventListener('mousedown', fn);
-  }, []);
-
-  return (
-    <div className="relative flex items-center" ref={ref}>
-      <button onClick={() => setOpen(o => !o)}
-        className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${active ? 'border-[#E5E7EB] bg-[#F1EEFF] pr-1 font-medium text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`}>
-        <span className="flex-shrink-0">{icon}</span>
-        <span className="text-xs">{active ? selectedLabel : label}</span>
-        {!active && <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>}
-      </button>
-      {active && (
-        <button type="button" aria-label="Clear filter" onClick={e => { e.stopPropagation(); onChange(''); setOpen(false); }} className="ml-0.5 hover:text-red-500 transition-colors focus-visible:outline-none focus-visible:text-red-500 text-[#6C55E8]">
-          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      )}
-      {open && (
-        <div className="absolute top-full mt-1.5 left-0 z-50 min-w-[160px] rounded-lg border border-[#E5E7EB] bg-white py-1 shadow-md">
-          {options.map(opt => {
-            const sel = opt.value === value;
-            return (
-              <button key={opt.value} onClick={() => { onChange(opt.value); setOpen(false); }}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${sel ? 'bg-[#F7F5FF] font-medium text-[#5942C5]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}>
-                <span>{opt.label}</span>
-                {sel && <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── Star Distribution Dropdown ────────────────────────────────────────────────
 
@@ -729,10 +681,9 @@ function PublishModal({ review, locationName, onClose, onPublish, initialText }:
         </div>
         <div className="px-6 py-4 border-t border-[#E5E7EB] flex items-center justify-end gap-2">
           <button onClick={onClose} className="text-sm text-[#6B7280] font-medium px-4 py-2 rounded-lg hover:bg-[#F3F4F6] transition-colors">Cancel</button>
-          <button onClick={handle} disabled={publishing || !text.trim()}
-            className="bg-[#111827] hover:bg-[#6C55E8] text-white text-sm font-semibold px-5 py-2 rounded-lg transition-colors disabled:opacity-50">
+          <Button size="md" onClick={handle} disabled={publishing || !text.trim()}>
             {publishing ? 'Publishing…' : 'Approve & Publish'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -750,21 +701,19 @@ function BulkActionBar({ count, generating, publishing, publishableCount, onGene
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-[#111827] text-white rounded-xl px-5 py-3 shadow-xl">
       <span className="text-sm font-medium">{count} selected</span>
       <div className="w-px h-4 bg-white/20"/>
-      <button onClick={onGenerate} disabled={generating || publishing}
-        className="flex items-center gap-1.5 text-sm font-semibold text-[#6C55E8] bg-white hover:bg-[#F3F4F6] px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
+      <Button size="sm" variant="outline" onClick={onGenerate} disabled={generating || publishing}>
         <svg className={`w-3.5 h-3.5 ${generating ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
         </svg>
         {generating ? 'Generating…' : `Generate Drafts (${count})`}
-      </button>
+      </Button>
       {publishableCount > 0 && (
-        <button onClick={onPublish} disabled={publishing || generating}
-          className="flex items-center gap-1.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#6C55E8] px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
+        <Button size="sm" onClick={onPublish} disabled={publishing || generating}>
           <svg className={`w-3.5 h-3.5 ${publishing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/>
           </svg>
           {publishing ? 'Publishing…' : `Publish Drafts (${publishableCount})`}
-        </button>
+        </Button>
       )}
       <button onClick={onMarkAttention} disabled={generating || publishing}
         className="flex items-center gap-1.5 text-sm font-semibold text-amber-600 bg-white hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
@@ -786,35 +735,6 @@ function BulkActionBar({ count, generating, publishing, publishableCount, onGene
 }
 
 // ── Review Row ────────────────────────────────────────────────────────────────
-
-function PageSizeDropdown({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', fn);
-    return () => document.removeEventListener('mousedown', fn);
-  }, []);
-  return (
-    <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1 text-xs text-[#6B7280] hover:text-[#374151] border border-[#D1D5DB] hover:border-[#9CA3AF] rounded-lg px-2.5 py-1 transition-colors">
-        <span>{value} / page</span>
-        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
-      </button>
-      {open && (
-        <div className="absolute bottom-full mb-1.5 left-0 z-50 bg-white border border-[#E5E7EB] rounded-xl shadow-lg py-1 min-w-[110px]">
-          {[25,50,75,100].map(n => (
-            <button key={n} onClick={() => { onChange(n); setOpen(false); }}
-              className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${value===n ? 'text-[#6C55E8] font-semibold bg-[#F3F4F6]' : 'text-[#374151] hover:bg-[#F3F4F6]'}`}>
-              {n} rows
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function ReviewRow({ review, locationName, expanded, selected, focused, onToggle, onSelect,
   onGenerateDraft, onPublish, onDiscard, onFlag }: {
@@ -927,22 +847,22 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
         <td className="px-1 py-1.5 sm:px-2 xl:px-3" onClick={e => e.stopPropagation()}>
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             {uiStatus === 'pending' && (
-              <button type="button" onClick={() => onGenerateDraft(review.id)} disabled={isDrafting}
+              <Button type="button" size="sm" variant="secondary" onClick={() => onGenerateDraft(review.id)} disabled={isDrafting}
                 aria-label={isDrafting ? 'Generating draft' : 'Generate draft'}
-                className="inline-flex h-8 w-[72px] flex-shrink-0 items-center justify-center gap-1 rounded-md bg-[#F1EEFF] px-1 text-[10px] font-medium text-[#5942C5] transition-colors hover:bg-[#E7E1FF] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap lg:w-24 lg:gap-1.5 lg:px-2 lg:text-xs xl:w-32">
+                className="w-[72px] flex-shrink-0 px-1 text-[10px] lg:w-24 lg:gap-1.5 lg:px-2 lg:text-xs xl:w-32">
                 <svg className={`w-3.5 h-3.5 ${isDrafting ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
                 </svg>
                 <span className="truncate">{isDrafting ? 'Working…' : <><span className="lg:hidden">Draft</span><span className="hidden lg:inline">Generate Draft</span></>}</span>
-              </button>
+              </Button>
             )}
             {uiStatus === 'draft_ready' && (
-              <button type="button" onClick={() => { setModalInitialText(undefined); setModalOpen(true); }} disabled={isPublishing}
+              <Button type="button" size="sm" onClick={() => { setModalInitialText(undefined); setModalOpen(true); }} disabled={isPublishing}
                 aria-label="Review and publish reply" title="Review and publish reply"
-                className="inline-flex h-8 w-[72px] flex-shrink-0 items-center justify-center gap-1 rounded-md bg-[#6C55E8] px-1 text-[10px] font-medium text-white transition-colors hover:bg-[#5942C5] disabled:cursor-wait disabled:opacity-60 whitespace-nowrap lg:w-24 lg:gap-1.5 lg:px-2 lg:text-xs xl:w-32">
+                className="w-[72px] flex-shrink-0 px-1 text-[10px] lg:w-24 lg:gap-1.5 lg:px-2 lg:text-xs xl:w-32">
                 <svg className="h-3.5 w-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg>
                 Publish
-              </button>
+              </Button>
             )}
             {uiStatus === 'replied' && <span className="text-xs text-[#9CA3AF]">Published</span>}
             {/* Flag button */}
@@ -1012,10 +932,9 @@ function ReviewRow({ review, locationName, expanded, selected, focused, onToggle
                     <>
                       <p className="text-sm text-[#374151] bg-white border border-[#E5E7EB] rounded-lg px-3 py-2.5 leading-relaxed mb-2">{review.reply_draft}</p>
                       <div className="flex gap-2">
-                        <button onClick={e => { e.stopPropagation(); setModalInitialText(undefined); setModalOpen(true); }}
-                          className="text-xs font-semibold text-white bg-[#111827] hover:bg-[#6C55E8] px-3 py-1.5 rounded-lg transition-colors">
+                        <Button size="sm" onClick={e => { e.stopPropagation(); setModalInitialText(undefined); setModalOpen(true); }}>
                           Approve & Publish
-                        </button>
+                        </Button>
                         <button onClick={e => { e.stopPropagation(); onGenerateDraft(review.id); }}
                           className="text-xs text-[#6B7280] hover:text-[#6C55E8] font-medium px-3 py-1.5 rounded-lg hover:bg-[#F3F4F6] transition-colors">
                           Regenerate
@@ -1942,24 +1861,19 @@ async function handleFlag(id: string) {
 
         {/* Filter bar — top of card; no overflow-hidden here so dropdowns escape */}
         <div ref={filterBarRef} className="sticky top-0 z-40 flex-shrink-0 bg-white border-b border-[#E5E7EB] px-3 md:px-4 py-2.5 rounded-t-2xl">
-          <div className="flex items-center gap-2 flex-wrap">
+          <FilterBar className="gap-2">
 
             {/* Status tabs */}
             {(['all','pending','draft_ready','replied'] as const).map(key => {
               const labels = { all: 'All', pending: 'Pending', draft_ready: 'Draft Ready', replied: 'Replied' };
               const active = statusFilter === key;
               return (
-                <button key={key} onClick={() => { setStatusFilter(key); setPage(1); }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    active
-                      ? 'bg-[#111827] text-white'
-                      : 'text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'
-                  }`}>
+                <Button key={key} size="sm" variant={active ? 'primary' : 'ghost'} onClick={() => { setStatusFilter(key); setPage(1); }}>
                   {labels[key]}
                   <span className={`text-xs font-medium ${active ? 'text-white/70' : 'text-[#9CA3AF]'}`}>
                     {counts[key]}
                   </span>
-                </button>
+                </Button>
               );
             })}
 
@@ -1976,7 +1890,7 @@ async function handleFlag(id: string) {
                 className="h-8 w-44 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] py-1.5 pl-8 pr-3 text-xs text-[#374151] transition-colors placeholder:text-[#9CA3AF] focus:border-[#C7BFFF] focus:bg-white focus:outline-none"/>
             </div>
 
-            <FilterDropdown label="Rating" value={String(ratingFilter)}
+            <Dropdown placeholder="Rating" value={String(ratingFilter)} clearable inactiveValues={['0']}
               onChange={v => { setRatingFilter(Number(v)); setPage(1); }}
               icon={<svg className="w-3.5 h-3.5 text-amber-400" viewBox="0 0 20 20" fill="currentColor"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>}
               options={[{value:'0',label:'All ratings'},{value:'5',label:'5 stars'},{value:'4',label:'4 stars'},{value:'3',label:'3 stars'},{value:'2',label:'2 stars'},{value:'1',label:'1 star'}]}
@@ -1984,31 +1898,34 @@ async function handleFlag(id: string) {
 
             <DateRangePicker from={dateFrom} to={dateTo} flat onChange={(f,t) => { setDateFrom(f); setDateTo(t); setPage(1); }}/>
 
-            <FilterDropdown label="Sort" value={sortBy}
+            <Dropdown placeholder="Sort" value={sortBy}
               onChange={v => { setSortBy(v as SortKey); setPage(1); }}
               icon={<svg className="w-3.5 h-3.5 text-[#9CA3AF]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/></svg>}
               options={[{value:'newest',label:'Newest first'},{value:'oldest',label:'Oldest first'},{value:'unanswered',label:'Unanswered first'},{value:'highest',label:'Highest rated'},{value:'lowest',label:'Lowest rated'}]}
             />
 
-            <button
+            <FilterToggle
+              active={flagFilter}
+              tone="warning"
               onClick={() => { setFlagFilter(f => !f); setPage(1); }}
               title="Flagged only"
-              className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${flagFilter ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`}>
+              >
               <svg className="w-3.5 h-3.5" fill={flagFilter ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21V5a2 2 0 012-2h14l-3 5 3 5H5v8"/>
               </svg>
               Flagged
-            </button>
+            </FilterToggle>
 
-            <button
+            <FilterToggle
+              active={withBodyFilter}
               onClick={() => { setWithBodyFilter(f => !f); setPage(1); }}
               title="Has written text only"
-              className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${withBodyFilter ? 'border-[#DDD6FE] bg-[#F1EEFF] text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`}>
+              >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
               </svg>
               Has Review
-            </button>
+            </FilterToggle>
 
             {reviews.length > 0 && (
               <>
@@ -2034,7 +1951,7 @@ async function handleFlag(id: string) {
                 </div>
               )}
             </div>
-          </div>
+          </FilterBar>
 
           {presets.length > 0 && (
             <div className="flex items-center gap-1.5 flex-wrap mt-2">
@@ -2128,7 +2045,7 @@ async function handleFlag(id: string) {
                   ? 'No results'
                   : `${(page-1)*pageSize+1}–${Math.min(page*pageSize,filtered.length)} of ${filtered.length} reviews`}
               </p>
-              <PageSizeDropdown value={pageSize} onChange={n => { setPageSize(n); setPage(1); }}/>
+              <Dropdown value={String(pageSize)} onChange={n => { setPageSize(Number(n)); setPage(1); }} ariaLabel="Rows per page" options={[25, 50, 75, 100].map(n => ({ value: String(n), label: `${n} / page` }))}/>
             </div>
             <div className="flex items-center gap-1">
               <button onClick={() => setPage(1)} disabled={page===1}

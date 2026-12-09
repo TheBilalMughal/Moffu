@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { googleService, type GoogleConnection, type GoogleLocation, type QAQuestion, type Competitor } from './google.service';
 import { analysisMessage, fetchProfileAnalysis, type ProfileAnalysis } from './profile-analysis.service';
 import { DateRangePicker } from '@/components/DateRangePicker';
+import { Dropdown } from '@moffu/ui';
 
 const RADII=[5,10,20,30] as const;
 const REFRESH_MS=15*60*1000;
@@ -153,10 +154,8 @@ function AddPostModal({locationId,onClose,onPosted}:{locationId:string;onClose:(
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1 block text-xs text-[#6B7280]">Call to action</label>
-            <select value={form.ctaType} onChange={e=>up('ctaType',e.target.value)}
-              className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs focus:border-[#6C55E8] focus:outline-none">
-              {CTA_TYPES.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
+            <Dropdown fullWidth value={form.ctaType} onChange={value=>up('ctaType',value)}
+              options={CTA_TYPES.map(c=>({value:c.id,label:c.label}))}/>
           </div>
           {form.ctaType && <div>
             <label className="mb-1 block text-xs text-[#6B7280]">CTA URL</label>

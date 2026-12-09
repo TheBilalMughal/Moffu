@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { googleService, type GoogleLocation } from '@/features/google/google.service';
+import { Dropdown } from '@moffu/ui';
 
 interface BusinessRequest {
   id: string;
@@ -742,21 +743,8 @@ export function MoffuBusinessPage() {
               </div>
               <div className="mb-4">
                 <label className="block text-xs font-medium text-[#374151] mb-1">Category</label>
-                <div className="relative">
-                  <select
-                    value={selectedCategory}
-                    onChange={e => setSelectedCategory(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent appearance-none"
-                  >
-                    <option value="">Select a category</option>
-                    {BUSINESS_CATEGORIES.map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                  <svg className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
+                <Dropdown fullWidth value={selectedCategory} onChange={setSelectedCategory} placeholder="Select a category"
+                  options={BUSINESS_CATEGORIES.map(category => ({ value: category, label: category }))} />
               </div>
               {submitError && <p className="text-xs text-[#EF4444] mb-3">{submitError}</p>}
               <div className="flex gap-2">
@@ -792,21 +780,8 @@ export function MoffuBusinessPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#374151] mb-1">Category</label>
-                  <div className="relative">
-                    <select
-                      value={newCategory}
-                      onChange={e => setNewCategory(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#6C55E8] focus:border-transparent appearance-none"
-                    >
-                      <option value="">Select a category</option>
-                      {BUSINESS_CATEGORIES.map(cat => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
-                    <svg className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
+                  <Dropdown fullWidth value={newCategory} onChange={setNewCategory} placeholder="Select a category"
+                    options={BUSINESS_CATEGORIES.map(category => ({ value: category, label: category }))} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>

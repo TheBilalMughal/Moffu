@@ -2,6 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import { marketingService, MarketingPost, ReviewHighlight, PLATFORM_LABELS, POST_TYPES, STATUS_LABELS } from './marketingService';
 import { supabase } from '@/lib/supabase';
+import { Button, Dropdown, FilterBar } from '@moffu/ui';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -34,53 +35,6 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
       <p className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wide">{label}</p>
       <p className="text-2xl font-bold text-[#111827]">{value}</p>
       {sub && <p className="text-xs text-[#9CA3AF]">{sub}</p>}
-    </div>
-  );
-}
-
-function FilterSelect({ value, onChange, placeholder, options }: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  options: { value: string; label: string }[];
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', fn);
-    return () => document.removeEventListener('mousedown', fn);
-  }, []);
-
-  const selected = options.find(o => o.value === value);
-  return (
-    <div ref={ref} className="relative">
-      <button
-        onClick={() => setOpen(o => !o)}
-        className={`flex items-center gap-2 text-sm px-3.5 py-2 rounded-xl border transition-colors ${value ? 'border-[#6C55E8] bg-[#EDE9FE] text-[#6C55E8] font-medium' : 'border-[#D1D5DB] text-[#6B7280] hover:border-[#6C55E8] bg-white'}`}
-      >
-        {selected?.label ?? placeholder}
-        {value
-          ? <button type="button" aria-label="Clear filter" onClick={e => { e.stopPropagation(); onChange(''); }} className="hover:text-red-500 transition-colors focus-visible:outline-none focus-visible:text-red-500"><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12"/></svg></button>
-          : <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
-        }
-      </button>
-      {open && (
-        <div className="absolute top-full mt-1.5 left-0 z-50 bg-white border border-[#E5E7EB] rounded-xl shadow-lg py-1.5 min-w-[160px]">
-          <button onClick={() => { onChange(''); setOpen(false); }}
-            className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${!value ? 'text-[#6C55E8] font-medium bg-[#F3F4F6]' : 'text-[#6B7280] hover:bg-[#F8F9FA]'}`}>
-            {placeholder}
-          </button>
-          {options.map(o => (
-            <button key={o.value} onClick={() => { onChange(o.value); setOpen(false); }}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm transition-colors ${value === o.value ? 'text-[#6C55E8] font-medium bg-[#F3F4F6]' : 'text-[#374151] hover:bg-[#F8F9FA]'}`}>
-              <span>{o.label}</span>
-              {value === o.value && <svg className="w-3.5 h-3.5 text-[#6C55E8] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -168,15 +122,15 @@ export function MarketingPage() {
           <h1 className="text-2xl font-bold text-[#111827]">Marketing</h1>
           <p className="text-sm text-[#6B7280] mt-0.5">AI-generated social media posts for your business.</p>
         </div>
-        <button
+        <Button
+          size="md"
           onClick={() => navigate('/marketing/new')}
-          className="flex items-center gap-2 bg-[#111827] hover:bg-[#6C55E8] text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/>
           </svg>
           Create Post
-        </button>
+        </Button>
       </div>
 
       {/* Stats */}
@@ -197,7 +151,7 @@ export function MarketingPage() {
             </div>
             <div className="flex items-center gap-2">
               {/* Location picker */}
-              <FilterSelect
+              <Dropdown
                 value={ideasLocationId}
                 onChange={v => { setIdeasLocationId(v); setExtractMsg(''); }}
                 placeholder="Select location"
@@ -271,30 +225,33 @@ export function MarketingPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex-shrink-0 px-8 pb-3 flex items-center gap-3 flex-wrap">
-        <FilterSelect
+      <FilterBar className="flex-shrink-0 px-8 pb-3 gap-3">
+        <Dropdown
           value={platformFilter}
           onChange={setPlatformFilter}
           placeholder="All platforms"
+          clearable
           options={[
             { value: 'instagram', label: 'Instagram' },
             { value: 'facebook',  label: 'Facebook' },
             { value: 'linkedin',  label: 'LinkedIn' },
           ]}
         />
-        <FilterSelect
+        <Dropdown
           value={typeFilter}
           onChange={setTypeFilter}
           placeholder="All types"
+          clearable
           options={POST_TYPES.map(t => ({ value: t.value, label: t.label }))}
         />
-        <FilterSelect
+        <Dropdown
           value={statusFilter}
           onChange={setStatusFilter}
           placeholder="All statuses"
+          clearable
           options={Object.entries(STATUS_LABELS).map(([v, s]) => ({ value: v, label: s.label }))}
         />
-      </div>
+      </FilterBar>
 
       {/* Table */}
       <div className="flex-1 min-h-0 px-8 pb-6">

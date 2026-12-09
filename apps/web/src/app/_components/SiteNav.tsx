@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Button } from '@moffu/ui';
 
 const portalUrl = process.env.PORTAL_URL ?? 'https://app.moffu.pro';
 
@@ -32,12 +33,9 @@ export function SiteNav() {
           <a href={`${portalUrl}/auth/login`} className="hidden md:block text-sm font-medium text-[#374151] hover:text-[#111827] transition-colors">
             Log in
           </a>
-          <a
-            href={`${portalUrl}/auth/signup`}
-            className="text-sm font-semibold bg-[#111827] text-white px-5 py-2.5 rounded-lg hover:opacity-85 transition-colors"
-          >
-            Start Free →
-          </a>
+          <Button asChild size="md">
+            <a href={`${portalUrl}/auth/signup`}>Start Free →</a>
+          </Button>
         </div>
       </div>
     </header>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { Button, Dropdown } from '@moffu/ui';
 
 const SUBJECTS = [
   'Getting Started / Setup Help',
@@ -102,25 +103,8 @@ export function ContactForm() {
         <label className="block text-xs font-semibold text-[#374151] mb-1.5" htmlFor="cf-subject">
           Subject
         </label>
-        <div className="relative">
-          <select
-            id="cf-subject"
-            value={subject}
-            onChange={e => setSubject(e.target.value)}
-            className="w-full appearance-none px-4 py-3 rounded-xl border border-[#D1D5DB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#6C55E8]/20 focus:border-[#6C55E8] transition-colors pr-10"
-          >
-            <option value="">Select a subject...</option>
-            {SUBJECTS.map(s => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-          <svg
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]"
-            fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/>
-          </svg>
-        </div>
+        <Dropdown fullWidth value={subject} onChange={setSubject} placeholder="Select a subject..."
+          ariaLabel="Contact subject" options={SUBJECTS.map(value => ({ value, label: value }))} />
       </div>
 
       <div>
@@ -142,13 +126,14 @@ export function ContactForm() {
         <p className="text-xs text-red-500 font-medium">{error}</p>
       )}
 
-      <button
+      <Button
+        size="lg"
         type="submit"
         disabled={loading}
-        className="w-full bg-[#6C55E8] hover:bg-[#5A42D1] disabled:opacity-60 text-white font-bold text-sm py-3.5 rounded-xl transition-colors active:scale-[0.98]"
+        className="w-full"
       >
         {loading ? 'Sending...' : 'Send Message'}
-      </button>
+      </Button>
 
       <p className="text-center text-xs text-[#9CA3AF]">
         We reply within one business day.

@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { formatDate, formatId, refToSlug } from '@/lib/format';
 import { useAdminPageTitle } from '@/features/admin/AdminPageTitleContext';
+import { Button } from '@moffu/ui';
 
 interface BizOrg {
   id: string;
@@ -736,19 +737,22 @@ export function MoffuBusinessClientDetailPage() {
             {error && <p className="text-xs text-[#DC2626]">{error}</p>}
 
             <div className="flex gap-2">
-              <button
+              <Button
+                size="md"
+                variant="outline"
                 onClick={() => setShowFeaturedModal(false)}
-                className="flex-1 py-2.5 border border-[#E5E7EB] rounded-lg text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                className="flex-1"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                size="md"
+                className="flex-1"
                 onClick={addFeatured}
                 disabled={addingFeatured}
-                className="flex-1 py-2.5 bg-[#6C55E8] hover:bg-[#5A42D1] text-white rounded-lg text-sm font-semibold disabled:opacity-50"
               >
                 {addingFeatured ? 'Saving…' : 'Add to Featured'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

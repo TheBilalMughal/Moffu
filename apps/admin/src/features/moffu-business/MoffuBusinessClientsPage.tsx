@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { Dropdown } from '@/components/Dropdown';
+import { Button } from '@moffu/ui';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { formatDate, formatId, refToSlug } from '@/lib/format';
 
@@ -446,15 +447,13 @@ function AddClientModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
 
         <div className="flex justify-end gap-2">
-          <button onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-[#374151] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] transition-colors">
+          <Button size="md" variant="outline" onClick={onClose}>
             Cancel
-          </button>
-          <button onClick={handleAdd}
-            disabled={!selectedLocation || selectedLocation.alreadyAdded || !category || saving}
-            className="px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] rounded-lg hover:bg-[#5A42D1] disabled:opacity-50 transition-colors">
+          </Button>
+          <Button size="md" onClick={handleAdd}
+            disabled={!selectedLocation || selectedLocation.alreadyAdded || !category || saving}>
             {saving ? 'Adding…' : 'Add Business'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -763,15 +762,16 @@ export function MoffuBusinessClientsPage() {
           <h1 className="text-2xl font-bold text-[#111827]">Business Clients</h1>
           <p className="text-sm text-[#6B7280] mt-0.5">{entries.length} request{entries.length !== 1 ? 's' : ''}.</p>
         </div>
-        <button
+        <Button
+          size="md"
           onClick={() => setShowAddModal(true)}
-          className="flex-shrink-0 flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#6C55E8] rounded-lg hover:bg-[#5A42D1] transition-colors"
+          className="flex-shrink-0"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
           </svg>
           Add Business
-        </button>
+        </Button>
       </div>
 
       {/* Filter bar */}

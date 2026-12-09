@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { Button } from '@moffu/ui';
 
 export function HeroEmailForm({ portalUrl }: { portalUrl: string }) {
   const [email, setEmail] = useState('');
@@ -57,13 +58,15 @@ export function HeroEmailForm({ portalUrl }: { portalUrl: string }) {
       {error && <p className="text-xs text-red-500 px-5 pb-2 sm:px-3 sm:pb-0">{error}</p>}
       <div className="p-2 pt-0 sm:pt-2">
         <style>{`@keyframes btnBounce{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-6px) rotate(-2deg)}60%{transform:translateY(-2px) rotate(1deg)}}.btn-bounce:hover{animation:btnBounce 0.45s ease}`}</style>
-        <button
+        <Button
+          size="lg"
+          variant="secondary"
           type="submit"
           disabled={loading}
-          className={`btn-bounce w-full sm:w-auto bg-[#111827] text-base font-black px-7 py-3.5 rounded-lg tracking-tight whitespace-nowrap disabled:opacity-60 inline-block transition-colors duration-200 ${email.includes('@') ? 'text-[#D8CCFF]' : 'text-white'}`}
+          className="btn-bounce w-full whitespace-nowrap tracking-tight sm:w-auto"
         >
           {loading ? '…' : 'Join Waitlist →'}
-        </button>
+        </Button>
       </div>
     </form>
   );

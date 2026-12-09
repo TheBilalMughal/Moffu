@@ -4,6 +4,7 @@ import { useOrgStore } from '@/features/onboarding/org.store';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { supabase } from '@/lib/supabase';
 import { teamService, TeamMember, TeamInvitation, MemberRole } from './team.service';
+import { Button } from '@moffu/ui';
 
 // â"€â"€ Helpers â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
 
@@ -337,15 +338,15 @@ export function TeamPage() {
           <p className="text-sm text-[#6B7280] mt-0.5">Manage members and pending invitations.</p>
         </div>
         {canManage && (
-          <button
+          <Button
+            size="md"
             onClick={() => setShowInvite(true)}
-            className="flex items-center gap-2 bg-[#111827] hover:bg-[#6C55E8] text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             Invite member
-          </button>
+          </Button>
         )}
       </div>
 
