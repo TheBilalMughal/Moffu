@@ -754,7 +754,7 @@ export function RolesPage() {
                       placeholder="Filter pages…"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 text-sm border border-[#E5E7EB] shadow-sm rounded-xl bg-white text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#6C55E8]"
+                      className="h-9 w-full pl-9 pr-3 py-0 text-sm border border-[#E5E7EB] shadow-sm rounded-lg bg-white text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#6C55E8]"
                     />
                   </div>
 

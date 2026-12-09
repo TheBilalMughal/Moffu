@@ -785,7 +785,7 @@ export function MoffuBusinessClientsPage() {
             placeholder="Search clients or email…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-56 pl-9 pr-3 py-2 text-sm shadow-sm rounded-xl bg-white text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#6C55E8]"
+            className="h-9 w-56 pl-9 pr-3 py-0 text-sm shadow-sm rounded-lg bg-white text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#6C55E8]"
           />
         </div>
 

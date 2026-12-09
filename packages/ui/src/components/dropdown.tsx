@@ -132,7 +132,7 @@ export function Dropdown({
             event.preventDefault(); close(true);
           }
         }}
-        className={`inline-flex min-w-0 items-center gap-1.5 rounded-lg border bg-white font-medium text-[#374151] transition-colors duration-150 hover:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${fullWidth ? 'h-10 w-full justify-between px-3 text-sm' : 'h-8 px-2.5 text-xs'} ${active ? 'border-brand-500 text-brand-700' : 'border-neutral-300'} ${className}`}
+        className={`inline-flex min-w-0 items-center gap-1.5 rounded-lg border bg-white font-medium text-[#374151] transition-colors duration-150 hover:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${fullWidth ? 'h-10 w-full justify-between px-3 text-sm' : 'h-9 whitespace-nowrap px-3 text-sm'} ${active ? 'border-brand-500 text-brand-700' : 'border-neutral-300'} ${className}`}
       >
         {icon && <span className="flex-shrink-0" aria-hidden="true">{icon}</span>}
         <span className={`min-w-0 truncate ${fullWidth ? 'flex-1 text-left' : ''}`}>{selected?.label ?? placeholder}</span>

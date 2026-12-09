@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import { Dropdown } from '@/components/Dropdown';
 import { DateRangePicker } from '@/components/DateRangePicker';
+import { FilterSearch } from '@moffu/ui';
 import { formatDate, formatId, refToSlug } from '@/lib/format';
 
 interface Client {
@@ -342,18 +343,7 @@ export function ClientsPage() {
       {/* Filter bar */}
       <div className="flex-shrink-0 px-8 pb-3 flex flex-wrap items-center gap-2">
         {/* Search */}
-        <div className="relative">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            type="search"
-            placeholder="Search clients or email…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-56 pl-9 pr-3 py-2 text-sm shadow-sm rounded-xl bg-white text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#6C55E8]"
-          />
-        </div>
+        <FilterSearch className="w-56" placeholder="Search clients or email…" value={search} onChange={setSearch} />
 
         {/* Plan */}
         <Dropdown
@@ -404,7 +394,7 @@ export function ClientsPage() {
         {hasFilters && (
           <button
             onClick={clearFilters}
-            className="text-xs font-medium text-[#6B7280] hover:text-[#111827] px-2 py-2 transition-colors"
+            className="inline-flex h-9 items-center px-2 text-xs font-medium text-[#6B7280] hover:text-[#111827] transition-colors"
           >
             Clear filters
           </button>

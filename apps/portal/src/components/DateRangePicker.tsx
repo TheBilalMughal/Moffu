@@ -151,10 +151,10 @@ export function DateRangePicker({ from, to, onChange, pill = false, flat = false
       <button
         onClick={() => setOpen(o => !o)}
         className={flat
-          ? `flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${hasValue ? 'border-[#E5E7EB] bg-[#F1EEFF] text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`
+          ? `flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition-colors ${hasValue ? 'border-[#E5E7EB] bg-[#F1EEFF] text-[#5942C5]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#374151]'}`
           : pill
           ? `px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${active || hasValue ? 'bg-white text-[#111827] shadow-sm' : 'text-[#6B7280] hover:text-[#374151]'}`
-          : `flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors font-medium ${hasValue ? 'border-[#6C55E8] bg-white text-[#6C55E8]' : 'border-[#D1D5DB] bg-white text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}
+          : `flex h-9 items-center gap-2 whitespace-nowrap text-sm px-3 rounded-lg border transition-colors font-medium ${hasValue ? 'border-[#6C55E8] bg-white text-[#6C55E8]' : 'border-[#D1D5DB] bg-white text-[#6B7280] hover:border-[#6C55E8] hover:text-[#6C55E8]'}`}
       >
         <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}

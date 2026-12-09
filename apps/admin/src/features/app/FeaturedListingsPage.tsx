@@ -499,7 +499,7 @@ export function FeaturedListingsPage() {
           {(['requests','placements'] as const).map(key => <button key={key} type="button" onClick={() => { setTab(key); setStatusFilter(''); }} className={`pb-2 -mb-3 text-sm font-medium border-b-2 ${tab === key ? 'text-[#111827] border-[#6C55E8]' : 'text-[#6B7280] border-transparent'}`}>{key === 'requests' ? `Client requests (${requests.length})` : `Placements (${listings.length})`}</button>)}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search business or campaign" className="w-64 px-3 py-2 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:outline-none focus:border-[#6C55E8]" />
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search business or campaign" className="h-9 w-64 px-3 py-0 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:outline-none focus:border-[#6C55E8]" />
           <Dropdown value={statusFilter} onChange={setStatusFilter} options={filterOptions.map(v => ({ value: v, label: STATUS_LABEL[v] ?? v }))} placeholder={tab === 'requests' ? 'All request statuses' : 'All placement statuses'} clearable />
         </div>
       </div>

@@ -5,7 +5,7 @@ import { googleService } from '@/features/google/google.service';
 import { useLocationStore } from '@/features/location/location.store';
 import { Toast } from '@/components/Toast';
 import { DateRangePicker } from '@/components/DateRangePicker';
-import { Button, Dropdown, FilterBar, FilterToggle } from '@moffu/ui';
+import { Button, Dropdown, FilterBar, FilterSearch, FilterToggle } from '@moffu/ui';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 type DbStatus = 'NEW' | 'DRAFTING' | 'DRAFT_READY' | 'AWAITING_APPROVAL' | 'NEEDS_ATTENTION' | 'PUBLISHING' | 'PUBLISHED' | 'PUBLISH_FAILED';
@@ -1868,7 +1868,7 @@ async function handleFlag(id: string) {
               const labels = { all: 'All', pending: 'Pending', draft_ready: 'Draft Ready', replied: 'Replied' };
               const active = statusFilter === key;
               return (
-                <Button key={key} size="sm" variant={active ? 'primary' : 'ghost'} onClick={() => { setStatusFilter(key); setPage(1); }}>
+                <Button key={key} size="md" variant={active ? 'primary' : 'ghost'} onClick={() => { setStatusFilter(key); setPage(1); }}>
                   {labels[key]}
                   <span className={`text-xs font-medium ${active ? 'text-white/70' : 'text-[#9CA3AF]'}`}>
                     {counts[key]}
@@ -1881,14 +1881,8 @@ async function handleFlag(id: string) {
             <div className="w-px h-5 bg-[#E5E7EB] mx-0.5 flex-shrink-0"/>
 
             {/* Search */}
-            <div className="relative">
-              <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#9CA3AF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
-              </svg>
-              <input type="text" placeholder="Search…" value={search}
-                onChange={e => { setSearch(e.target.value); setPage(1); }}
-                className="h-8 w-44 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] py-1.5 pl-8 pr-3 text-xs text-[#374151] transition-colors placeholder:text-[#9CA3AF] focus:border-[#C7BFFF] focus:bg-white focus:outline-none"/>
-            </div>
+            <FilterSearch className="w-44" placeholder="Search…" value={search}
+              onChange={value => { setSearch(value); setPage(1); }} />
 
             <Dropdown placeholder="Rating" value={String(ratingFilter)} clearable inactiveValues={['0']}
               onChange={v => { setRatingFilter(Number(v)); setPage(1); }}
