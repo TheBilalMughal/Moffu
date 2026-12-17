@@ -54,7 +54,7 @@ serve(async (req) => {
     return json({ error: 'Invalid signature' }, 401);
   }
 
-  let event: { event_type: string; data: Record<string, unknown> };
+  let event: { event_id?: string; event_type: string; data: Record<string, unknown> };
   try {
     event = JSON.parse(rawBody);
   } catch {
@@ -90,7 +90,8 @@ serve(async (req) => {
         break;
       }
       case 'transaction.payment_failed': {
-        await handlePaymentFailed(supabase, data);
+        if (!event.event_id) return json({ error: 'Missing Paddle event_id' }, 400);
+        await handlePaymentFailed(supabase, data, event.event_id);
         break;
       }
       default:
@@ -127,6 +128,22 @@ async function handleSubscriptionUpsert(supabase: ReturnType<typeof createClient
 
   if (!userId) {
     console.error('No user_id in custom_data for subscription', paddleSubId);
+    return;
+  }
+
+  // A past-due/canceled Paddle event must not undo our payment-failure downgrade to Free.
+  const { data: existing } = await supabase
+    .from('subscriptions')
+    .select('payment_failure_count, plans(slug)')
+    .eq('user_id', userId)
+    .maybeSingle();
+  const existingPlan = Array.isArray(existing?.plans) ? existing.plans[0] : existing?.plans;
+  if (
+    existingPlan?.slug === 'free' &&
+    (existing?.payment_failure_count ?? 0) >= 3 &&
+    !['active', 'trialing'].includes(status)
+  ) {
+    console.log('Keeping payment-failure Free fallback for non-active Paddle update', paddleSubId, status);
     return;
   }
 
@@ -167,6 +184,13 @@ async function handleSubscriptionUpsert(supabase: ReturnType<typeof createClient
 
 async function handleSubscriptionCanceled(supabase: ReturnType<typeof createClient>, data: Record<string, unknown>) {
   const paddleSubId = data.id as string;
+  const { data: existing } = await supabase
+    .from('subscriptions')
+    .select('payment_failure_count, plans(slug)')
+    .eq('paddle_subscription_id', paddleSubId)
+    .maybeSingle();
+  const existingPlan = Array.isArray(existing?.plans) ? existing.plans[0] : existing?.plans;
+  if (existingPlan?.slug === 'free' && (existing?.payment_failure_count ?? 0) >= 3) return;
   const { error } = await supabase
     .from('subscriptions')
     .update({ status: 'canceled', updated_at: new Date().toISOString() })
@@ -176,6 +200,13 @@ async function handleSubscriptionCanceled(supabase: ReturnType<typeof createClie
 
 async function handleSubscriptionPaused(supabase: ReturnType<typeof createClient>, data: Record<string, unknown>) {
   const paddleSubId = data.id as string;
+  const { data: existing } = await supabase
+    .from('subscriptions')
+    .select('payment_failure_count, plans(slug)')
+    .eq('paddle_subscription_id', paddleSubId)
+    .maybeSingle();
+  const existingPlan = Array.isArray(existing?.plans) ? existing.plans[0] : existing?.plans;
+  if (existingPlan?.slug === 'free' && (existing?.payment_failure_count ?? 0) >= 3) return;
   const { error } = await supabase
     .from('subscriptions')
     .update({ status: 'paused', updated_at: new Date().toISOString() })
@@ -210,12 +241,30 @@ async function handleTransactionCompleted(supabase: ReturnType<typeof createClie
   const productName = items[0]?.product?.name ?? null;
   const priceInfo = priceId ? await getPaddlePriceInfo(priceId) : null;
   const discountCode = (data.discount as { code?: string } | null)?.code ?? null;
+  const paddleSubId = data.subscription_id as string | undefined;
+
+  // A successful recovery payment restores the paid plan after a Free fallback.
+  if (paddleSubId && priceInfo) {
+    const { error: recoveryError } = await supabase
+      .from('subscriptions')
+      .update({
+        plan_id: priceInfo.plan_id,
+        billing_interval: priceInfo.billing_interval,
+        status: 'active',
+        cancel_at_period_end: false,
+        payment_failure_count: 0,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+      .eq('paddle_subscription_id', paddleSubId);
+    if (recoveryError) console.error('Error restoring paid plan after successful payment:', recoveryError);
+  }
 
   // Store transaction record
   await supabase.from('paddle_transactions').upsert({
     user_id: userId,
     paddle_transaction_id: transactionId,
-    paddle_subscription_id: (data.subscription_id as string) ?? null,
+    paddle_subscription_id: paddleSubId ?? null,
     plan_name: productName,
     billing_interval: priceInfo?.billing_interval ?? null,
     amount_cents: amountCents,
@@ -243,27 +292,33 @@ async function handleTransactionCompleted(supabase: ReturnType<typeof createClie
   }
 }
 
-async function handlePaymentFailed(supabase: ReturnType<typeof createClient>, data: Record<string, unknown>) {
+async function handlePaymentFailed(supabase: ReturnType<typeof createClient>, data: Record<string, unknown>, eventId: string) {
   const customData = (data.custom_data as Record<string, string> | null) ?? {};
-  const userId = customData.user_id;
+  let userId = customData.user_id;
+  const paddleSubId = data.subscription_id as string | undefined;
+  if (!userId && paddleSubId) {
+    const { data: sub } = await supabase
+      .from('subscriptions')
+      .select('user_id')
+      .eq('paddle_subscription_id', paddleSubId)
+      .maybeSingle();
+    userId = sub?.user_id;
+  }
   if (!userId) {
-    console.error('No user_id in custom_data for payment_failed');
+    console.error('Could not resolve user for Paddle payment_failed event', eventId);
     return;
   }
 
-  // Increment failure count
-  const { data: sub } = await supabase
-    .from('subscriptions')
-    .select('id, payment_failure_count')
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (!sub) return;
-
-  const newCount = (sub.payment_failure_count ?? 0) + 1;
-  await supabase.from('subscriptions')
-    .update({ payment_failure_count: newCount })
-    .eq('id', sub.id);
+  const { data: decisions, error: decisionError } = await supabase.rpc('register_paddle_payment_failure', {
+    p_event_id: eventId,
+    p_user_id: userId,
+  });
+  if (decisionError) throw decisionError;
+  const decision = Array.isArray(decisions) ? decisions[0] : decisions;
+  if (!decision || !['notify_first_failure', 'downgraded_to_free'].includes(decision.decision)) {
+    console.log('Payment failure notification suppressed:', eventId, decision?.decision ?? 'no decision');
+    return;
+  }
 
   // Get owner email
   const { data: profile } = await supabase
@@ -278,34 +333,10 @@ async function handlePaymentFailed(supabase: ReturnType<typeof createClient>, da
 
   if (!email) return;
 
-  const webUrl = Deno.env.get('WEB_URL') ?? 'https://moffu.pro';
-
-  if (newCount >= 3) {
-    // Suspend org
-    const { data: orgMember } = await supabase
-      .from('org_members')
-      .select('org_id')
-      .eq('user_id', userId)
-      .eq('role', 'owner')
-      .maybeSingle();
-
-    if (orgMember) {
-      await supabase.from('organizations')
-        .update({ status: 'suspended' })
-        .eq('id', orgMember.org_id);
-
-      await supabase.from('audit_events').insert({
-        actor_id: null,
-        action: 'auto_suspend_org_payment_failure',
-        target_type: 'organization',
-        target_id: orgMember.org_id,
-        meta: { reason: 'payment_failure', failure_count: newCount, user_id: userId },
-      });
-    }
-
-    await sendEmail(email, 'Your Moffu account has been suspended', suspendedEmailHtml(name, webUrl));
+  if (decision.decision === 'downgraded_to_free') {
+    await sendEmail(email, 'Your Moffu plan has moved to Free', downgradedToFreeEmailHtml(name));
   } else {
-    await sendEmail(email, 'Payment failed — please update your billing details', paymentFailedEmailHtml(name, newCount, webUrl));
+    await sendEmail(email, 'Payment failed — please update your billing details', paymentFailedEmailHtml(name));
   }
 }
 
@@ -338,38 +369,40 @@ function emailWrapper(content: string) {
 </table></body></html>`;
 }
 
-function paymentFailedEmailHtml(name: string | null, attempt: number, webUrl: string) {
+const PLAN_URL = 'https://app.moffu.pro/plan';
+
+function paymentFailedEmailHtml(name: string | null) {
   const greeting = name ? `Hi ${name.split(' ')[0]},` : 'Hi,';
   return emailWrapper(`
     <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.08em;">Billing alert</p>
     <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#111827;">Payment failed</h1>
     <p style="margin:0 0 20px;font-size:14px;color:#374151;line-height:1.6;">
       ${greeting}<br/>
-      We were unable to process your payment (attempt ${attempt} of 3). Please update your billing details to avoid service interruption.
+      We were unable to process your latest subscription payment. Please review your plan and update your payment details.
     </p>
-    <a href="${webUrl}/billing" style="display:inline-block;background:#6C55E8;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
-      Update payment details
+    <a href="${PLAN_URL}" style="display:inline-block;background:#0D4C3C;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
+      Manage your plan
     </a>
     <p style="margin:0;font-size:12px;color:#9CA3AF;line-height:1.5;">
-      If we cannot process payment after 3 attempts, your account will be suspended. Contact <a href="mailto:support@moffu.pro" style="color:#6C55E8;">support@moffu.pro</a> if you need help.
+      If payment continues to fail, your paid subscription will move to the Free plan. Your account and data will remain available. Contact <a href="mailto:support@moffu.pro" style="color:#0D4C3C;">support@moffu.pro</a> if you need help.
     </p>
   `);
 }
 
-function suspendedEmailHtml(name: string | null, webUrl: string) {
+function downgradedToFreeEmailHtml(name: string | null) {
   const greeting = name ? `Hi ${name.split(' ')[0]},` : 'Hi,';
   return emailWrapper(`
-    <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#DC2626;text-transform:uppercase;letter-spacing:0.08em;">Account suspended</p>
-    <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#111827;">Your account has been suspended</h1>
+    <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.08em;">Plan update</p>
+    <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#111827;">Your Moffu plan is now Free</h1>
     <p style="margin:0 0 20px;font-size:14px;color:#374151;line-height:1.6;">
       ${greeting}<br/>
-      After 3 unsuccessful payment attempts, your Moffu account has been suspended. Update your billing details to restore access immediately.
+      We couldn't collect payment after multiple attempts, so we moved your subscription to the Free plan. Your account, workspace, and data remain accessible; paid-plan limits and features are no longer active.
     </p>
-    <a href="${webUrl}/billing" style="display:inline-block;background:#DC2626;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
-      Restore access
+    <a href="${PLAN_URL}" style="display:inline-block;background:#0D4C3C;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
+      View plans
     </a>
     <p style="margin:0;font-size:12px;color:#9CA3AF;line-height:1.5;">
-      Your data is safe and will be retained. Reply to this email or contact <a href="mailto:support@moffu.pro" style="color:#6C55E8;">support@moffu.pro</a> if you need assistance.
+      Your data is retained. You can choose a plan whenever you're ready. Contact <a href="mailto:support@moffu.pro" style="color:#0D4C3C;">support@moffu.pro</a> if you need assistance.
     </p>
   `);
 }

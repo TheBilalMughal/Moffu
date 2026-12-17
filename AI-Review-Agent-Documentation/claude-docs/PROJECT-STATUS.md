@@ -437,10 +437,12 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 - `subscriptions` extended: `payment_failure_count` (int, default 0), `usage_80_notified_period` (text 'YYYY-MM'), `usage_100_notified_period` (text 'YYYY-MM')
 
 **paddle-webhook (`transaction.payment_failed`):**
-- Increments `payment_failure_count` on each failed transaction
-- Attempts 1-2: sends "Payment failed" warning email (attempt N of 3) via Resend
-- Attempt 3+: auto-suspends org, inserts `audit_events` (action: `auto_suspend_org_payment_failure`), sends "Account suspended" email
-- `transaction.completed`: resets `payment_failure_count` to 0
+- Uses a DB-atomic `event_id` registry so duplicate Paddle deliveries do not increment counts or send duplicate emails
+- Sends one warning on the first distinct failure; suppresses repeat warnings during the retry cycle
+- On the third distinct failure, changes the subscription to Free and keeps the workspace accessible instead of suspending it
+- Payment-failure and downgrade email CTAs use `https://app.moffu.pro/plan`
+- A later successful subscription payment restores its paid plan and resets `payment_failure_count`
+- Migration also repairs organizations previously suspended by the old payment-failure behavior
 
 **ai-generate-draft (usage notifications):**
 - After recording each usage event, fire-and-forget `sendUsageNotificationIfNeeded`
