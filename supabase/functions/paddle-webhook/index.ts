@@ -315,7 +315,7 @@ async function handlePaymentFailed(supabase: ReturnType<typeof createClient>, da
   });
   if (decisionError) throw decisionError;
   const decision = Array.isArray(decisions) ? decisions[0] : decisions;
-  if (!decision || !['notify_first_failure', 'downgraded_to_free'].includes(decision.decision)) {
+  if (!decision || !['notify_first_failure', 'notify_second_failure', 'downgraded_to_free'].includes(decision.decision)) {
     console.log('Payment failure notification suppressed:', eventId, decision?.decision ?? 'no decision');
     return;
   }
@@ -335,8 +335,10 @@ async function handlePaymentFailed(supabase: ReturnType<typeof createClient>, da
 
   if (decision.decision === 'downgraded_to_free') {
     await sendEmail(email, 'Your Moffu plan has moved to Free', downgradedToFreeEmailHtml(name));
+  } else if (decision.decision === 'notify_second_failure') {
+    await sendEmail(email, 'Second payment attempt failed — action needed', paymentFailedEmailHtml(name, 2));
   } else {
-    await sendEmail(email, 'Payment failed — please update your billing details', paymentFailedEmailHtml(name));
+    await sendEmail(email, 'Payment failed — please update your billing details', paymentFailedEmailHtml(name, 1));
   }
 }
 
@@ -371,20 +373,23 @@ function emailWrapper(content: string) {
 
 const PLAN_URL = 'https://app.moffu.pro/plan';
 
-function paymentFailedEmailHtml(name: string | null) {
+function paymentFailedEmailHtml(name: string | null, attempt: 1 | 2) {
   const greeting = name ? `Hi ${name.split(' ')[0]},` : 'Hi,';
+  const isSecondAttempt = attempt === 2;
   return emailWrapper(`
     <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.08em;">Billing alert</p>
-    <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#111827;">Payment failed</h1>
+    <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#111827;">${isSecondAttempt ? 'Second payment attempt failed' : 'Payment failed'}</h1>
     <p style="margin:0 0 20px;font-size:14px;color:#374151;line-height:1.6;">
       ${greeting}<br/>
-      We were unable to process your latest subscription payment. Please review your plan and update your payment details.
+      ${isSecondAttempt
+        ? 'We still could not process your subscription payment. Please update your payment details now to avoid moving to the Free plan after the next failed attempt.'
+        : 'We were unable to process your latest subscription payment. Please review your plan and update your payment details before the next attempt.'}
     </p>
     <a href="${PLAN_URL}" style="display:inline-block;background:#0D4C3C;color:#ffffff;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;margin-bottom:24px;">
       Manage your plan
     </a>
     <p style="margin:0;font-size:12px;color:#9CA3AF;line-height:1.5;">
-      If payment continues to fail, your paid subscription will move to the Free plan. Your account and data will remain available. Contact <a href="mailto:support@moffu.pro" style="color:#0D4C3C;">support@moffu.pro</a> if you need help.
+      After three unsuccessful payment attempts, your subscription will move to the Free plan. Your account and data will remain available. Contact <a href="mailto:support@moffu.pro" style="color:#0D4C3C;">support@moffu.pro</a> if you need help.
     </p>
   `);
 }

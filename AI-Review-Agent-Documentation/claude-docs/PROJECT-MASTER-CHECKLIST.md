@@ -110,7 +110,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | BILLING-008 | Verified webhooks | IMPLEMENTED | - | `paddle-webhook` edge function — HMAC-SHA256 signature verification; handles `subscription.*`, `transaction.completed`, `transaction.payment_failed` |
 | BILLING-009 | Subscription lifecycle | IN_PROGRESS | - | Paddle checkout and webhook reconciliation exist; complete upgrade/downgrade/cancel/reactivation lifecycle and production verification remain open |
 | BILLING-010 | Invoices/payments | IN_PROGRESS | BILLING-008 | Paddle transactions are stored and shown in portal/Admin; portal print-to-PDF receipt exists. Official invoice/tax-document coverage and complete payment reconciliation remain unverified. |
-| BILLING-011 | Payment recovery | IMPLEMENTED | - | `paddle-webhook` deduplicates Paddle `event_id`; sends one first-failure email and one notification after 3 distinct failed events; moves subscription to Free and keeps workspace active; successful payment restores paid plan; all payment emails link to `https://app.moffu.pro/plan` |
+| BILLING-011 | Payment recovery | IMPLEMENTED | - | `paddle-webhook` deduplicates Paddle `event_id`; sends reminders on distinct failures 1 and 2; on failure 3 moves subscription to Free and notifies once; successful payment restores paid plan; all payment emails link to `https://app.moffu.pro/plan` |
 | BILLING-012 | Upgrade/downgrade | IN_PROGRESS | BILLING-008 | Paddle plan checkout/webhook paths exist; full lifecycle behavior and edge cases need verification |
 | BILLING-013 | Cancellation/reactivation | PENDING | BILLING-008 | Customer self-serve cancellation/reactivation flow is not verified complete |
 | BILLING-014 | Refund reconciliation | PENDING | - | - |

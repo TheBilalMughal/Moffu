@@ -438,7 +438,7 @@ Also hardened `handle_new_user` with `ON CONFLICT (id) DO NOTHING` to guard agai
 
 **paddle-webhook (`transaction.payment_failed`):**
 - Uses a DB-atomic `event_id` registry so duplicate Paddle deliveries do not increment counts or send duplicate emails
-- Sends one warning on the first distinct failure; suppresses repeat warnings during the retry cycle
+- Sends reminders on the first and second distinct failures; suppresses duplicate Paddle event deliveries
 - On the third distinct failure, changes the subscription to Free and keeps the workspace accessible instead of suspending it
 - Payment-failure and downgrade email CTAs use `https://app.moffu.pro/plan`
 - A later successful subscription payment restores its paid plan and resets `payment_failure_count`
