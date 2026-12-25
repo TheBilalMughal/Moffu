@@ -77,15 +77,32 @@ export function CookieBanner() {
     } else if (stored === 'all') {
       activateAllTracking();
     }
+    const reopen = () => setShow(true);
+    window.addEventListener('moffu-cookie-settings', reopen);
+    return () => window.removeEventListener('moffu-cookie-settings', reopen);
   }, []);
 
   function accept(choice: CookieConsent) {
     saveConsent(choice);
     setShow(false);
-    if (choice === 'all') activateAllTracking();
+    if (choice === 'all') {
+      activateAllTracking();
+    } else {
+      const w = window as any;
+      if (w.fbq) w.fbq('consent', 'revoke');
+      const dl = w.dataLayer;
+      if (dl) dl.push(['consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied' }]);
+    }
   }
 
-  if (!show) return null;
+  if (!show) return (
+    <button
+      type="button"
+      onClick={() => setShow(true)}
+      className="fixed bottom-3 left-3 z-[190] rounded-lg border border-gray-200 bg-white/95 px-3 py-2 text-xs font-medium text-gray-700 shadow-lg hover:bg-white"
+      aria-label="Open cookie preferences"
+    >Cookie settings</button>
+  );
 
   return (
     <div

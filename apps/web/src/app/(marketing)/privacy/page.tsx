@@ -10,7 +10,7 @@ export default function PrivacyPage() {
     <main className="min-h-screen bg-white">
       <div className="max-w-3xl mx-auto px-6 py-20">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Privacy Policy</h1>
-        <p className="text-sm text-gray-500 mb-10">Last updated: October 02, 2026</p>
+        <p className="text-sm text-gray-500 mb-10">Last updated: December 25, 2026</p>
 
         <div className="prose prose-gray max-w-none space-y-8 text-gray-700 leading-relaxed">
 
@@ -88,6 +88,19 @@ export default function PrivacyPage() {
                 privacy policies
               </li>
               <li>
+                <strong>Meta</strong>: Meta Pixel may receive page-view and completed-registration events
+                when a visitor has accepted optional measurement. We use this to measure Moffu advertising
+                and website activity.
+              </li>
+              <li>
+                <strong>Google</strong>: Google Analytics 4 and Google Tag Manager may process site
+                measurement information after optional consent.
+              </li>
+              <li>
+                <strong>Vercel</strong>: Analytics and Speed Insights are loaded for website traffic and
+                performance measurement independently of the optional cookie choice.
+              </li>
+              <li>
                 <strong>Legal authorities</strong>: when required by law or to protect our legal rights
               </li>
             </ul>
@@ -134,9 +147,10 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-xl font-semibold text-gray-900 mb-3">8. Cookies</h2>
             <p>
-              We use essential cookies for authentication and session management. We may use
-              analytics cookies to understand usage patterns. You can manage cookie preferences
-              through your browser settings. See our{' '}
+              Essential storage supports authentication and session management. Google Analytics and
+              Meta Pixel measurement require “Accept all”. Vercel Analytics and Speed Insights run
+              independently of that choice. Use Cookie settings on the site to change Google and Meta
+              consent. See our{' '}
               <a href="/cookies" className="text-[#6C55E8] underline">Cookie Policy</a> for details.
             </p>
           </section>

@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'How Moffu uses cookies and similar tracking technologies on its platform.',
 };
 
-const LAST_UPDATED = 'November 13, 2026';
+const LAST_UPDATED = 'December 25, 2026';
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
@@ -82,8 +82,9 @@ export default function CookiesPage() {
 
           <Section id="cookies-we-use" title="2. Cookies We Use">
             <p>
-              We only use cookies that are necessary to operate the platform. We do <strong>not</strong> use
-              advertising cookies, social media pixels, or any form of cross-site tracking.
+              We use essential storage for sign-in and service operation. Optional analytics and
+              advertising measurement technologies are enabled only after you choose “Accept all”.
+              You can change that choice at any time using the Cookie settings button.
             </p>
 
             {/* Essential cookies table */}
@@ -124,9 +125,12 @@ export default function CookiesPage() {
             <div className="mt-6">
               <p className="text-[13px] font-semibold text-gray-800 mb-2 uppercase tracking-wide">Analytics Cookies (Optional)</p>
               <div className="bg-gray-50 rounded-xl border border-gray-200 px-4 py-3 text-[13px] text-gray-500">
-                We do not currently run analytics cookies. If we add analytics in the future (for example,
-                to understand which features are most used), this table will be updated and a cookie consent
-                banner will be shown before any optional cookie is set.
+                Google Analytics 4 (measurement ID G-KJ1XX07ZEE) and Google Tag Manager may measure site
+                visits and interactions after optional consent. The Meta Pixel (dataset 1161577489720496)
+                may send page-view and completed-registration events to Meta to measure Moffu advertising.
+                These providers may use cookies or similar browser storage. “Essential only” sends an
+                opt-out signal to Google tags and Meta Pixel. Already-loaded scripts may remain in the
+                page until it is closed, but should stop optional collection where supported.
               </div>
             </div>
           </Section>
@@ -137,6 +141,14 @@ export default function CookiesPage() {
               governed by their own privacy policies:
             </p>
             <ul className="list-disc pl-5 space-y-2 mt-2">
+              <li>
+                <strong>Google Analytics and Google Tag Manager</strong> — optional site measurement and tag delivery. See{' '}
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#6C55E8] underline">Google Privacy Policy</a>.
+              </li>
+              <li>
+                <strong>Meta Pixel</strong> — optional advertising measurement for page visits and completed registrations. Meta may receive event and browser information. See{' '}
+                <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener noreferrer" className="text-[#6C55E8] underline">Meta Privacy Policy</a>.
+              </li>
               <li>
                 <strong>Supabase</strong> — our database and authentication provider. Their cookies are
                 essential for login. See{' '}
@@ -160,14 +172,14 @@ export default function CookiesPage() {
               </li>
             </ul>
             <p>
-              We do <strong>not</strong> allow any third-party advertising networks to place cookies on
-              Moffu pages.
+              Vercel Analytics and Speed Insights are also included for site traffic and performance
+              measurement. They are loaded independently of the optional Google and Meta consent choice.
             </p>
           </Section>
 
           <Section id="managing" title="4. Managing Cookies">
             <p>
-              You can control cookies through your browser settings. Most modern browsers let you:
+              Use the Cookie settings button on the site to change optional Google and Meta measurement consent. You can also control cookies through browser settings. Most modern browsers let you:
             </p>
             <ul className="list-disc pl-5 space-y-1.5 mt-2">
               <li>See which cookies are set and delete them individually</li>
@@ -204,17 +216,16 @@ export default function CookiesPage() {
           <Section id="do-not-track" title="5. Do Not Track">
             <p>
               Some browsers have a &quot;Do Not Track&quot; (DNT) feature that signals to websites that you do not
-              want to be tracked. Because we do not engage in cross-site tracking or behavioral advertising,
-              a DNT signal does not change how Moffu operates — we only set essential cookies regardless
-              of your DNT setting.
+              want to be tracked. Moffu’s optional measurement choice is controlled through the Cookie
+              settings button. A DNT signal by itself does not change that saved choice.
             </p>
           </Section>
 
           <Section id="changes" title="6. Changes to This Policy">
             <p>
               We may update this Cookie Policy when we add new features or integrations. Any material
-              changes will be reflected in the &quot;Last updated&quot; date at the top of this page. If we start
-              using optional cookies in the future, we will display a consent banner before setting them.
+              changes will be reflected in the &quot;Last updated&quot; date at the top of this page. Google and
+              Meta optional measurement is activated only after a visitor chooses “Accept all”.
             </p>
           </Section>
 
