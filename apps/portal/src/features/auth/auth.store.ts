@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import type { Session, User } from '@supabase/supabase-js';
 import { authService } from './auth.service';
+import { trackNewGoogleSignup } from './meta-tracking';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -28,6 +29,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     // and correctly processes OAuth hash/PKCE code before resolving, so we
     // never flash 'unauthenticated' while the OAuth callback is in-flight.
     const { data: listener } = authService.onAuthStateChange(async (_event, session) => {
+      if (session?.user) trackNewGoogleSignup(session.user);
       set({
         session,
         user: session?.user ?? null,

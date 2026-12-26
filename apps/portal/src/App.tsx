@@ -62,7 +62,7 @@ export function App() {
       <Routes>
         {/* Auth routes — guests only */}
         <Route path="/auth/login" element={<GuestGuard><LoginPage /></GuestGuard>} />
-        <Route path="/auth/signup" element={<Navigate to="/auth/login" replace />} />
+        <Route path="/auth/signup" element={<Navigate to="/auth/login?intent=signup" replace />} />
         <Route path="/auth/forgot-password" element={<GuestGuard><ForgotPasswordPage /></GuestGuard>} />
 
         {/* Supabase redirect handlers */}

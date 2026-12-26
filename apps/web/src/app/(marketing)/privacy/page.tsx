@@ -89,8 +89,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Meta</strong>: Meta Pixel may receive page-view and completed-registration events
-                when a visitor has accepted optional measurement. We use this to measure Moffu advertising
-                and website activity.
+                when a visitor has accepted optional measurement on the Moffu website or customer portal.
+                We use this to measure Moffu advertising and account registrations.
               </li>
               <li>
                 <strong>Google</strong>: Google Analytics 4 and Google Tag Manager may process site

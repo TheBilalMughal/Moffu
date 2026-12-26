@@ -1,9 +1,13 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { authService } from '../auth.service';
+import { clearGoogleSignupIntent, markGoogleSignupIntent } from '../meta-tracking';
+import { MetaCookieConsent } from '../components/MetaCookieConsent';
 import { env } from '@/lib/env';
 import { Button } from '@moffu/ui';
 
 export function LoginPage() {
+  const location = useLocation();
   const [loading, setLoading]   = useState(false);
   const [agreed, setAgreed]     = useState(false);
   const [error, setError]       = useState<string | null>(null);
@@ -12,9 +16,15 @@ export function LoginPage() {
     if (!agreed) return;
     setError(null);
     setLoading(true);
+    const isSignupIntent = new URLSearchParams(location.search).get('intent') === 'signup';
+    if (isSignupIntent) markGoogleSignupIntent();
+    else clearGoogleSignupIntent();
     const { error: err } = await authService.loginWithGoogle();
     setLoading(false);
-    if (err) setError(err.message);
+    if (err) {
+      clearGoogleSignupIntent();
+      setError(err.message);
+    }
   }
 
   return (
@@ -117,6 +127,7 @@ export function LoginPage() {
         © {new Date().getFullYear()} Moffu ·{' '}
         <a href={env.webUrl} style={{ color: 'rgba(17,24,39,0.4)', textDecoration: 'none' }}>moffu.pro</a>
       </footer>
+      <MetaCookieConsent />
     </div>
   );
 }

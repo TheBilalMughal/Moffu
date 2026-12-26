@@ -83,7 +83,7 @@ export default function CookiesPage() {
           <Section id="cookies-we-use" title="2. Cookies We Use">
             <p>
               We use essential storage for sign-in and service operation. Optional analytics and
-              advertising measurement technologies are enabled only after you choose “Accept all”.
+              advertising measurement on the website and customer portal are enabled only after you choose “Accept all”.
               You can change that choice at any time using the Cookie settings button.
             </p>
 
@@ -125,9 +125,10 @@ export default function CookiesPage() {
             <div className="mt-6">
               <p className="text-[13px] font-semibold text-gray-800 mb-2 uppercase tracking-wide">Analytics Cookies (Optional)</p>
               <div className="bg-gray-50 rounded-xl border border-gray-200 px-4 py-3 text-[13px] text-gray-500">
-                Google Analytics 4 (measurement ID G-KJ1XX07ZEE) and Google Tag Manager may measure site
-                visits and interactions after optional consent. The Meta Pixel (dataset 1161577489720496)
-                may send page-view and completed-registration events to Meta to measure Moffu advertising.
+                Google Analytics 4 (measurement ID G-KJ1XX07ZEE) and Google Tag Manager may measure visits
+                and interactions on the Moffu website after optional consent. The Meta Pixel (dataset
+                1161577489720496) may measure visits on the website and customer portal, and completed
+                registrations, to measure Moffu advertising.
                 These providers may use cookies or similar browser storage. “Essential only” sends an
                 opt-out signal to Google tags and Meta Pixel. Already-loaded scripts may remain in the
                 page until it is closed, but should stop optional collection where supported.
@@ -146,7 +147,7 @@ export default function CookiesPage() {
                 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#6C55E8] underline">Google Privacy Policy</a>.
               </li>
               <li>
-                <strong>Meta Pixel</strong> — optional advertising measurement for page visits and completed registrations. Meta may receive event and browser information. See{' '}
+                <strong>Meta Pixel</strong> — optional advertising measurement for website and customer portal visits and completed registrations. Meta may receive event and browser information. See{' '}
                 <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener noreferrer" className="text-[#6C55E8] underline">Meta Privacy Policy</a>.
               </li>
               <li>
