@@ -2,6 +2,7 @@ const CONSENT_KEY = 'moffu_cookie_consent';
 const PIXEL_ID = '1161577489720496';
 const PIXEL_SCRIPT_ID = 'moffu-meta-pixel-script';
 const SIGNUP_INTENT_KEY = 'moffu_google_signup_intent';
+const REGISTRATION_SENT_PREFIX = 'moffu_meta_registration_sent:';
 
 type PixelFunction = ((...args: unknown[]) => void) & {
   callMethod?: (...args: unknown[]) => void;
@@ -85,7 +86,10 @@ export function loadMetaPixel(): void {
 
 export function markGoogleSignupIntent(): void {
   try {
-    window.sessionStorage.setItem(SIGNUP_INTENT_KEY, String(Date.now()));
+    // OAuth may leave this tab and return through a provider redirect. Keep the
+    // short-lived intent across that round trip, including a new tab opened by
+    // the provider, while still expiring abandoned attempts below.
+    window.localStorage.setItem(SIGNUP_INTENT_KEY, String(Date.now()));
   } catch {
     // Signup can continue if storage is unavailable, but attribution is skipped.
   }
@@ -93,30 +97,52 @@ export function markGoogleSignupIntent(): void {
 
 export function clearGoogleSignupIntent(): void {
   try {
-    window.sessionStorage.removeItem(SIGNUP_INTENT_KEY);
+    window.localStorage.removeItem(SIGNUP_INTENT_KEY);
   } catch {
     // Ignore unavailable storage.
   }
 }
 
-export function trackNewGoogleSignup(user: { created_at?: string; app_metadata?: { provider?: string } }): void {
+export function trackNewGoogleSignup(user: { id?: string; created_at?: string; app_metadata?: { provider?: string } }): void {
   let startedAt = 0;
   try {
-    startedAt = Number(window.sessionStorage.getItem(SIGNUP_INTENT_KEY));
+    startedAt = Number(window.localStorage.getItem(SIGNUP_INTENT_KEY));
   } catch {
     return;
   }
 
   if (!startedAt) return;
-  clearGoogleSignupIntent();
 
   const createdAt = Date.parse(user.created_at ?? '');
   const now = Date.now();
-  const signupIntentIsFresh = now - startedAt <= 30 * 60 * 1000;
+  const signupIntentIsFresh = now - startedAt <= 30 * 60 * 1000 && startedAt <= now + 2 * 60 * 1000;
   const accountWasJustCreated = createdAt >= startedAt - 2 * 60 * 1000 && createdAt <= now + 2 * 60 * 1000;
-  if (user.app_metadata?.provider !== 'google' || !signupIntentIsFresh || !accountWasJustCreated) return;
+  if (!signupIntentIsFresh || user.app_metadata?.provider !== 'google' || !accountWasJustCreated) {
+    clearGoogleSignupIntent();
+    return;
+  }
+
+  // Keep the intent pending when optional tracking has not been accepted yet.
+  // The consent banner can retry after the user makes their choice.
   if (!hasOptionalTrackingConsent()) return;
 
+  const registrationKey = user.id ? `${REGISTRATION_SENT_PREFIX}${user.id}` : null;
+  try {
+    if (registrationKey && window.localStorage.getItem(registrationKey) === '1') {
+      clearGoogleSignupIntent();
+      return;
+    }
+  } catch {
+    // Continue with an in-memory attempt when storage is unavailable.
+  }
+
   loadMetaPixel();
-  window.fbq?.('track', 'CompleteRegistration');
+  if (!window.fbq) return;
+  window.fbq('track', 'CompleteRegistration');
+  try {
+    if (registrationKey) window.localStorage.setItem(registrationKey, '1');
+  } catch {
+    // The signup intent is still cleared after the event is queued.
+  }
+  clearGoogleSignupIntent();
 }

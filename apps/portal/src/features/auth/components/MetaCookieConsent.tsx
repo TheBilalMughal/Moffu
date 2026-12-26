@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { loadMetaPixel, saveOptionalTrackingConsent } from '../meta-tracking';
+import { useAuthStore } from '../auth.store';
+import { loadMetaPixel, saveOptionalTrackingConsent, trackNewGoogleSignup } from '../meta-tracking';
 
 export function MetaCookieConsent() {
+  const user = useAuthStore((state) => state.user);
   const [choice, setChoice] = useState<'all' | 'essential' | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -19,12 +21,17 @@ export function MetaCookieConsent() {
     }
   }, []);
 
+  useEffect(() => {
+    if (choice === 'all' && user) trackNewGoogleSignup(user);
+  }, [choice, user]);
+
   function accept(accepted: boolean) {
     saveOptionalTrackingConsent(accepted);
     setChoice(accepted ? 'all' : 'essential');
     setOpen(false);
     if (accepted) {
       loadMetaPixel();
+      if (user) trackNewGoogleSignup(user);
     } else {
       window.fbq?.('consent', 'revoke');
     }
