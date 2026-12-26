@@ -84,7 +84,7 @@ export default function CookiesPage() {
             <p>
               We use essential storage for sign-in and service operation. Optional analytics and
               advertising measurement on the website and customer portal are enabled only after you choose “Accept all”.
-              You can change that choice at any time using the Cookie settings button.
+              You can change that choice at any time from this page.
             </p>
 
             {/* Essential cookies table */}
@@ -180,8 +180,13 @@ export default function CookiesPage() {
 
           <Section id="managing" title="4. Managing Cookies">
             <p>
-              Use the Cookie settings button on the site to change optional Google and Meta measurement consent. You can also control cookies through browser settings. Most modern browsers let you:
+              Change optional Google and Meta measurement consent using the control below. You can also control cookies through browser settings. Most modern browsers let you:
             </p>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('moffu-cookie-settings'))}
+              className="mt-3 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50"
+            >Manage cookie preferences</button>
             <ul className="list-disc pl-5 space-y-1.5 mt-2">
               <li>See which cookies are set and delete them individually</li>
               <li>Block all cookies from a specific site</li>

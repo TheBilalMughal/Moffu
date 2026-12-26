@@ -23,6 +23,8 @@ declare global {
 
 export function hasOptionalTrackingConsent(): boolean {
   try {
+    const shared = document.cookie.split('; ').find((entry) => entry.startsWith(`${CONSENT_KEY}=`))?.split('=').slice(1).join('=');
+    if (shared === 'all' || shared === 'essential') return shared === 'all';
     return window.localStorage.getItem(CONSENT_KEY) === 'all';
   } catch {
     return false;
@@ -34,6 +36,9 @@ export function saveOptionalTrackingConsent(accepted: boolean): void {
     window.localStorage.setItem(CONSENT_KEY, accepted ? 'all' : 'essential');
   } catch {
     // Tracking stays disabled when browser storage is unavailable.
+  }
+  if (location.protocol === 'https:' && location.hostname.endsWith('moffu.pro')) {
+    document.cookie = `${CONSENT_KEY}=${accepted ? 'all' : 'essential'}; Domain=.moffu.pro; Path=/; SameSite=Lax; Secure`;
   }
 }
 

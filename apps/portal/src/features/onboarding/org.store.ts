@@ -7,6 +7,8 @@ type OrgStatus = 'onboarding' | 'active' | 'suspended';
 interface OrgState {
   orgId: string | null;
   orgStatus: OrgStatus | null;
+  suspensionReason: string | null;
+  suspensionNote: string | null;
   checked: boolean;
   check: () => Promise<void>;
   ensureOrg: (user: User) => Promise<void>;
@@ -23,21 +25,35 @@ function autoSlug(name: string): string {
 export const useOrgStore = create<OrgState>((set, get) => ({
   orgId: null,
   orgStatus: null,
+  suspensionReason: null,
+  suspensionNote: null,
   checked: false,
 
   async check() {
-    const { data } = await supabase
-      .from('org_members')
-      .select('org_id, organizations(status)')
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc('get_current_org_access');
+    if (error) {
+      set({ checked: false });
+      return;
+    }
 
-    if (data) {
-      const org = (data.organizations as unknown) as { status: string } | null;
-      set({ orgId: data.org_id, orgStatus: (org?.status as OrgStatus) ?? null, checked: true });
+    if (data && typeof data === 'object') {
+      const access = data as {
+        org_id?: string;
+        org_status?: string;
+        membership_status?: string;
+        suspension_reason?: string | null;
+        suspension_note?: string | null;
+      };
+      const suspended = access.org_status === 'suspended' || access.membership_status === 'suspended';
+      set({
+        orgId: access.org_id ?? null,
+        orgStatus: suspended ? 'suspended' : (access.org_status as OrgStatus) ?? null,
+        suspensionReason: access.suspension_reason ?? null,
+        suspensionNote: access.suspension_note ?? null,
+        checked: true,
+      });
     } else {
-      set({ orgId: null, orgStatus: null, checked: true });
+      set({ orgId: null, orgStatus: null, suspensionReason: null, suspensionNote: null, checked: true });
     }
   },
 
@@ -47,6 +63,12 @@ export const useOrgStore = create<OrgState>((set, get) => ({
     if (state.checked && state.orgId) return;
 
     await get().check();
+
+    if (!get().checked) return;
+
+    // A suspended client must never be treated as a first-time user or receive
+    // a fresh organization as a side effect of sign-in.
+    if (get().orgStatus === 'suspended') return;
 
     // Still no org — silently create one
     if (!get().orgId) {
@@ -74,10 +96,10 @@ export const useOrgStore = create<OrgState>((set, get) => ({
   },
 
   setOrg(orgId, status) {
-    set({ orgId, orgStatus: status, checked: true });
+    set({ orgId, orgStatus: status, suspensionReason: null, suspensionNote: null, checked: true });
   },
 
   clear() {
-    set({ orgId: null, orgStatus: null, checked: false });
+    set({ orgId: null, orgStatus: null, suspensionReason: null, suspensionNote: null, checked: false });
   },
 }));

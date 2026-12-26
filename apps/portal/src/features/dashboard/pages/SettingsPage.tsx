@@ -1318,6 +1318,18 @@ export function SettingsPage() {
         </div>
         <div className="px-6 py-5 space-y-5">
 
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-[#111827]">Cookie preferences</p>
+              <p className="text-xs text-[#9CA3AF] mt-0.5">Manage optional measurement consent.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('moffu-cookie-settings'))}
+              className="text-xs font-semibold text-[#6C55E8] border border-[#6C55E8] px-3.5 py-1.5 rounded-lg hover:bg-[#EDE9FE] transition-colors whitespace-nowrap"
+            >Manage</button>
+          </div>
+
           {/* Export */}
           <div className="flex items-center justify-between">
             <div>

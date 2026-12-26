@@ -11,6 +11,8 @@ export type CookieConsent = 'all' | 'essential';
 
 function getStoredConsent(): CookieConsent | null {
   try {
+    const shared = document.cookie.split('; ').find((entry) => entry.startsWith(`${STORAGE_KEY}=`))?.split('=').slice(1).join('=');
+    if (shared === 'all' || shared === 'essential') return shared;
     const v = localStorage.getItem(STORAGE_KEY);
     if (v === 'all' || v === 'essential') return v;
   } catch {}
@@ -19,6 +21,11 @@ function getStoredConsent(): CookieConsent | null {
 
 function saveConsent(value: CookieConsent) {
   try { localStorage.setItem(STORAGE_KEY, value); } catch {}
+  // Share the choice across moffu.pro and app.moffu.pro for the current
+  // browser session. Origin-local storage remains the persistent fallback.
+  if (location.protocol === 'https:' && location.hostname.endsWith('moffu.pro')) {
+    document.cookie = `${STORAGE_KEY}=${value}; Domain=.moffu.pro; Path=/; SameSite=Lax; Secure`;
+  }
 }
 
 function activateAllTracking() {
@@ -95,14 +102,7 @@ export function CookieBanner() {
     }
   }
 
-  if (!show) return (
-    <button
-      type="button"
-      onClick={() => setShow(true)}
-      className="fixed bottom-3 left-3 z-[190] rounded-lg border border-gray-200 bg-white/95 px-3 py-2 text-xs font-medium text-gray-700 shadow-lg hover:bg-white"
-      aria-label="Open cookie preferences"
-    >Cookie settings</button>
-  );
+  if (!show) return null;
 
   return (
     <div

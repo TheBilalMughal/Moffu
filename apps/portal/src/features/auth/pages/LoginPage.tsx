@@ -9,11 +9,25 @@ export function LoginPage() {
   const location = useLocation();
   const [loading, setLoading]   = useState(false);
   const [agreed, setAgreed]     = useState(false);
-  const [error, setError]       = useState<string | null>(null);
+  const [error, setError]       = useState<string | null>(() => {
+    try {
+      const raw = window.sessionStorage.getItem('moffu_account_suspension');
+      if (!raw) return null;
+      const suspension = JSON.parse(raw) as { reason?: string | null; note?: string | null };
+      const labels: Record<string, string> = {
+        payment_issue: 'Payment issue', policy_violation: 'Policy violation', fraud_suspicion: 'Fraud suspicion',
+        spam_abuse: 'Spam / abuse', account_request: 'Account request', other: 'Other',
+      };
+      const reason = suspension.reason ? labels[suspension.reason] ?? suspension.reason : null;
+      const detail = [reason, suspension.note].filter(Boolean).join(' — ');
+      return `Your account has been suspended.${detail ? ` Reason: ${detail}.` : ''} Please contact hello@moffu.pro if you need help.`;
+    } catch { return null; }
+  });
 
   async function handleGoogle() {
     if (!agreed) return;
     setError(null);
+    try { window.sessionStorage.removeItem('moffu_account_suspension'); } catch { /* ignore */ }
     setLoading(true);
     const isSignupIntent = new URLSearchParams(location.search).get('intent') === 'signup';
     if (isSignupIntent) markGoogleSignupIntent();

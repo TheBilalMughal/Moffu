@@ -15,7 +15,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | AUTH-003 | Login | IMPLEMENTED | Supabase Google OAuth | `LoginPage.tsx` calls `authService.loginWithGoogle()`; `/auth/login` is the shared new/returning-user entry |
 | AUTH-004 | Forgot/reset password | IMPLEMENTED | Supabase credentials | ForgotPasswordPage.tsx + ResetPasswordPage.tsx; email enumeration protection (always returns success) |
 | AUTH-005 | Session refresh/logout | IMPLEMENTED | Supabase credentials | auth.store.ts onAuthStateChange listener; authService.logout(); autoRefreshToken=true |
-| AUTH-006 | Suspended state | PENDING | - | user_status enum in DB, not yet checked in auth flow |
+| AUTH-006 | Suspended state | IN_PROGRESS | ADMIN-005 | Local admin reason persistence + portal session monitor/login notice implemented. Migration `20261226092400_org_suspension_access_and_reason.sql` still must be applied to Supabase; deployed behavior is unverified. |
 | AUTH-007 | Profile/security | PENDING | - | profiles table exists; update profile UI not yet built |
 | AUTH-008 | Invitation acceptance | IMPLEMENTED | CUSTOMER-006 | Public `/invite/:token` details page; authenticated accept RPC validates the invited email and updates org membership |
 | RBAC-001 | Customer roles/custom roles | IMPLEMENTED | - | migration 000004: role_permissions, user_permission_overrides, has_permission() |
@@ -177,7 +177,7 @@ The master checklist is durable project memory. Claude updates statuses only aft
 | LEGAL-001 | Versioned Terms/Privacy/Cookies | PENDING | - | LEGAL_REVIEW_REQUIRED |
 | LEGAL-002 | Legal acceptances | PENDING | - | - |
 | LEGAL-003 | Material update/reacceptance rules | PENDING | - | - |
-| LEGAL-004 | Cookie consent preferences | PENDING | - | - |
+| LEGAL-004 | Cookie consent preferences | IN_PROGRESS | - | Removed persistent floating settings buttons; retained management controls on Cookie Policy and portal Privacy settings; cross-subdomain session choice added. Full categorized preference controls and production verification remain open. |
 | LEGAL-005 | Tracking inventory | PENDING | - | - |
 | LEGAL-006 | GPC/privacy signals | PENDING | - | - |
 | LEGAL-007 | Subprocessor truthfulness | PENDING | - | - |

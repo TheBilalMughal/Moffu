@@ -242,7 +242,10 @@ export function ClientsPage() {
     }
     setDeactivating(client.id);
     const { data: { user } } = await supabase.auth.getUser();
-    await supabase.from('organizations').update({ status: 'active' }).eq('id', client.id);
+    const { error } = await supabase.from('organizations').update({
+      status: 'active', suspension_reason: null, suspension_note: null, suspended_at: null, suspended_by: null,
+    }).eq('id', client.id);
+    if (error) { setDeactivating(null); return; }
     if (user) {
       await supabase.from('audit_events').insert({
         actor_user_id: user.id, action: 'admin_reactivate_org',
@@ -259,7 +262,11 @@ export function ClientsPage() {
     setDeactivating(suspendTarget.id);
     setSuspendTarget(null);
     const { data: { user } } = await supabase.auth.getUser();
-    await supabase.from('organizations').update({ status: 'suspended' }).eq('id', suspendTarget.id);
+    const { error } = await supabase.from('organizations').update({
+      status: 'suspended', suspension_reason: suspendReason, suspension_note: suspendNote.trim() || null,
+      suspended_at: new Date().toISOString(), suspended_by: user?.id ?? null,
+    }).eq('id', suspendTarget.id);
+    if (error) { setDeactivating(null); return; }
     if (user) {
       await supabase.from('audit_events').insert({
         actor_user_id: user.id, action: 'admin_suspend_org',

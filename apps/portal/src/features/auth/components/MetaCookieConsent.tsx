@@ -9,7 +9,8 @@ export function MetaCookieConsent() {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem('moffu_cookie_consent');
+      const shared = document.cookie.split('; ').find((entry) => entry.startsWith('moffu_cookie_consent='))?.split('=').slice(1).join('=');
+      const saved = (shared === 'all' || shared === 'essential') ? shared : window.localStorage.getItem('moffu_cookie_consent');
       if (saved === 'all' || saved === 'essential') {
         setChoice(saved);
         if (saved === 'all') loadMetaPixel();
@@ -19,6 +20,12 @@ export function MetaCookieConsent() {
     } catch {
       setOpen(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const openPreferences = () => setOpen(true);
+    window.addEventListener('moffu-cookie-settings', openPreferences);
+    return () => window.removeEventListener('moffu-cookie-settings', openPreferences);
   }, []);
 
   useEffect(() => {
@@ -39,14 +46,6 @@ export function MetaCookieConsent() {
 
   return (
     <>
-      {choice && !open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-3 left-3 z-[190] rounded-lg border border-gray-200 bg-white/95 px-3 py-2 text-xs font-medium text-gray-700 shadow-lg hover:bg-white"
-          aria-label="Open cookie preferences"
-        >Cookie settings</button>
-      )}
       {open && (
         <div role="dialog" aria-label="Cookie consent" className="fixed bottom-0 inset-x-0 z-[200] px-4 pb-4 sm:px-6 sm:pb-6">
           <div className="max-w-2xl mx-auto bg-[#111827] border border-white/10 rounded-2xl shadow-2xl px-5 py-4 sm:px-6 sm:py-5">

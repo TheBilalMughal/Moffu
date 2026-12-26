@@ -38,6 +38,7 @@ import { RedemptionsPage } from '@/features/loyalty/RedemptionsPage';
 import { PortalPageGate, PortalPageVisibilityProvider } from '@/components/PortalPageVisibility';
 import { MoffuBusinessPage } from '@/features/moffu-business/MoffuBusinessPage';
 import { MoffuBusinessGate } from '@/features/moffu-business/MoffuBusinessGate';
+import { supabase } from '@/lib/supabase';
 
 
 export function App() {
@@ -45,6 +46,8 @@ export function App() {
   const authStatus  = useAuthStore((s) => s.status);
   const user        = useAuthStore((s) => s.user);
   const ensureOrg   = useOrgStore((s) => s.ensureOrg);
+  const orgStatus   = useOrgStore((s) => s.orgStatus);
+  const clearOrg    = useOrgStore((s) => s.clear);
 
   useEffect(() => {
     const unsub = initialize();
@@ -57,6 +60,43 @@ export function App() {
       ensureOrg(user);
     }
   }, [authStatus, user, ensureOrg]);
+
+  // RLS closes access as soon as an organization is suspended. This monitor
+  // then ends the local session and carries the admin-selected reason to login.
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return;
+    let disposed = false;
+    let checking = false;
+    const verifyAccess = async () => {
+      if (checking || disposed) return;
+      checking = true;
+      try {
+        const { data, error } = await supabase.rpc('get_current_org_access');
+        if (disposed || error || !data || typeof data !== 'object') return;
+        const access = data as { org_status?: string; membership_status?: string; suspension_reason?: string | null; suspension_note?: string | null };
+        if (access.org_status !== 'suspended' && access.membership_status !== 'suspended') return;
+        try {
+          window.sessionStorage.setItem('moffu_account_suspension', JSON.stringify({
+            reason: access.suspension_reason ?? null,
+            note: access.suspension_note ?? null,
+          }));
+        } catch { /* The session is still ended if storage is unavailable. */ }
+        clearOrg();
+        await supabase.auth.signOut({ scope: 'local' });
+      } finally {
+        checking = false;
+      }
+    };
+    void verifyAccess();
+    const timer = window.setInterval(verifyAccess, 10_000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void verifyAccess(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [authStatus, clearOrg]);
 
   return (
     <BrowserRouter>
